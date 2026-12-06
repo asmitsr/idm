@@ -1304,6 +1304,9 @@ class MainActivity : ComponentActivity() {
             ai.antigem.data.service.AntiGemService.start(this, fromForeground = true)
             ai.antigem.data.local.LocalServerManager.autoStartOnAppLaunch(this)
         }
+        // the chroot's DNS: a network switch the callback missed while IDM was in the background (no root call when unchanged)
+        val chroot = ai.antigem.data.local.chroot.ChrootManager
+        if (chroot.isActiveNow()) chroot.scope.launch { chroot.refreshDns(applicationContext) }
     }
 
     override fun onNewIntent(intent: Intent) {

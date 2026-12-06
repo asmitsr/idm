@@ -12,9 +12,10 @@ import (
 )
 
 // Android has no /etc/resolv.conf, so Go's own resolver (CGO is off) falls back to [::1]:53 and every lookup
-// fails. Use the nameservers of the Termux prefix instead, or public ones as a last resort.
+// fails. Use the nameservers of the Termux prefix instead, or public ones as a last resort. A resolv.conf that
+// exists but names no usable server (some ROMs ship one pointing at ::1) counts as missing.
 func init() {
-	if _, err := os.Stat("/etc/resolv.conf"); err == nil {
+	if servers := readNameservers("/etc/resolv.conf"); len(servers) > 0 {
 		return
 	}
 	var files []string
@@ -60,8 +61,10 @@ func readNameservers(path string) []string {
 	sc := bufio.NewScanner(f)
 	for sc.Scan() {
 		fields := strings.Fields(sc.Text())
-		if len(fields) >= 2 && fields[0] == "nameserver" && net.ParseIP(fields[1]) != nil {
-			out = append(out, net.JoinHostPort(fields[1], "53"))
+		if len(fields) >= 2 && fields[0] == "nameserver" {
+			if ip := net.ParseIP(fields[1]); ip != nil && !ip.IsLoopback() && !ip.IsLinkLocalUnicast() {
+				out = append(out, net.JoinHostPort(fields[1], "53"))
+			}
 		}
 	}
 	return out

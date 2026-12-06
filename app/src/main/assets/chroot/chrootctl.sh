@@ -547,7 +547,16 @@ write_resolv() {  # $1 = comma separated servers
     set -- $1
     IFS=$old_ifs
     mkdir -p "$ROOT/etc"
-    for s in "$@"; do [ -n "$s" ] && echo "nameserver $s"; done | write_file "$ROOT/etc/resolv.conf"
+    # replaced in one step (rewritten while programs run when the phone's network changes: a lookup never finds it
+    # missing); a dead server (the last network's) costs 2 s instead of glibc's 5 s
+    tmp="$ROOT/etc/.resolv.conf.idm.$$"  # own name: start and dns may run at the same time
+    rm -f "$tmp"
+    {
+        for s in "$@"; do [ -n "$s" ] && echo "nameserver $s"; done
+        echo "options timeout:2 attempts:2"
+    } > "$tmp"
+    chmod 644 "$tmp"
+    mv -f "$tmp" "$ROOT/etc/resolv.conf"
 }
 
 set_tz() {
@@ -695,6 +704,14 @@ cmd_start() {
     start_mounts
     bp=$(bridge_pid) && echo "bridge_pid=$bp"
     echo "started ns=$NS_MODE"
+}
+
+cmd_dns() {  # the phone's network changed: its DNS servers into resolv.conf (a custom DNS stays)
+    read_conf
+    if [ "$DNS_MODE" = custom ]; then echo "dns=custom"; return 0; fi
+    [ -n "$DNS_ARG" ] || die "no --dns given"
+    write_resolv "$DNS_ARG"
+    echo "dns=written"
 }
 
 cmd_exec() {
@@ -1029,6 +1046,7 @@ case "$CMD" in
             extract) cmd_extract;;
             put-meta) cmd_put_meta;;
             start) require_rootfs; cmd_start;;
+            dns) require_rootfs; cmd_dns;;
             exec) require_rootfs; cmd_exec;;
             bridge-start) require_rootfs; cmd_bridge_start;;
             bridge-stop) read_conf; bridge_stop; echo "bridge stopped";;

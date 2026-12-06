@@ -24,9 +24,9 @@ import ai.antigem.i18n.L
 /**
  * Talking to Jarvis from outside the app: the Jarvis Quick Settings tile, the "Jarvis" app shortcut and the floating
  * orb. Outside the app Jarvis hears through its microphone service: [talkOutside] starts it (Android lets it use the
- * microphone because it starts while something of AntiGem is on screen: the invisible [JarvisTalkActivity] or the
+ * microphone because it starts while something of IDM is on screen: the invisible [JarvisTalkActivity] or the
  * floating orb) and it stops again once Jarvis has been idle a while, unless hands-free is on. When Jarvis then wants
- * to show something in the app (a chat, the IDE, settings), AntiGem comes to the front.
+ * to show something in the app (a chat, the IDE, settings), IDM comes to the front.
  */
 object JarvisLauncher {
     private const val TAG = "JarvisLauncher"
@@ -69,7 +69,7 @@ object JarvisLauncher {
             }
         }
 
-        // Jarvis wants to show something in the app (a chat, the IDE, settings): bring AntiGem to the front
+        // Jarvis wants to show something in the app (a chat, the IDE, settings): bring IDM to the front
         scope.launch {
             combine(JarvisController.settingsRequest, JarvisController.vm.requestedViewMode) { s, m -> s != null || m != null }
                 .collect { wanted -> if (wanted && usedFromOutside()) openApp(a) }
@@ -99,7 +99,7 @@ object JarvisLauncher {
 
     /**
      * Talk to Jarvis with the app in the background: through the microphone service (started if it isn't up). Call it
-     * while something of AntiGem is on screen (the invisible screen, the floating orb), or Android refuses the mic.
+     * while something of IDM is on screen (the invisible screen, the floating orb), or Android refuses the mic.
      */
     fun talkOutside() {
         val a = app ?: return
@@ -125,7 +125,7 @@ object JarvisLauncher {
         }
     }
 
-    private const val REFUSED = "Android didn't let Jarvis use the microphone from here. Open AntiGem, or turn on hands-free mode."
+    private const val REFUSED = "Android didn't let Jarvis use the microphone from here. Open IDM, or turn on hands-free mode."
 
     /** [JarvisTalkActivity] is in front: talk now, or open the app when Jarvis isn't ready for that. */
     fun launch(activity: Activity) {

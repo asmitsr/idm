@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Android 12+ splash icon: the IDM mark (same shapes as ic_launcher_foreground.xml), animated.
      The whole mark is visible from the first frame, so it looks complete whenever the app is ready.
+     The mark sits in a 0.88 group so it matches the launcher icon inside circular masks.
      0-450 ms   the letters settle from a slight shrink into place
      120-620 ms the caret bar draws in from the left
      700 ms+    the caret glow breathes until the app is ready -->
@@ -14,47 +15,54 @@
             android:viewportWidth="108"
             android:viewportHeight="108">
 
-            <!-- IDM letters -->
             <group
-                android:name="idm_letters"
                 android:pivotX="54"
-                android:pivotY="52"
-                android:scaleX="0.92"
-                android:scaleY="0.92">
-                <path android:fillColor="#FFFFFFFF"
-                    android:pathData="M19,36H32V41H29V63H32V68H19V63H22V41H19Z" />
-                <path android:fillColor="#FFFFFFFF"
-                    android:fillType="evenOdd"
-                    android:pathData="M36,36H47C53,36 58,42 58,52C58,62 53,68 47,68H36Z M43,43H46.5C49.5,43 51,47 51,52C51,57 49.5,61 46.5,61H43Z" />
-                <path android:fillColor="#FFFFFFFF"
-                    android:pathData="M63,68V36H69.5L75,50L80.5,36H87V68H80.5V49L75,61L69.5,49V68Z" />
-            </group>
+                android:pivotY="54"
+                android:scaleX="0.88"
+                android:scaleY="0.88">
 
-            <!-- Caret glow (behind the bar) -->
-            <path
-                android:name="caret_glow"
-                android:fillColor="#FF22D3EE"
-                android:fillAlpha="0"
-                android:pathData="M19,71H87V79.5H19Z" />
+                <!-- IDM letters -->
+                <group
+                    android:name="idm_letters"
+                    android:pivotX="54"
+                    android:pivotY="52"
+                    android:scaleX="0.92"
+                    android:scaleY="0.92">
+                    <path android:fillColor="#FFFFFFFF"
+                        android:pathData="M19,36H32V41H29V63H32V68H19V63H22V41H19Z" />
+                    <path android:fillColor="#FFFFFFFF"
+                        android:fillType="evenOdd"
+                        android:pathData="M36,36H47C53,36 58,42 58,52C58,62 53,68 47,68H36Z M43,43H46.5C49.5,43 51,47 51,52C51,57 49.5,61 46.5,61H43Z" />
+                    <path android:fillColor="#FFFFFFFF"
+                        android:pathData="M63,68V36H69.5L75,50L80.5,36H87V68H80.5V49L75,61L69.5,49V68Z" />
+                </group>
 
-            <!-- Caret bar -->
-            <group
-                android:name="caret"
-                android:pivotX="19"
-                android:pivotY="75"
-                android:scaleX="0.05">
-                <path android:pathData="M19,73.5H87V77H19Z">
-                    <aapt:attr name="android:fillColor">
-                        <gradient
-                            android:type="linear"
-                            android:startX="19"
-                            android:startY="75"
-                            android:endX="87"
-                            android:endY="75"
-                            android:startColor="#FF22D3EE"
-                            android:endColor="#FF3B82F6" />
-                    </aapt:attr>
-                </path>
+                <!-- Caret glow (behind the bar) -->
+                <path
+                    android:name="caret_glow"
+                    android:fillColor="#FF22D3EE"
+                    android:fillAlpha="0"
+                    android:pathData="M19,71H87V79.5H19Z" />
+
+                <!-- Caret bar -->
+                <group
+                    android:name="caret"
+                    android:pivotX="19"
+                    android:pivotY="75"
+                    android:scaleX="0.05">
+                    <path android:pathData="M19,73.5H87V77H19Z">
+                        <aapt:attr name="android:fillColor">
+                            <gradient
+                                android:type="linear"
+                                android:startX="19"
+                                android:startY="75"
+                                android:endX="87"
+                                android:endY="75"
+                                android:startColor="#FF22D3EE"
+                                android:endColor="#FF3B82F6" />
+                        </aapt:attr>
+                    </path>
+                </group>
             </group>
         </vector>
     </aapt:attr>

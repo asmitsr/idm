@@ -110,7 +110,7 @@ private fun rememberPetPrefs(): Pair<PetPrefsState, ((PetSettings) -> PetSetting
 
 /**
  * Settings → Pets: on/off, the pet gallery (live previews: tap = it says its name, hold = its signature move, the gear
- * opens [onEditPet]), size and opacity, behaviour, outside AntiGem (over other apps), and battery / smoothness (presets
+ * opens [onEditPet]), size and opacity, behaviour, outside IDM (over other apps), and battery / smoothness (presets
  * or each value by hand).
  */
 @OptIn(ExperimentalLayoutApi::class)
@@ -300,7 +300,7 @@ fun PetsSettingsScreen(
                 }
             }
 
-            // ----- outside AntiGem: over the home screen and other apps -----
+            // ----- outside IDM: over the home screen and other apps -----
             SectionTitle(L.pets.settings.outside)
             OutsideCard(s, cardColor, update)
 
@@ -375,7 +375,7 @@ fun PetsSettingsScreen(
 }
 
 /**
- * Outside AntiGem: the pet also over the home screen and other apps (PetFloating), always or only while an agent works.
+ * Outside IDM: the pet also over the home screen and other apps (PetFloating), always or only while an agent works.
  * Needs "Display over other apps" (checked again whenever this page comes back from Android's settings).
  */
 @Composable
@@ -960,9 +960,9 @@ private fun WorkAnimBlock(s: PetSettings, update: ((PetSettings) -> PetSettings)
 
 /** The prompt for an agent with pet_mcp: what the user wants, and how to make it well. Sent to the AI: English on purpose. */
 private fun petPrompt(idea: String): String =
-    "Make me a floating pet for AntiGem with the pet_mcp tools: ${idea.trim().ifEmpty { "a cute original little animal" }}.\n" +
+    "Make me a floating pet for IDM with the pet_mcp tools: ${idea.trim().ifEmpty { "a cute original little animal" }}.\n" +
         "Read pet_format first. Draw it yourself (pixel-art text grids or SVG are fine), with at least idle, thinking, working, " +
-        "notification (waiting for me), attention (done), error, sleeping and tapLeft/tapRight/tickle animations, plus a few AntiGem " +
+        "notification (waiting for me), attention (done), error, sleeping and tapLeft/tapRight/tickle animations, plus a few IDM " +
         "lines and moves. Use pet_create, look at the preview picture it returns, fix anything that looks wrong with pet_update, " +
         "then show me a few states with pet_play. Keep it original (no existing characters)."
 
@@ -1016,7 +1016,7 @@ private fun MakePetWithAiDialog(onDismiss: () -> Unit, onStarted: () -> Unit) {
         },
         dismissButton = {
             TextButton(onClick = {
-                copied = ai.antigem.data.clipboard.SafeClipboard.copy(context, "AntiGem pet prompt", petPrompt(idea))
+                copied = ai.antigem.data.clipboard.SafeClipboard.copy(context, "IDM pet prompt", petPrompt(idea))
             }) { Text(if (copied) L.common.copied else L.pets.packs.aiCopy) }
         }
     )

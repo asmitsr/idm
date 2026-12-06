@@ -47,7 +47,7 @@ import ai.antigem.ui.components.mergedIntoRow
 import ai.antigem.ui.components.toggleRowSemantics
 
 /**
- * Settings → Files in other apps: AntiGem's home and the Ubuntu chroot's home in Android's file picker
+ * Settings → Files in other apps: IDM's home and the Ubuntu chroot's home in Android's file picker
  * (see [AntiGemDocumentsProvider]).
  */
 @Composable
@@ -123,7 +123,7 @@ fun FilePickerSettingsCard(modifier: Modifier = Modifier) {
             Section(Icons.Outlined.Terminal, L.common.ubuntuChroot) {
                 Hint(
                     "Ubuntu's home folder, read and written through the chroot's IDE bridge as your Ubuntu user. " +
-                        "It works while the chroot runs (with \"Keep running\", also when AntiGem is closed); otherwise the " +
+                        "It works while the chroot runs (with \"Keep running\", also when IDM is closed); otherwise the " +
                         "picker says that Ubuntu is not running."
                 )
                 Spacer(Modifier.height(6.dp))

@@ -1262,7 +1262,7 @@ private fun MainSettingsMenu(
                     when {
                         ai.antigem.data.preferences.AuthPreferences.currentRemoteMode -> L.common.server
                         ai.antigem.data.local.chroot.ChrootManager.isActiveNow() -> L.common.ubuntuChroot
-                        else -> "AntiGem"
+                        else -> "IDM"
                     } + if (serverColor == QuotaGreen) "" else " · $serverValue", serverColor),
                 pcRow
             ),
@@ -1391,7 +1391,7 @@ private fun AntigravitySettingsMenu(
     )
 }
 
-/** Settings → Termux Support: the features that work with Termux companion apps (they share AntiGem's UID). */
+/** Settings → Termux Support: the features that work with Termux companion apps (they share IDM's UID). */
 @Composable
 private fun TermuxSupportMenu(
     cardBg: Color,
@@ -1574,8 +1574,8 @@ private fun rememberDeviceToolRows(onNavigate: (SettingsSection) -> Unit): Devic
 }
 
 /**
- * Settings → Termux Support → Termux:API: how termux-api commands are handled, by AntiGem's built-in
- * handlers or by the external Termux:API companion app (it shares AntiGem's UID).
+ * Settings → Termux Support → Termux:API: how termux-api commands are handled, by IDM's built-in
+ * handlers or by the external Termux:API companion app (it shares IDM's UID).
  */
 @Composable
 private fun TermuxApiSubScreen(cardBg: Color, cardBorder: BorderStroke) {
@@ -1716,7 +1716,7 @@ private fun TermuxApiSubScreen(cardBg: Color, cardBorder: BorderStroke) {
             command = cmd,
             onDismiss = {
                 activeCommandExecution = null
-                // a package just installed: its own libexec/termux-api is moved aside and AntiGem's put back
+                // a package just installed: its own libexec/termux-api is moved aside and IDM's put back
                 scope.launch(Dispatchers.IO) { env.ensureTermuxApiDispatcher(context) }
             }
         )
@@ -5083,7 +5083,7 @@ private fun TerminalSubScreen(
 }
 
 /**
- * "Delete all app data": a warning, the typed confirmation, a countdown, then Android wipes AntiGem's data (the app
+ * "Delete all app data": a warning, the typed confirmation, a countdown, then Android wipes IDM's data (the app
  * closes). [show] opens it; [onShown] resets the caller's flag.
  */
 @Composable
@@ -9423,14 +9423,14 @@ private fun AboutSubScreen(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 ai.antigem.ui.components.AppIconImage(
-                    contentDescription = "AntiGem",
+                    contentDescription = "IDM",
                     modifier = Modifier
                         .size(64.dp)
                         .clip(RoundedCornerShape(16.dp))
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = "AntiGem",
+                    text = "IDM",
                     fontSize = 20.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onSurface

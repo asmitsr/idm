@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- IDM mark: bold geometric IDM monogram with a cyan caret bar underneath.
-     108-unit adaptive-icon canvas (visible 18..90). Also the still splash before Android 12.
+     108-unit adaptive-icon canvas (visible 18..90); the mark is scaled to 0.88 so it
+     stays inside circular masks too. Also the still splash before Android 12.
      The same shapes, animated, are in splash_prism_animated.xml. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
@@ -9,30 +10,37 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- I: stem with top and bottom bars -->
-    <path android:fillColor="#FFFFFFFF"
-        android:pathData="M19,36H32V41H29V63H32V68H19V63H22V41H19Z" />
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.88"
+        android:scaleY="0.88">
 
-    <!-- D: stem and bowl (even-odd cutout) -->
-    <path android:fillColor="#FFFFFFFF"
-        android:fillType="evenOdd"
-        android:pathData="M36,36H47C53,36 58,42 58,52C58,62 53,68 47,68H36Z M43,43H46.5C49.5,43 51,47 51,52C51,57 49.5,61 46.5,61H43Z" />
+        <!-- I: stem with top and bottom bars -->
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M19,36H32V41H29V63H32V68H19V63H22V41H19Z" />
 
-    <!-- M -->
-    <path android:fillColor="#FFFFFFFF"
-        android:pathData="M63,68V36H69.5L75,50L80.5,36H87V68H80.5V49L75,61L69.5,49V68Z" />
+        <!-- D: stem and bowl (even-odd cutout) -->
+        <path android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M36,36H47C53,36 58,42 58,52C58,62 53,68 47,68H36Z M43,43H46.5C49.5,43 51,47 51,52C51,57 49.5,61 46.5,61H43Z" />
 
-    <!-- Caret bar: the IDE text cursor, cyan to blue -->
-    <path android:pathData="M19,73.5H87V77H19Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:type="linear"
-                android:startX="19"
-                android:startY="75"
-                android:endX="87"
-                android:endY="75"
-                android:startColor="#FF22D3EE"
-                android:endColor="#FF3B82F6" />
-        </aapt:attr>
-    </path>
+        <!-- M -->
+        <path android:fillColor="#FFFFFFFF"
+            android:pathData="M63,68V36H69.5L75,50L80.5,36H87V68H80.5V49L75,61L69.5,49V68Z" />
+
+        <!-- Caret bar: the IDE text cursor, cyan to blue -->
+        <path android:pathData="M19,73.5H87V77H19Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="19"
+                    android:startY="75"
+                    android:endX="87"
+                    android:endY="75"
+                    android:startColor="#FF22D3EE"
+                    android:endColor="#FF3B82F6" />
+            </aapt:attr>
+        </path>
+    </group>
 </vector>

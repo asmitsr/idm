@@ -80,6 +80,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import android.content.Intent
+import android.net.Uri
+import androidx.compose.ui.platform.LocalContext
+import ai.antigem.data.local.FreeLlmApiManager
 import ai.antigem.data.agent.opencode.OpenCodeChatBackend
 import ai.antigem.data.agent.opencode.OpenCodeCustomModel
 import ai.antigem.data.agent.opencode.OpenCodeCustomProvider
@@ -92,6 +96,7 @@ import ai.antigem.ui.claude.ClaudeCard
 import ai.antigem.ui.components.AppToastHelper
 import ai.antigem.ui.components.ChatToastType
 import ai.antigem.ui.components.OpenCodeAccent
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -395,7 +400,7 @@ fun OpenCodeSettingsScreen(
         // ---- manual: any OpenAI- / Anthropic-compatible API by its address (on the same page as the providers)
         if (page == OpenCodeSettingsPage.PROVIDERS) ClaudeCard(Modifier.searchableSetting(
             SettingsSection.OPENCODE_PAGE, L.common.manual, hint = L.opencode.settings.anyOpenaiCompatibleApiOllamaLm,
-            keywords = "custom endpoint base url ollama", page = "PROVIDERS"
+            keywords = "custom endpoint base url ollama freellmapi free models router", page = "PROVIDERS"
         )) {
             Text(L.common.manual, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             Text(
@@ -453,6 +458,7 @@ fun OpenCodeSettingsScreen(
                 Icon(Icons.Outlined.Add, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(L.opencode.settings.addManually)
             }
         }
+        if (page == OpenCodeSettingsPage.PROVIDERS) FreeLlmApiHelperCard()
         if (page == OpenCodeSettingsPage.MCP) OpenCodeMcpPage(backend, onOpenRea, onOpenReaGroups)
         Spacer(Modifier.height(24.dp))
     }
@@ -468,6 +474,95 @@ fun OpenCodeSettingsScreen(
                 scope.launch { reload() }
             }
         )
+    }
+}
+
+/** FreeLLMAPI helper: installs and runs the self-hosted free-model router in IDM's Linux environment. */
+@Composable
+private fun FreeLlmApiHelperCard() {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var installed by remember { mutableStateOf(FreeLlmApiManager.isInstalled(context)) }
+    var running by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var log by remember { mutableStateOf("") }
+
+    fun refresh() {
+        installed = FreeLlmApiManager.isInstalled(context)
+        scope.launch { running = FreeLlmApiManager.isRunning() }
+    }
+    LaunchedEffect(Unit) { refresh() }
+
+    ClaudeCard {
+        Text("FreeLLMAPI on this phone", fontWeight = FontWeight.Bold, fontSize = 14.sp)  // i18n: keep (brand)
+        Text(
+            when {
+                running -> "Running · ${FreeLlmApiManager.API_BASE_URL}"
+                installed -> "Installed · stopped"
+                else -> "Not installed yet"
+            },
+            fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+        )
+        Text(
+            "FreeLLMAPI stacks many providers' free tiers behind one local endpoint and switches automatically when one runs out. Add free keys in its dashboard (Groq, Google AI Studio, Cerebras, Mistral, OpenRouter), then paste its unified key into the FreeLLMAPI preset above and use model auto.",
+            fontSize = 12.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!installed) {
+                OutlinedButton(
+                    onClick = {
+                        busy = true; log = ""
+                        scope.launch {
+                            val result = FreeLlmApiManager.install(context) { line -> log = (log + line + "\n").takeLast(4000) }
+                            busy = false
+                            toast(if (result.exitCode == 0) "FreeLLMAPI installed" else "Install failed — see log", ok = result.exitCode == 0)
+                            refresh()
+                        }
+                    },
+                    enabled = !busy, shape = RoundedCornerShape(12.dp)
+                ) { Text(if (busy) "Installing…" else "Install") }
+            } else if (!running) {
+                OutlinedButton(
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            FreeLlmApiManager.start(context)
+                            delay(4000)
+                            busy = false
+                            refresh()
+                        }
+                    },
+                    enabled = !busy, shape = RoundedCornerShape(12.dp)
+                ) { Text(if (busy) "Starting…" else "Start") }
+            } else {
+                OutlinedButton(
+                    onClick = {
+                        busy = true
+                        scope.launch {
+                            FreeLlmApiManager.stop(context)
+                            delay(1000)
+                            busy = false
+                            refresh()
+                        }
+                    },
+                    enabled = !busy, shape = RoundedCornerShape(12.dp)
+                ) { Text("Stop") }
+            }
+            if (installed) {
+                OutlinedButton(
+                    onClick = {
+                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(FreeLlmApiManager.DASHBOARD_URL))) }
+                    },
+                    shape = RoundedCornerShape(12.dp)
+                ) { Text("Open dashboard") }
+            }
+            IconButton(onClick = { refresh() }) { Icon(Icons.Outlined.Refresh, "Refresh") }
+        }
+        if (log.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            Text(log.trim(), fontSize = 10.sp, fontFamily = FontFamily.Monospace, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), maxLines = 10)
+        }
     }
 }
 

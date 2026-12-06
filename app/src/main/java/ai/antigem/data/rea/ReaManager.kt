@@ -37,7 +37,7 @@ import ai.antigem.i18n.L
 /**
  * Settings → REA: sets up REA (Reverse Engineer Anything, github.com/morluto/rea), an MCP server that lets agents
  * take apart APKs, Flutter and React Native apps and native code, in a proot-distro Ubuntu container of the
- * terminal. When AntiGem's Ubuntu chroot is the phone's runtime, REA installs into the chroot itself instead (the same
+ * terminal. When IDM's Ubuntu chroot is the phone's runtime, REA installs into the chroot itself instead (the same
  * scripts, run there as root: see [ChrootSetup]), since the agents run there.
  *
  * Nothing of REA ships in the APK: the setup scripts live in the antigem_plugins repository
@@ -62,7 +62,7 @@ object ReaManager {
     const val TERMUX_LAUNCHER = "$TERMUX/usr/bin/rea-mcp"
     /** rea-mcp in the Ubuntu chroot (the setup's launcher step writes it). */
     const val CHROOT_LAUNCHER = "/usr/local/bin/rea-mcp"
-    /** The command agents start: rea-mcp of the runtime the agents run in (AntiGem's environment or the Ubuntu chroot). */
+    /** The command agents start: rea-mcp of the runtime the agents run in (IDM's environment or the Ubuntu chroot). */
     val LAUNCHER: String get() = if (ChrootSetup.install() != null) CHROOT_LAUNCHER else TERMUX_LAUNCHER
     /** Where the setup files go in the Ubuntu chroot. */
     private val CHROOT_SHARE = ChrootSetup.shareDir("antigem-rea")
@@ -140,7 +140,7 @@ object ReaManager {
     data class State(
         val ready: Boolean = false,
         val bootstrapInstalled: Boolean = false,
-        /** REA lives in the Ubuntu chroot (the phone's runtime), not in a proot container of AntiGem's environment. */
+        /** REA lives in the Ubuntu chroot (the phone's runtime), not in a proot container of IDM's environment. */
         val chroot: Boolean = false,
         val source: String = DEFAULT_SOURCE,
         /** Version of the downloaded setup files, null when not downloaded. */
@@ -743,13 +743,13 @@ object ReaManager {
 
     /** What agents read about the group (rea_tools {group: "web"}): the endpoint and how to work with the browser. */
     private val WEB_DESCRIPTION =
-        "Websites open in AntiGem's browser, through its private DevTools endpoint (the cdp_endpoint argument): get it " +
-            "from AntiGem's browser tool browser_rea_connect (a ws://127.0.0.1:${ReaWebBridge.DEFAULT_PORT}/devtools/browser/… URL; " +
+        "Websites open in IDM's browser, through its private DevTools endpoint (the cdp_endpoint argument): get it " +
+            "from IDM's browser tool browser_rea_connect (a ws://127.0.0.1:${ReaWebBridge.DEFAULT_PORT}/devtools/browser/… URL; " +
             "pass it exactly as given and never show it to the user, it is a secret). Do the analysis with these tools first, screenshots included " +
             "(capture_web_screenshot works for background tabs too): list_browser_targets finds the tab's target id, then " +
             "inspect_web_page (DOM, accessibility, scripts, resources, network, console, storage), analyze_web_bundle " +
             "(routes, API endpoints, libraries), observe_web_session while the page is used. Open pages, click and type with " +
-            "AntiGem's browser MCP tools (REA only observes), and use them for anything these tools could not do. If REA " +
+            "IDM's browser MCP tools (REA only observes), and use them for anything these tools could not do. If REA " +
             "cannot connect, call browser_rea_connect again: the endpoint changes each time the connection is switched on."
 
     private fun webGroup(catalog: List<Tool>): Group {
@@ -844,7 +844,7 @@ object ReaManager {
         _state.update { it.copy(progress = L.rea.manager.addingLabelToThePluginRepositories(wanted.label)) }
         val repo = PluginRepositories.repos.firstOrNull { it.slug.equals(wanted.slug, ignoreCase = true) }
             ?: withContext(Dispatchers.Main) {
-                // The default branch is what Custom AntiGem Plugins shows; "main" is spelled out only when asked
+                // The default branch is what Custom IDM Plugins shows; "main" is spelled out only when asked
                 val plain = if (wanted.ref == "main") wanted.copy(ref = "") else wanted
                 PluginRepositories.add(plain)
                 plain
@@ -1022,7 +1022,7 @@ object ReaManager {
     private fun acquireWakeLock() {
         runCatching {
             val pm = appContext.getSystemService(Context.POWER_SERVICE) as PowerManager
-            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "AntiGem:rea-setup").apply {
+            wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "IDM:rea-setup").apply {
                 setReferenceCounted(false)
                 acquire(3 * 60 * 60 * 1000L)
             }
@@ -1056,7 +1056,7 @@ object ReaManager {
     }
 
     private suspend fun httpGet(url: String): String = withContext(Dispatchers.IO) {
-        val request = Request.Builder().url(url).header("User-Agent", "AntiGem/${BuildConfig.VERSION_NAME}").build()
+        val request = Request.Builder().url(url).header("User-Agent", "IDM/${BuildConfig.VERSION_NAME}").build()
         http.newCall(request).execute().use { response ->
             if (response.code == 404) throw IllegalStateException(L.rea.manager.notFoundUrlIsTheRepository(url))
             if (!response.isSuccessful) throw IllegalStateException(L.rea.manager.downloadFailedHttpCodeUrl(response.code, url))

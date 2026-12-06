@@ -46,15 +46,15 @@ import ai.antigem.i18n.L
  * they end), `~/.shortcuts/icons/<name>.png` is the icon of `<name>`'s home-screen shortcut, and hidden files are left
  * out. A script runs with the interpreter its first line names (`#!/usr/bin/env python3` → python3), else bash.
  *
- * Where `~` is: AntiGem's own home (files/home), or in the Ubuntu chroot the chroot user's home (/home/<user>), read
+ * Where `~` is: IDM's own home (files/home), or in the Ubuntu chroot the chroot user's home (/home/<user>), read
  * and run inside the chroot as that user. The app can't read the rootfs itself, so the chroot's list is read through
  * root ([refresh]) and kept in files/home_screen/scripts_chroot.json for the widget.
  *
  * What may run: a file whose path is in `~/.shortcuts` (a symlink there may point anywhere in the home, so scripts kept
- * in `~/scripts` work without copies) and whose real file is in the app's own storage: AntiGem's home or its programs
+ * in `~/scripts` work without copies) and whose real file is in the app's own storage: IDM's home or its programs
  * (files/usr); in the chroot the user's home, /usr or /opt on the rootfs' own disk, outside folders shared from
  * Android. Shared storage is refused everywhere: any app with the storage permission could change a script there and
- * have AntiGem run it. Links come signed ([HomeLinks]), so no other app can ask for a script at all.
+ * have IDM run it. Links come signed ([HomeLinks]), so no other app can ask for a script at all.
  */
 object HomeScripts {
     /**
@@ -115,7 +115,7 @@ object HomeScripts {
     fun chrootInstall(context: Context): ChrootInstall? =
         if (ChrootManager.isActive(context)) ChrootManager.activeInstall(context) else null
 
-    /** AntiGem's own ~/.shortcuts (the chroot's is inside the rootfs). */
+    /** IDM's own ~/.shortcuts (the chroot's is inside the rootfs). */
     fun dir(context: Context): File = File(LocalEnvironmentManager.getHomeDir(context), ".shortcuts")
 
     /** "~/.shortcuts", or "Ubuntu · ~/.shortcuts" in the chroot. */
@@ -124,7 +124,7 @@ object HomeScripts {
 
     // ------------------------------------------------------------------ the list
 
-    /** The scripts now: AntiGem's home is read at once; the chroot's list is the one [refresh] read last. */
+    /** The scripts now: IDM's home is read at once; the chroot's list is the one [refresh] read last. */
     fun listing(context: Context): Listing {
         val install = chrootInstall(context)
         return if (install != null) chrootCached(context, install) else termuxListing(context)
@@ -221,9 +221,9 @@ object HomeScripts {
 
     private fun isLink(path: String): Boolean = runCatching { OsConstants.S_ISLNK(Os.lstat(path).st_mode) }.getOrDefault(false)
 
-    // ------------------------------------------------------------------ what may run (AntiGem's home)
+    // ------------------------------------------------------------------ what may run (IDM's home)
 
-    /** The places a script's real file may be in: AntiGem's home and its programs (only the app can write there). */
+    /** The places a script's real file may be in: IDM's home and its programs (only the app can write there). */
     private fun allowedRoots(context: Context): List<String> =
         listOf(LocalEnvironmentManager.getHomeDir(context), LocalEnvironmentManager.getPrefixDir(context))
             .map { runCatching { it.canonicalPath }.getOrDefault(it.absolutePath) + File.separator }
@@ -239,7 +239,7 @@ object HomeScripts {
     private fun inShortcuts(root: String, path: String): Boolean =
         path.startsWith("$root/") && path.split('/').none { it == "." || it == ".." }
 
-    /** The real file to run for a link of AntiGem's own ~/.shortcuts, or null after telling why not. */
+    /** The real file to run for a link of IDM's own ~/.shortcuts, or null after telling why not. */
     private fun termuxReal(context: Context, path: String): File? {
         val file = File(path)
         if (!inShortcuts(dir(context).absolutePath, path)) {
@@ -256,7 +256,7 @@ object HomeScripts {
         }
     }
 
-    /** The command for a script of AntiGem's home: a program as it is, else the interpreter of its first line, else bash. */
+    /** The command for a script of IDM's home: a program as it is, else the interpreter of its first line, else bash. */
     fun command(real: File): String {
         val head = runCatching {
             real.inputStream().use { s ->
@@ -318,17 +318,17 @@ done | head -n $MAX_SCRIPTS
 
     /** Runs a script of ~/.shortcuts (`$1`) after checking it again inside the chroot: the app can't see the rootfs. */
     private const val SH_RUN = """f=${'$'}1; shift
-case "${'$'}f" in "${'$'}HOME"/.shortcuts/*) ;; *) echo "AntiGem: only scripts in ~/.shortcuts can run: ${'$'}f" >&2; exit 126;; esac
-case "${'$'}f/" in */../*|*/./*) echo "AntiGem: not a plain path: ${'$'}f" >&2; exit 126;; esac
+case "${'$'}f" in "${'$'}HOME"/.shortcuts/*) ;; *) echo "IDM: only scripts in ~/.shortcuts can run: ${'$'}f" >&2; exit 126;; esac
+case "${'$'}f/" in */../*|*/./*) echo "IDM: not a plain path: ${'$'}f" >&2; exit 126;; esac
 """ + SH_OK + """if ! ok "${'$'}f" "${'$'}@"; then
-  if [ ! -e "${'$'}f" ]; then echo "AntiGem: ${'$'}f is gone (renamed or deleted?)" >&2; exit 127; fi
-  echo "AntiGem: not running ${'$'}f: its real file (${'$'}(realpath -- "${'$'}f" 2>/dev/null)) must be in your home, /usr or /opt, and not in a shared Android folder" >&2
+  if [ ! -e "${'$'}f" ]; then echo "IDM: ${'$'}f is gone (renamed or deleted?)" >&2; exit 127; fi
+  echo "IDM: not running ${'$'}f: its real file (${'$'}(realpath -- "${'$'}f" 2>/dev/null)) must be in your home, /usr or /opt, and not in a shared Android folder" >&2
   exit 126
 fi
 cd "${'$'}HOME" 2>/dev/null || cd /
 m=${'$'}(head -c 4 -- "${'$'}r" 2>/dev/null | od -An -tx1 | tr -d ' \n')
 if [ "${'$'}m" = 7f454c46 ]; then
-  [ -x "${'$'}r" ] || { echo "AntiGem: ${'$'}r is a program without the execute bit (chmod +x it)" >&2; exit 126; }
+  [ -x "${'$'}r" ] || { echo "IDM: ${'$'}r is a program without the execute bit (chmod +x it)" >&2; exit 126; }
   exec "${'$'}r"
 fi
 l=${'$'}(head -n 1 -- "${'$'}r" 2>/dev/null | tr -d '\r')
@@ -375,7 +375,7 @@ case "${'$'}l" in "${'$'}HOME"/.shortcuts/*) ;; *) exit 2;; esac
      * The folders mounted into the chroot (their paths inside), which scripts may not run from: the shared folders of
      * its settings, and whatever is mounted in it now (a folder taken out of the settings stays mounted until the
      * chroot restarts). Null when the chroot's state can't be read: then nothing runs. Only a folder of the app's own
-     * storage reached without symlinks ([privateSource], e.g. AntiGem's home as ~/antigem_home) stays allowed.
+     * storage reached without symlinks ([privateSource], e.g. IDM's home as ~/antigem_home) stays allowed.
      */
     private suspend fun sharedFolders(context: Context, install: ChrootInstall): List<String>? {
         val known = ChrootManager.status.value?.takeIf { it.path == install.path && it.error == null }

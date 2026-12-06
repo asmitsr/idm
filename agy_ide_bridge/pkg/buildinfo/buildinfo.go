@@ -1,6 +1,6 @@
 // Package buildinfo holds the version of this bridge.
 //
-// The version is the version of the AntiGem app it was built with. It comes from version.json (the app's own
+// The version is the version of the IDM app it was built with. It comes from version.json (the app's own
 // version file): the app's Gradle build copies /version.json into this folder on every build, so the two cannot
 // drift apart, and `go build` needs no extra flags. When the file has a beta newer than its stable release, the
 // bridge is the beta's version, like the app (app/build.gradle.kts: the newer version_code wins). A build can still

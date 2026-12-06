@@ -150,7 +150,7 @@ func stdoutIsTerminal() bool {
 }
 
 func main() {
-	// `agy_ide_bridge relocate-debs …`: AntiGem's apt hook and dpkg wrapper rewrite Termux .debs with it (see
+	// `agy_ide_bridge relocate-debs …`: IDM's apt hook and dpkg wrapper rewrite Termux .debs with it (see
 	// pkg/relocate); nothing of the bridge itself starts
 	if len(os.Args) > 1 && os.Args[1] == "relocate-debs" {
 		os.Exit(relocate.Main(os.Args[2:], os.Stdin, os.Stdout, os.Stderr))
@@ -469,7 +469,7 @@ func main() {
 	// Agent memory: memory files and chat history the agents read (~/.antigem/memory), shared by every agent
 	mux.Handle("/api/memory/", memory.NewManager(cfg.HomeDir))
 
-	// Custom AntiGem plugins on disk: list, install (ZIP or GitHub repository), update, remove, export
+	// Custom IDM plugins on disk: list, install (ZIP or GitHub repository), update, remove, export
 	pluginMgr := plugins.NewManager(cfg.HomeDir)
 	mux.Handle("/api/custom-plugins/", pluginMgr)
 

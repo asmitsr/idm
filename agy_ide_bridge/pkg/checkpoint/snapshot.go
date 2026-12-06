@@ -13,7 +13,7 @@ import (
 )
 
 // never saved, on top of the project's own .gitignore files
-const defaultExcludes = `# AntiGem project checkpoints: never saved
+const defaultExcludes = `# IDM project checkpoints: never saved
 node_modules/
 .gradle/
 .cxx/

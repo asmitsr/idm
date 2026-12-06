@@ -443,7 +443,14 @@ class MainActivity : ComponentActivity() {
                     )
                 )
             }
-            var hasSkippedInstaller by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+            // Skipping the first-launch installer is remembered for good: it never blocks a later launch again
+            // (installing stays available from chat and Settings).
+            val startupPrefs = remember(context) { context.getSharedPreferences("idm_startup", android.content.Context.MODE_PRIVATE) }
+            var hasSkippedInstaller by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(startupPrefs.getBoolean("installer_skipped", false)) }
+            fun skipInstaller() {
+                hasSkippedInstaller = true
+                startupPrefs.edit().putBoolean("installer_skipped", true).apply()
+            }
 
             // Remote mode runs everything on the server: nothing to install on the phone
             val showFullScreenInstaller = !isInstalledState && !hasSkippedInstaller &&
@@ -466,11 +473,11 @@ class MainActivity : ComponentActivity() {
                         )
                     } else if (showFullScreenInstaller) {
                         BackHandler {
-                            hasSkippedInstaller = true
+                            skipInstaller()
                         }
                         ai.antigem.ui.settings.FullScreenLocalToolsInstaller(
                             authPreferences = chatViewModel.authPreferences,
-                            onSkip = { hasSkippedInstaller = true },
+                            onSkip = { skipInstaller() },
                             onComplete = {
                                 isInstalledState = true
                                 hasSkippedInstaller = true

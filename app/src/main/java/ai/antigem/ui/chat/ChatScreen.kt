@@ -4093,7 +4093,8 @@ fun ChatScreen(
     trackProjectAsk?.let { st ->
         ai.antigem.ui.checkpoint.TrackProjectDialog(st) { answer ->
             trackProjectAsk = null
-            if (answer != null) scope.launch { ai.antigem.data.checkpoint.ProjectCheckpoints.setDecision(st.path, answer) }
+            // Dismissing counts as "not for this project" so the question never comes back (Settings can turn it on).
+            scope.launch { ai.antigem.data.checkpoint.ProjectCheckpoints.setDecision(st.path, answer ?: "off") }
         }
     }
 

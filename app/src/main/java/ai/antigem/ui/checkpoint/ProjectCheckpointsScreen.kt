@@ -441,7 +441,7 @@ private fun HistoryRow(cp: CheckpointSummary, onClick: () -> Unit) {
 
 /**
  * Asked once per project when checkpoints are on for chosen projects: keep checkpoints for [state]'s project?
- * Dismissing without an answer asks again later.
+ * Dismissing without an answer counts as "not for this project" (changeable in Settings), so it never asks again.
  */
 @Composable
 fun TrackProjectDialog(state: CheckpointProjectState, onAnswer: (String?) -> Unit) {

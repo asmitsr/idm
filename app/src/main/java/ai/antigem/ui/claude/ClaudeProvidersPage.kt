@@ -108,6 +108,7 @@ import ai.antigem.ui.settings.search.searchableSetting
 
 private const val OPENROUTER_BASE_URL = "https://openrouter.ai/api"
 private const val FREEMODEL_BASE_URL = "https://freemodel.in"
+private const val FREELLMAPI_BASE_URL = "http://127.0.0.1:3001"
 
 /** A starting point for a popular Anthropic-compatible provider; everything stays editable (and testable) in the editor. */
 private class Preset(val label: String, val note: String, val provider: ClaudeProvider)
@@ -119,6 +120,14 @@ private val PRESETS get() = listOf(
             name = "FreeModel", base_url = FREEMODEL_BASE_URL, models_url = "https://freemodel.in/v1/models",
             small_model = "claude-haiku-5.5",
             models = listOf(ClaudeProviderModel("claude-haiku-5.5", "Claude Haiku 5.5"))
+        )
+    ),
+    Preset(
+        "FreeLLMAPI", "Free models through FreeLLMAPI's Anthropic-compatible endpoint, running on this phone. Start it in the Linux environment, paste its unified key, fetch models, then save. Answers come from free providers, not Anthropic.",
+        ClaudeProvider(
+            name = "FreeLLMAPI", base_url = FREELLMAPI_BASE_URL, models_url = "http://127.0.0.1:3001/v1/models",
+            small_model = "auto",
+            models = listOf(ClaudeProviderModel("auto", "Auto (router picks)"))
         )
     ),
     Preset(
@@ -221,7 +230,7 @@ fun ProvidersPage(deps: ClaudeSettingsDeps) {
     Text(
         L.claude.providers.addAProvider, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp,
         modifier = Modifier.searchableSetting(
-            SettingsSection.CLAUDE_PAGE, L.claude.providers.addAProvider, keywords = "openrouter kimi deepseek freemodel api endpoint", page = "PROVIDERS"
+            SettingsSection.CLAUDE_PAGE, L.claude.providers.addAProvider, keywords = "openrouter kimi deepseek freemodel freellmapi api endpoint", page = "PROVIDERS"
         )
     )
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

@@ -105,6 +105,7 @@ private class Preset(val label: String, val note: String, val provider: CodexPro
 
 private val PRESETS get() = listOf(
     Preset("FreeModel", "Free models with your FreeModel key, no quota to run out.", CodexProvider(name = "FreeModel", base_url = "https://freemodel.in/v1")),
+    Preset("FreeLLMAPI", "Free models from many providers through FreeLLMAPI running on this phone. Start it in the Linux environment, then paste its unified key.", CodexProvider(name = "FreeLLMAPI", base_url = "http://127.0.0.1:3001/v1")),
     Preset("Sail", L.codex.providers.presetSail, CodexProvider(name = "Sail", base_url = "https://api.sailresearch.com/v1")),
     Preset("OpenRouter", L.codex.providers.presetOpenrouter, CodexProvider(name = "OpenRouter", base_url = "https://openrouter.ai/api/v1")),
     Preset("Ollama", L.codex.providers.presetOllama, CodexProvider(name = "Ollama", base_url = "http://127.0.0.1:11434/v1")),
@@ -199,7 +200,7 @@ fun CodexProvidersPage(backend: CodexChatBackend) {
         Text(
             L.codex.providers.addAProvider, fontWeight = FontWeight.SemiBold, fontSize = 12.5.sp,
             modifier = Modifier.searchableSetting(
-                SettingsSection.CODEX_PAGE, L.codex.providers.addAProvider, keywords = "freemodel openrouter deepseek ollama api endpoint", page = "PROVIDERS"
+                SettingsSection.CODEX_PAGE, L.codex.providers.addAProvider, keywords = "freemodel freellmapi openrouter deepseek ollama api endpoint", page = "PROVIDERS"
             )
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

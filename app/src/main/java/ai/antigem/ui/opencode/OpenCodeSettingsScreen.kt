@@ -108,6 +108,9 @@ import ai.antigem.ui.settings.search.searchableSetting
 /** FreeModel (freemodel.in): a free OpenAI-compatible gateway; its preset below fills name and address. */
 private const val FREEMODEL_BASE_URL = "https://freemodel.in/v1"
 
+/** FreeLLMAPI (self-hosted): runs on this phone in the Linux environment; its preset below fills name and address. */
+private const val FREELLMAPI_BASE_URL = "http://127.0.0.1:3001/v1"
+
 /** A built-inn OpenCode provider (integration) and the saved connections the user made for it. */
 private data class Integration(val id: String, val name: String, val keyLogin: Boolean, val envNames: List<String>, val connections: List<Pair<String, String>>)
 
@@ -433,6 +436,16 @@ fun OpenCodeSettingsScreen(
                     shape = RoundedCornerShape(12.dp)
                 ) {
                     Icon(Icons.Outlined.Add, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("FreeModel")  // i18n: keep (brand)
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            // FreeLLMAPI preset: name and address are filled in; the user pastes the unified key from its dashboard.
+            if (customs.none { it.base_url.contains("127.0.0.1:3001") }) {
+                OutlinedButton(
+                    onClick = { editing = OpenCodeCustomProvider(name = "FreeLLMAPI", kind = "openai", base_url = FREELLMAPI_BASE_URL) },
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Outlined.Add, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("FreeLLMAPI")  // i18n: keep (brand)
                 }
                 Spacer(Modifier.height(8.dp))
             }

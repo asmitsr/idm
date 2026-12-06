@@ -27,7 +27,7 @@ import kotlin.concurrent.schedule
 import kotlin.concurrent.thread
 
 /**
- * How AntiGem gets shell-level access to this phone, picked in Settings → ADB Connect:
+ * How IDM gets shell-level access to this phone, picked in Settings → ADB Connect:
  *  - ADB: the terminal's adb, connected over Wireless debugging ([AdbConnectManager]).
  *  - Shizuku: commands run through Shizuku as the shell user, no pairing ([ShizukuShell]).
  *  - Root: commands run through the phone's su ([RootShell]).
@@ -90,7 +90,7 @@ object DeviceAccess {
         }
     }
 
-    const val ADB_NOT_READY = "ADB is not connected. Ask the user to open AntiGem → Settings → ADB Connect and connect " +
+    const val ADB_NOT_READY = "ADB is not connected. Ask the user to open IDM → Settings → ADB Connect and connect " +
         "(pair once, with Wireless debugging on), or to pick Shizuku or Root there."
 
     /** A short description of what the picked mode is, for status output. */
@@ -304,7 +304,7 @@ object DeviceAccess {
     fun serveExit(query: String, out: OutputStream) {
         val id = query.split('&').firstOrNull { it.startsWith("id=") }?.removePrefix("id=").orEmpty()
         val status = exits.remove(id)?.second
-        if (status == null) plain(out, 404, "unknown run (AntiGem may have restarted)") else plain(out, 200, status)
+        if (status == null) plain(out, 404, "unknown run (IDM may have restarted)") else plain(out, 200, status)
     }
 
     private fun decode(b64: String?): String? =
@@ -326,12 +326,12 @@ object DeviceAccess {
     private fun port(): Int = ai.antigem.data.remote.AndroidLocalBridgeServer.instance.boundPort
 
     private fun configText(): String =
-        "# AntiGem's local server, for rish and android-su. $MARKER on every start; edits are overwritten.\n" +
+        "# IDM's local server, for rish and android-su. $MARKER on every start; edits are overwritten.\n" +
             "PORT=${port()}\nTOKEN=${token()}\n"
 
     /**
-     * Writes `rish` into AntiGem's own environment ($PREFIX/bin) and its settings file (~/.config/antigem/device-access).
-     * A `rish` not written by AntiGem (e.g. Shizuku's own, exported there) is left alone. Cheap: only writes what changed.
+     * Writes `rish` into IDM's own environment ($PREFIX/bin) and its settings file (~/.config/antigem/device-access).
+     * A `rish` not written by IDM (e.g. Shizuku's own, exported there) is left alone. Cheap: only writes what changed.
      */
     fun ensureTerminalCommands(context: Context) {
         if (!::appContext.isInitialized) init(context)
@@ -362,7 +362,7 @@ object DeviceAccess {
         val config = configText()
         val key = "${install.path}|${install.user}|${rish.hashCode()}|${su.hashCode()}|${config.hashCode()}"
         if (chrootWritten == key) return
-        // commands as root (a rish that isn't AntiGem's stays), the settings file as the user (never through their links as root)
+        // commands as root (a rish that isn't IDM's stays), the settings file as the user (never through their links as root)
         val b = { s: String -> Base64.encodeToString(s.toByteArray(), Base64.NO_WRAP) }
         val rootScript = "set -e\n" +
             "w() { if [ -e \"\$1\" ] && ! grep -q '$MARKER' \"\$1\"; then return 0; fi; " +
@@ -399,17 +399,17 @@ object DeviceAccess {
         return """
             |#!$bash
             |# $name: runs commands on this Android phone as $who.
-            |# $MARKER (Settings > ADB Connect); edits are overwritten. AntiGem must be running.
+            |# $MARKER (Settings > ADB Connect); edits are overwritten. IDM must be running.
             |NAME=$name
             |MODE=${mode.key}
             |CONF="${d}HOME/.config/antigem/device-access"
             |if [ ! -r "${d}CONF" ]; then
-            |    echo "${d}NAME: ${d}CONF is missing. Open AntiGem once (it writes this file), then try again." >&2
+            |    echo "${d}NAME: ${d}CONF is missing. Open IDM once (it writes this file), then try again." >&2
             |    exit 1
             |fi
             |. "${d}CONF"
             |if [ -z "${d}PORT" ] || [ -z "${d}TOKEN" ]; then
-            |    echo "${d}NAME: ${d}CONF is incomplete. Open AntiGem once, then try again." >&2
+            |    echo "${d}NAME: ${d}CONF is incomplete. Open IDM once, then try again." >&2
             |    exit 1
             |fi
             |if ! command -v curl >/dev/null 2>&1; then
@@ -455,7 +455,7 @@ object DeviceAccess {
             |        "http://127.0.0.1:${d}PORT/api/device/exec"
             |    local rc=${d}?
             |    if [ ${d}rc -eq 7 ]; then
-            |        echo "${d}NAME: can't reach AntiGem on port ${d}PORT. Is AntiGem running?" >&2
+            |        echo "${d}NAME: can't reach IDM on port ${d}PORT. Is IDM running?" >&2
             |        return 1
             |    fi
             |    local status
@@ -463,7 +463,7 @@ object DeviceAccess {
             |    local code="${d}{status%%${d}'\n'*}"
             |    if [ "${d}status" != "${d}code" ]; then echo "${d}NAME: ${d}{status#*${d}'\n'}" >&2; fi
             |    case "${d}code" in
-            |        ''|*[!0-9]*) [ -z "${d}status" ] && echo "${d}NAME: no exit code from AntiGem (curl exit ${d}rc)" >&2; return 1 ;;
+            |        ''|*[!0-9]*) [ -z "${d}status" ] && echo "${d}NAME: no exit code from IDM (curl exit ${d}rc)" >&2; return 1 ;;
             |    esac
             |    return "${d}code"
             |}

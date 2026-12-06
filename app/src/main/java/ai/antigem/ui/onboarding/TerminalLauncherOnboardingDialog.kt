@@ -200,14 +200,14 @@ fun TerminalLauncherOnboardingDialog(
                                         )
                                     } else {
                                         ai.antigem.ui.components.AppIconImage(
-                                            contentDescription = "AntiTerm",
+                                            contentDescription = "IDM Term",
                                             modifier = Modifier.matchParentSize()
                                         )
                                     }
                                 }
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = if (!isEnabled) L.onboarding.terminalLauncherOnboarding.hidden else if (selectedStyle == TerminalLauncherManager.STYLE_TERMUX) L.common.termux else "AntiTerm",
+                                    text = if (!isEnabled) L.onboarding.terminalLauncherOnboarding.hidden else if (selectedStyle == TerminalLauncherManager.STYLE_TERMUX) L.common.termux else "IDM Term",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = if (!isEnabled) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
@@ -313,7 +313,7 @@ fun TerminalLauncherOnboardingDialog(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     ai.antigem.ui.components.AppIconImage(
-                                        contentDescription = "AntiTerm",
+                                        contentDescription = "IDM Term",
                                         modifier = Modifier.matchParentSize()
                                     )
                                 }
@@ -322,7 +322,7 @@ fun TerminalLauncherOnboardingDialog(
 
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "AntiTerm",
+                                        text = "IDM Term",
                                         fontSize = 13.5.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.onSurface

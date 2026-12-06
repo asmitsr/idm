@@ -158,7 +158,7 @@ func piAiRoutes(cfg Config) map[string]interface{} {
 // profilePatch is the --patch layer over dsh's sdk profile (YAML; the values are JSON, which YAML reads as is).
 func (m *Manager) profilePatch(cfg Config) string {
 	var b strings.Builder
-	b.WriteString("# Written by AntiGem's bridge on every dsh start (edits are overwritten).\n\n")
+	b.WriteString("# Written by IDM's bridge on every dsh start (edits are overwritten).\n\n")
 	if cfg.modelTitles() {
 		// the sdk profile turns model-written titles off (the SDK shows none); the app shows them
 		b.WriteString("- id: session-title-llm\n  disabled: false\n\n")
@@ -198,7 +198,11 @@ func jsonText(v interface{}) string {
 }
 
 // launcherMarker is in every `dsh` launcher the bridge writes: a ~/.local/bin/dsh without it belongs to the user.
-const launcherMarker = "# DeepSeek Harness launcher written by AntiGem's bridge"
+const launcherMarker = "# DeepSeek Harness launcher written by IDM's bridge"
+
+// launcherMarkerLegacy is the pre-rebrand marker: launchers written before the IDM rename carry it, and the bridge
+// must keep recognising them as its own.
+const launcherMarkerLegacy = "# DeepSeek Harness launcher written by AntiGem's bridge"
 
 func (m *Manager) launcherPath() string { return filepath.Join(m.HomeDir, ".local", "bin", "dsh") }
 
@@ -208,7 +212,7 @@ func (m *Manager) ownLauncher() bool {
 	if os.IsNotExist(err) {
 		return true
 	}
-	return err == nil && strings.Contains(string(b), launcherMarker)
+	return err == nil && (strings.Contains(string(b), launcherMarker) || strings.Contains(string(b), launcherMarkerLegacy))
 }
 
 // launcherScript is ~/.local/bin/dsh: the installed dsh with the same Node flags and preload the app uses.
@@ -256,7 +260,7 @@ func versionAtLeast(have, want string) bool {
 
 // preloadJS is loaded into every dsh (and the install check) with `node --require`. It wraps Node itself, so it
 // works for any dsh version, and it only acts on errors Android's app storage raises (elsewhere it does nothing).
-const preloadJS = `// Written by AntiGem's bridge (rewritten on every start): Android fixes loaded into dsh with node --require.
+const preloadJS = `// Written by IDM's bridge (rewritten on every start): Android fixes loaded into dsh with node --require.
 "use strict";
 const fs = require("fs");
 const { syncBuiltinESMExports } = require("module");
@@ -310,7 +314,7 @@ syncBuiltinESMExports();
 
 // checkJS checks an installed dsh version on this device before it is used: the parts the Android fixes replace and
 // the ones with no Android build. One JSON line per check: {"name","ok","detail"}.
-const checkJS = `// Written by AntiGem's bridge: checks a DeepSeek Harness install on this device before it is used.
+const checkJS = `// Written by IDM's bridge: checks a DeepSeek Harness install on this device before it is used.
 // usage: node --expose-internals --require preload.cjs antigem-check.cjs <version folder>
 "use strict";
 const fs = require("fs"), path = require("path");
@@ -389,7 +393,7 @@ async function check(name, fn) {
 // Two hooks need no call: "agent/created" gives a chat the SDK opens the agent preset the web UI would (with browser
 // access on, dsh's tools and commands live in presets), and "tools/pre-execute" asks before what the chat's approval
 // mode does not let run (approvals.go).
-const controlPluginJS = `// Written by AntiGem's bridge (rewritten on every start): what the SDK protocol lacks, on a socket for the bridge.
+const controlPluginJS = `// Written by IDM's bridge (rewritten on every start): what the SDK protocol lacks, on a socket for the bridge.
 import net from "node:net";
 import fs from "node:fs";
 export const name = "antigem-dsh-control";
@@ -475,7 +479,7 @@ export function apply(ctx, config) {
     const killed = [];
     for (const job of runningJobs(sessionId)) {
       if (ids && !ids.includes(job.id)) continue;
-      try { jobs.kill(job.id, sessionId, "stopped from AntiGem"); killed.push(job.id); } catch {}
+      try { jobs.kill(job.id, sessionId, "stopped from IDM"); killed.push(job.id); } catch {}
     }
     return killed;
   };
@@ -586,7 +590,7 @@ export function apply(ctx, config) {
     killJob: ({ sessionId, jobId }) => {
       const jobs = service("jobs");
       if (!jobs) throw new Error("dsh has no jobs service");
-      jobs.kill(jobId, sessionId, "stopped from AntiGem");
+      jobs.kill(jobId, sessionId, "stopped from IDM");
       return { ok: true };
     },
     setModel: ({ sessionId, provider, model, reasoningEffort }) => {

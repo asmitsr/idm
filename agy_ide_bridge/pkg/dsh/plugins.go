@@ -81,11 +81,11 @@ func (m *Manager) handlePlugins(w http.ResponseWriter, r *http.Request, action s
 		method, params["requestId"] = "plugins.cancel", body.RequestID
 	case action == "bundle" && r.Method == http.MethodPost && body.Name != "" && body.Enabled != nil:
 		if isManagedBundle(body.Name) {
-			fail(w, fmt.Errorf("%s is part of AntiGem's dsh setup (browser access switches the web app)", body.Name))
+			fail(w, fmt.Errorf("%s is part of IDM's dsh setup (browser access switches the web app)", body.Name))
 			return
 		}
 		if *body.Enabled && contains(otherAppBundles, body.Name) {
-			fail(w, fmt.Errorf("%s is another dsh app, which cannot run next to AntiGem's", body.Name))
+			fail(w, fmt.Errorf("%s is another dsh app, which cannot run next to IDM's", body.Name))
 			return
 		}
 		method, params["name"], params["enabled"] = "plugins.setBundle", body.Name, *body.Enabled
@@ -99,7 +99,7 @@ func (m *Manager) handlePlugins(w http.ResponseWriter, r *http.Request, action s
 		}
 	case action == "remove" && r.Method == http.MethodPost && body.Name != "":
 		if isManagedBundle(body.Name) {
-			fail(w, fmt.Errorf("%s is part of AntiGem's dsh setup", body.Name))
+			fail(w, fmt.Errorf("%s is part of IDM's dsh setup", body.Name))
 			return
 		}
 		method, timeout, params["name"] = "plugins.remove", 10*time.Minute, body.Name

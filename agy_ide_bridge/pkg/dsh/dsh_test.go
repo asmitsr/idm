@@ -1040,7 +1040,7 @@ func TestWebLinkAndGuards(t *testing.T) {
 		t.Fatalf("web off: %v", out)
 	}
 	for _, body := range []string{`{"name":"@deepseek-ai/dsh-sdk-app","enabled":false}`, `{"name":"@deepseek-ai/dsh-web-app","enabled":true}`} {
-		if out := call(http.MethodPost, "/api/dsh/plugins/bundle", body); out["success"] != false || !strings.Contains(fmt.Sprint(out["error"]), "AntiGem") {
+		if out := call(http.MethodPost, "/api/dsh/plugins/bundle", body); out["success"] != false || !strings.Contains(fmt.Sprint(out["error"]), "IDM") {
 			t.Fatalf("managed bundle: %v", out)
 		}
 	}

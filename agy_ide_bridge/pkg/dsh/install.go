@@ -103,7 +103,7 @@ func (m *Manager) install(ctx context.Context, j *installJob) error {
 		j.logf("DeepSeek Harness %s was installed with npm, which keeps a copy of a library under every package that "+
 			"pins another version of it (slower start, more storage): installing it again with pnpm.", cur)
 	} else if cur != "" {
-		j.logf("Installed: DeepSeek Harness %s. Installing %s, the version AntiGem supports.", cur, pinnedDshVersion)
+		j.logf("Installed: DeepSeek Harness %s. Installing %s, the version IDM supports.", cur, pinnedDshVersion)
 	}
 	if err := m.checkSpace(); err != nil {
 		return err
@@ -372,7 +372,7 @@ var androidFixes = []androidFix{
 // requireBuiltinJS: node-addon-require-builtin reaches Node's internal modules through a native addon, which has no
 // Android build. Node runs dsh with --expose-internals, so require() reaches the same modules.
 const requireBuiltinJS = `"use strict";
-// Written by AntiGem's bridge: node-addon-require-builtin without its native addon (no Android build). dsh runs
+// Written by IDM's bridge: node-addon-require-builtin without its native addon (no Android build). dsh runs
 // with node --expose-internals, so require() reaches the same internal modules.
 Object.defineProperty(exports, "__esModule", { value: true });
 const { createRequire } = require("node:module");
@@ -398,7 +398,7 @@ exports.default = {
 
 // flockJS: @deepseek-ai/node-addon-system's POSIX flock has no Android build, so saving a chat failed. Only the
 // bridge's one dsh process uses a chat folder, so the lock is not needed there.
-const flockJS = `// Written by AntiGem's bridge: @deepseek-ai/node-addon-system's flock has no Android build. Only the bridge's
+const flockJS = `// Written by IDM's bridge: @deepseek-ai/node-addon-system's flock has no Android build. Only the bridge's
 // one dsh process uses a chat folder, so the lock is not needed there.
 export async function tryLockExclusive(fd) {}
 `
@@ -443,7 +443,7 @@ func (f androidFix) apply(pkgDir string) error {
 	}
 	got, want := exportedNames(string(b)), exportedNames(f.content)
 	if strings.Join(got, ",") != strings.Join(want, ",") {
-		return fmt.Errorf("%s/%s changed: it exports [%s], AntiGem's replacement [%s]", f.pkg, f.file, strings.Join(got, ", "), strings.Join(want, ", "))
+		return fmt.Errorf("%s/%s changed: it exports [%s], IDM's replacement [%s]", f.pkg, f.file, strings.Join(got, ", "), strings.Join(want, ", "))
 	}
 	return writeFileAtomic(path, []byte(f.content), 0o644)
 }
@@ -581,7 +581,7 @@ func linkRipgrep(dir, rg string) error {
 	manifest, _ := json.MarshalIndent(map[string]string{
 		"name":        "@vscode/" + name,
 		"version":     version,
-		"description": "Termux's ripgrep for DeepSeek Harness (written by AntiGem's bridge)",
+		"description": "Termux's ripgrep for DeepSeek Harness (written by IDM's bridge)",
 	}, "", "  ")
 	if err := os.WriteFile(filepath.Join(pkgDir, "package.json"), append(manifest, '\n'), 0o644); err != nil {
 		return err

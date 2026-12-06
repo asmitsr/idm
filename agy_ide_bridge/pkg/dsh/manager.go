@@ -747,7 +747,7 @@ func (m *Manager) handleLine(p *process, line []byte) {
 
 func (m *Manager) onServerRequest(p *process, msg wireMessage, line []byte) {
 	if !appHandledRequests[msg.Method] {
-		_ = m.write(p, map[string]interface{}{"jsonrpc": "2.0", "id": msg.ID, "error": map[string]interface{}{"code": -32601, "message": "not supported by AntiGem: " + msg.Method}})
+		_ = m.write(p, map[string]interface{}{"jsonrpc": "2.0", "id": msg.ID, "error": map[string]interface{}{"code": -32601, "message": "not supported by IDM: " + msg.Method}})
 		return
 	}
 	var prm struct {

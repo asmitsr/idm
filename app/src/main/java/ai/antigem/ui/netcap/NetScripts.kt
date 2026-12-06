@@ -62,7 +62,7 @@ private val scriptTemplates = listOf(
         // Answers without asking the server.
 
         function onRequest(f, ctx) {
-          f.respond({ status: 200, json: { ok: true, from: "AntiGem" } })
+          f.respond({ status: 200, json: { ok: true, from: "IDM" } })
         }
     """.trimIndent(),
     "token-keeper" to """

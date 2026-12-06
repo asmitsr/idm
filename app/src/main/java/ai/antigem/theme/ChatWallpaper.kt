@@ -225,7 +225,7 @@ object ChatWallpaper {
                 src.startsWith("/") || src.startsWith("file://") -> {
                     val f = File(src.removePrefix("file://"))
                     if (!f.isFile) return "no file at $src (give a path on this phone, a link, or a data: URI)"
-                    if (!f.canRead()) return "the app can't read $src: put the picture in AntiGem's home folder"
+                    if (!f.canRead()) return "the app can't read $src: put the picture in IDM's home folder"
                     Uri.fromFile(f)
                 }
                 else -> return "wallpaper_image must be an absolute path on this phone, an http(s) link or a data: URI"
@@ -252,7 +252,7 @@ object ChatWallpaper {
                 connectTimeout = 15_000
                 readTimeout = 20_000
                 instanceFollowRedirects = true
-                setRequestProperty("User-Agent", "AntiGem")
+                setRequestProperty("User-Agent", "IDM")
             }
             val code = conn.responseCode
             if (code !in 200..299) return@withContext "the link answered HTTP $code"

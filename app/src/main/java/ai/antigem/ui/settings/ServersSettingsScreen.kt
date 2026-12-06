@@ -634,7 +634,7 @@ internal fun ServersSubScreen(
                 Text(L.common.thisPhone, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = subtle)
                 Spacer(Modifier.height(4.dp))
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    ModeOption("AntiGem", !remote && !phoneChroot, Modifier.weight(1f)) { selectPhone(false) }
+                    ModeOption("IDM", !remote && !phoneChroot, Modifier.weight(1f)) { selectPhone(false) }
                     // the normal build can't run the chroot: it isn't offered there
                     if (BuildConfig.HAS_CHROOT) ModeOption(L.common.ubuntuChroot, !remote && phoneChroot, Modifier.weight(1f)) { selectPhone(true) }
                 }
@@ -1093,7 +1093,7 @@ internal fun ServersSubScreen(
                 }
             }
         } else {
-            // ----- local binaries (AntiGem's built-in environment) -----
+            // ----- local binaries (IDM's built-in environment) -----
             Card(Modifier.searchableSetting(
                 SettingsSection.SERVERS, L.settings.serversSettings.agentPathsInAntigem, hint = L.settings.serversSettings.forAdvancedUseOnlyLeaveThem,
                 keywords = "binary location claude codex"

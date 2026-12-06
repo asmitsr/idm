@@ -9,8 +9,8 @@ import ai.antigem.data.teams.TeamCore
 import kotlinx.coroutines.launch
 
 /**
- * Wakes the routine clock at the next routine's time while AntiGem is running in the background (screen off, Doze), so
- * a 09:00 routine runs at 09:00 and not at the next maintenance window. It never starts Teams: when AntiGem was closed,
+ * Wakes the routine clock at the next routine's time while IDM is running in the background (screen off, Doze), so
+ * a 09:00 routine runs at 09:00 and not at the next maintenance window. It never starts Teams: when IDM was closed,
  * the receiver does nothing and the run counts as missed (docs/teams/04-tasks.md § Recurring).
  */
 object RoutineAlarm {
@@ -33,7 +33,7 @@ object RoutineAlarm {
 
 class RoutineAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        // AntiGem was not running: nothing starts by itself (the run is skipped as missed when it runs again)
+        // IDM was not running: nothing starts by itself (the run is skipped as missed when it runs again)
         if (!TeamCore.attached) return
         val done = goAsync()
         TeamCore.scope.launch {

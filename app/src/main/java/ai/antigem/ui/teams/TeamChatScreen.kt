@@ -223,7 +223,7 @@ fun TeamChatContent(chatId: String, isVisible: Boolean, modifier: Modifier = Mod
 
 private fun speakerName(l: ChatLine) = when (l.speaker) {
     "user" -> "you"
-    "core" -> "AntiGem"
+    "core" -> "IDM"
     else -> TeamCore.member(l.speaker)?.name ?: L.teams.teamChat.aFormerMember
 }
 

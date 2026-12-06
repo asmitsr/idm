@@ -17,7 +17,7 @@ import java.io.RandomAccessFile
  * start WebView, so WebView never fails with "Using WebView from more than one process at once with the same data
  * directory is not supported ... lock owner ai.antigem (pid …) is a zombie".
  *
- * WebView locks `app_webview/webview_data.lock` while a process uses the folder. When Android kills AntiGem and starts
+ * WebView locks `app_webview/webview_data.lock` while a process uses the folder. When Android kills IDM and starts
  * it again, the old process can still hold that lock: it is being shut down, but one of its threads is stuck in the
  * kernel, and (Chromium's own notes) such a process often stays until the phone restarts. WebView then waits 1.5 s,
  * throws, keeps that error and throws it again on every later WebView use (chat pages, Browser, mini apps, plugins,
@@ -71,7 +71,7 @@ object WebViewDataDir {
                 Log.e(TAG, "app_webview and every spare folder are locked")
                 return
             }
-            Log.w(TAG, "app_webview is locked by an old AntiGem process that is stuck closing: using app_webview_$spare")
+            Log.w(TAG, "app_webview is locked by an old IDM process that is stuck closing: using app_webview_$spare")
             use(spare)
             noticePending = true
         } catch (t: Throwable) {

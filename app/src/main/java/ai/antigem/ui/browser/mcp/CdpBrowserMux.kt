@@ -37,7 +37,7 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 import kotlin.math.roundToInt
 
-/** WebSocket framing for AntiGem's DevTools endpoint: whole messages in, single frames out. */
+/** WebSocket framing for IDM's DevTools endpoint: whole messages in, single frames out. */
 internal object Ws {
     class Message(val opcode: Int, val data: ByteArray)
 
@@ -140,7 +140,7 @@ internal object Ws {
     }
 }
 
-/** A WebSocket from AntiGem to one of the WebView's DevTools sockets (a page, or the browser), with its own reader thread. */
+/** A WebSocket from IDM to one of the WebView's DevTools sockets (a page, or the browser), with its own reader thread. */
 internal class UpstreamSocket private constructor(private val socket: LocalSocket, val path: String) {
     private val input = BufferedInputStream(socket.inputStream, 64 * 1024)
     private val output = socket.outputStream
@@ -202,7 +202,7 @@ internal class UpstreamSocket private constructor(private val socket: LocalSocke
     }
 }
 
-/** The browser tabs AntiGem's DevTools endpoint shows, and what it does to them. */
+/** The browser tabs IDM's DevTools endpoint shows, and what it does to them. */
 internal object CdpTabs {
     private val manager get() = BrowserSessionManager.instance
 
@@ -309,7 +309,7 @@ internal object CdpTabs {
 }
 
 /**
- * The browser-wide DevTools socket of AntiGem's endpoint (ws://127.0.0.1:PORT/<token>/devtools/browser): what Playwright's
+ * The browser-wide DevTools socket of IDM's endpoint (ws://127.0.0.1:PORT/<token>/devtools/browser): what Playwright's
  * connectOverCDP and puppeteer.connect attach to.
  *
  * The WebView has a browser socket of its own, but it shows every WebView of the app (chat, mini apps, Google sign-in)
@@ -341,7 +341,7 @@ internal class CdpBrowserMux(
         private const val MAX_MESSAGE = 256L shl 20
         private const val SCREENSHOT_WAIT_MS = 5_000L
         private const val WATCH_MS = 500L
-        private const val NO_CONTEXTS = "AntiGem's browser has one profile, so separate browser contexts (incognito) are not " +
+        private const val NO_CONTEXTS = "IDM's browser has one profile, so separate browser contexts (incognito) are not " +
             "available. Use the default context: browser.contexts()[0] in Playwright, the browser itself in Puppeteer."
         /** Browser-level commands the WebView's own browser socket answers. */
         private val FORWARD = setOf(
@@ -618,7 +618,7 @@ internal class CdpBrowserMux(
                     .put("jsVersion", v.optString("V8-Version")))
             }
             "Browser.close" -> {
-                // Leaves AntiGem's browser as it is: only this connection ends
+                // Leaves IDM's browser as it is: only this connection ends
                 reply(id, JSONObject())
                 shutdown()
             }
@@ -703,7 +703,7 @@ internal class CdpBrowserMux(
                 CdpTabs.activate(t.tab)
                 reply(id, JSONObject())
             }
-            in REFUSED -> replyError(id, -32000, "'$method' is not available on AntiGem's DevTools endpoint.")
+            in REFUSED -> replyError(id, -32000, "'$method' is not available on IDM's DevTools endpoint.")
             else -> {
                 if (method.startsWith("Storage.") || method.startsWith("SystemInfo.") || method in FORWARD) forward(msg, id)
                 else replyError(id, -32601, "'$method' wasn't found")

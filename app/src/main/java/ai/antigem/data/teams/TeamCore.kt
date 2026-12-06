@@ -90,7 +90,7 @@ object TeamCore {
             ai.antigem.data.teams.mail.Scheduler.kick()
             ai.antigem.data.teams.safety.TeamNeeds.reload()
             ai.antigem.data.teams.safety.Broker.start()
-            // routines the user set: the next one's time wakes the clock while AntiGem runs in the background
+            // routines the user set: the next one's time wakes the clock while IDM runs in the background
             runCatching { ai.antigem.data.teams.timers.RoutineAlarm.schedule(app) }
             // every minute: quiet hours end → one summary; routines due; the morning summary (docs/teams/06, 04 § Recurring)
             while (true) {
@@ -125,7 +125,7 @@ object TeamCore {
     /** The member whose DM [nativeId] is, when it is in the chat list (its row shows the member's face and name). */
     fun memberOfListedChat(nativeId: String): Member? = if (!attached) null else listedMembers[nativeId]?.let { member(it) }
 
-    /** "Teams: 2 working · 1 needs you" for AntiGem's own notification; null while nothing is going on. */
+    /** "Teams: 2 working · 1 needs you" for IDM's own notification; null while nothing is going on. */
     fun statusLine(): String? {
         if (!attached) return null
         val w = working.size

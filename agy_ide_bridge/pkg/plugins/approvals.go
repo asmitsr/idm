@@ -16,7 +16,7 @@ import (
 
 // Plugins in ~/extensions run only after the user approved them.
 // Whatever can write a file there (a mini app with a folder grant, an agent steered by a web page) could otherwise
-// plant code that runs as AntiGem on the next start. An approval is the plugin ID plus a hash of all its files, kept
+// plant code that runs as IDM on the next start. An approval is the plugin ID plus a hash of all its files, kept
 // outside every plugin folder (<files>/plugin-approvals.json, 0600), so writing a plugin never approves it; a changed
 // file needs a new approval. Installs through the app approve what they placed.
 //

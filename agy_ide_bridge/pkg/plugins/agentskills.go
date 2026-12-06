@@ -616,7 +616,7 @@ func (a *AgentSkills) codexSkillStates(ctx context.Context) map[string]bool {
 	return out
 }
 
-// offDir is where AntiGem keeps an agent's turned-off skills (only Antigravity, which has no switch of its own).
+// offDir is where IDM keeps an agent's turned-off skills (only Antigravity, which has no switch of its own).
 func (a *AgentSkills) offDir(agent string) string {
 	return filepath.Join(a.home, ".antigem", "disabled-skills", agent)
 }

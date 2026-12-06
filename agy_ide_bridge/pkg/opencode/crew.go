@@ -1,7 +1,7 @@
 package opencode
 
 // Crew bots / Teams members (the VS Code extension's src/core/crew, the app's data/teams) on OpenCode. OpenCode v2 has no per-message system prompt or tool list,
-// but its config agents have both: each bot runs as a hidden agent ("crew-<id>") of AntiGem's own config, whose
+// but its config agents have both: each bot runs as a hidden agent ("crew-<id>") of IDM's own config, whose
 // system prompt is the bot's persona and whose permission rules are its tool limits (a denied tool is not offered
 // at all). The crew MCP server is added next to the user's servers; Deny keeps its tools out of every other chat.
 // Stored in crew.json next to the config; writeConfig merges it. Verified against OpenCode 2.2.7 (2026-11-22).

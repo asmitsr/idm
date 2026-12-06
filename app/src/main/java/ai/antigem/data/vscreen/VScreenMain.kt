@@ -10,7 +10,7 @@ import kotlin.system.exitProcess
  * Entry point of the virtual screen helper in ADB and root mode, started by the app through `adb shell` or `su` as
  * `CLASSPATH=<this APK> app_process /system/bin ai.antigem.data.vscreen.VScreenMain <authority> <token> <userId> <appUid>`.
  * It creates a [VScreenService] and hands its binder to the app's [VScreenBinderProvider] (the way Shizuku hands its
- * binder to apps), then serves it until AntiGem dies or stops it.
+ * binder to apps), then serves it until IDM dies or stops it.
  */
 object VScreenMain {
     private const val TAG = "VScreenHelper"
@@ -33,14 +33,14 @@ object VScreenMain {
             val reply = VScreenHidden.callProvider(authority, userId, VScreenBinderProvider.METHOD_BINDER, token,
                 Bundle().apply { putBinder(VScreenBinderProvider.EXTRA_BINDER, service) })
             if (reply?.getBoolean(VScreenBinderProvider.EXTRA_OK) != true) {
-                Log.e(TAG, "AntiGem didn't accept the helper (stale token?)")
+                Log.e(TAG, "IDM didn't accept the helper (stale token?)")
                 exitProcess(1)
             }
         } catch (e: Throwable) {
-            Log.e(TAG, "Can't reach AntiGem's provider $authority", e)
+            Log.e(TAG, "Can't reach IDM's provider $authority", e)
             exitProcess(1)
         }
-        // AntiGem never called in: don't linger
+        // IDM never called in: don't linger
         Handler(Looper.getMainLooper()).postDelayed({ if (!service.initialized) exitProcess(0) }, 30_000)
         Looper.loop()
     }

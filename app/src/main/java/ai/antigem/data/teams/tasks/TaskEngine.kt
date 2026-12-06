@@ -272,7 +272,7 @@ object TaskEngine {
     }
 
     /**
-     * The user dropped work that waited from before AntiGem closed: every open task of the tree is cancelled without
+     * The user dropped work that waited from before IDM closed: every open task of the tree is cancelled without
      * reports or letters (nobody is woken by it).
      */
     fun dropTreeQuietly(rootId: String, why: String) {
@@ -328,7 +328,7 @@ object TaskEngine {
     fun nameOf(id: String?) = when (id) {
         null -> "nobody"
         "user" -> "the user"
-        "core" -> "AntiGem"
+        "core" -> "IDM"
         else -> c.member(id)?.name ?: "a former member"
     }
 

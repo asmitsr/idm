@@ -189,7 +189,7 @@ internal object VScreenHidden {
             val pm = context.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
             val m = android.os.PowerManager::class.java.getMethod("newWakeLock", Int::class.javaPrimitiveType, String::class.java, Int::class.javaPrimitiveType)
             val flags = android.os.PowerManager.SCREEN_BRIGHT_WAKE_LOCK or android.os.PowerManager.ACQUIRE_CAUSES_WAKEUP
-            (m.invoke(pm, flags, "AntiGem:vscreen", displayId) as android.os.PowerManager.WakeLock).apply {
+            (m.invoke(pm, flags, "IDM:vscreen", displayId) as android.os.PowerManager.WakeLock).apply {
                 setReferenceCounted(false)
                 acquire()
             }

@@ -19,7 +19,7 @@ import java.util.UUID
 
 /**
  * Routines (docs/teams/04-tasks.md § Recurring): work a member does at set times. **Only the user makes them** (or
- * accepts a member's suggestion); nothing else in Teams schedules work. They run only while AntiGem runs (open, or its
+ * accepts a member's suggestion); nothing else in Teams schedules work. They run only while IDM runs (open, or its
  * notification service alive); a run missed while it was closed is skipped unless the user turned on catch-up. Each run
  * is a task; its final words go to the routine's chat as one message, "NOTHING NEW" posts nothing.
  */
@@ -87,9 +87,9 @@ object Routines {
         start(r)
     }
 
-    // ------------------------------------------------------------------ the clock (every minute while AntiGem runs)
+    // ------------------------------------------------------------------ the clock (every minute while IDM runs)
 
-    /** [runningSince]: when this AntiGem process started (a run due before that was missed while it was closed). */
+    /** [runningSince]: when this IDM process started (a run due before that was missed while it was closed). */
     @Synchronized
     fun tick(runningSince: Long, now: Long = System.currentTimeMillis()) {
         if (!c.attached || !c.company.value.routinesOn) return
@@ -98,9 +98,9 @@ object Routines {
             val spec = RoutineSchedule.parse(r.schedule) ?: continue
             val next = RoutineSchedule.next(spec, now) ?: 0L
             if (r.nextRunAt < runningSince) {
-                // missed while AntiGem was closed: skipped unless the user asked for catch-up (only the newest, ≤ 12 h late)
+                // missed while IDM was closed: skipped unless the user asked for catch-up (only the newest, ≤ 12 h late)
                 if (!c.company.value.catchUpMissed || now - r.nextRunAt > CATCH_UP_MS) {
-                    save(r.copy(nextRunAt = next)) { it.put("skipped", it.optInt("skipped") + 1).put("last", "missed while AntiGem was closed") }
+                    save(r.copy(nextRunAt = next)) { it.put("skipped", it.optInt("skipped") + 1).put("last", "missed while IDM was closed") }
                     continue
                 }
             }

@@ -6,7 +6,7 @@ on:
     branches: [standalone]
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -35,3 +35,11 @@ jobs:
         with:
           name: debug-apk
           path: output/*.apk
+      - name: Publish direct download (latest-apk prerelease)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK=$(ls output/*.apk | head -n 1)
+          cp "$APK" IDM-debug.apk
+          gh release view latest-apk >/dev/null 2>&1 || gh release create latest-apk --prerelease --title "IDM Debug APK" --notes "Latest debug build of IDM. Updated automatically on every build."
+          gh release upload latest-apk IDM-debug.apk --clobber

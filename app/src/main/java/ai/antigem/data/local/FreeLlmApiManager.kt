@@ -95,6 +95,11 @@ object FreeLlmApiManager {
               chmod 600 .env
               echo "Created .env with a new encryption key (kept on future updates)."
             fi
+            echo "Fixing tool permissions for Android..."
+            for d in node_modules/.bin server/node_modules/.bin client/node_modules/.bin cli/node_modules/.bin shared/node_modules/.bin; do
+              if [ -d "${'$'}d" ]; then chmod +x "${'$'}d"/* 2>/dev/null || true; fi
+            done
+            find . -name esbuild -path '*@esbuild*' -exec chmod +x {} + 2>/dev/null || true
             echo "Building FreeLLMAPI (one-time, a few minutes)..."
             npm run build
             echo "FreeLLMAPI installed. Start it, then open the dashboard to add free provider keys."
@@ -107,10 +112,15 @@ object FreeLlmApiManager {
     // phone. The production server runs migrations itself, needs the .env key written at
     // install, and serves the built dashboard on the same port. Installs made before this
     // change have no build output, so the first Start builds once, then launches.
+    // Both build paths chmod node_modules/.bin first: npm install on Android leaves the
+    // tool shims (tsc, vite) and the esbuild binary without the execute bit, so the build
+    // died with "sh: 1: tsc: Permission denied" (exit 126).
     private fun startCommand(): String =
         "cd ~/$DIR_NAME; " +
             "if [ ! -f server/dist/index.js ] || [ ! -f client/dist/index.html ]; then " +
             "echo 'Building FreeLLMAPI first (one-time, a few minutes)...' >> ~/$LOG_NAME; " +
+            "for d in node_modules/.bin server/node_modules/.bin client/node_modules/.bin cli/node_modules/.bin shared/node_modules/.bin; do if [ -d \"\$d\" ]; then chmod +x \"\$d\"/* 2>/dev/null || true; fi; done; " +
+            "find . -name esbuild -path '*@esbuild*' -exec chmod +x {} + 2>/dev/null || true; " +
             "npm run build >> ~/$LOG_NAME 2>&1 || { echo 'Build failed - see log' >> ~/$LOG_NAME; exit 1; }; fi; " +
             "NODE_ENV=production nohup node server/dist/index.js > ~/$LOG_NAME 2>&1 & echo \$! > ~/$PID_NAME; echo FreeLLMAPI starting..."
 

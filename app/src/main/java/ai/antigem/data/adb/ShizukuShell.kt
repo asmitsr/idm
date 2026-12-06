@@ -27,7 +27,7 @@ import kotlin.coroutines.resume
 
 /**
  * Shizuku mode: commands run as the shell user (or root, when Shizuku was started with root) through Shizuku, with no
- * adb pairing. AntiGem asks Shizuku for permission once; then Shizuku starts [DeviceShellService] (from this APK) in a
+ * adb pairing. IDM asks Shizuku for permission once; then Shizuku starts [DeviceShellService] (from this APK) in a
  * process of its own, which runs the commands.
  *
  * Shizuku itself has to be running: without root it stops at every reboot and is started again in the Shizuku app.
@@ -154,11 +154,11 @@ object ShizukuShell {
         refresh()
         val s = _status.value
         return when {
-            !s.installed -> "Shizuku is not installed. Install it (${DOWNLOAD_URL}), start it, then grant AntiGem in AntiGem → Settings → ADB Connect → Shizuku."
-            s.appOff -> "The Shizuku app is frozen or turned off. Ask the user to turn it back on (unfreeze it) and start Shizuku, or to pick ADB or Root in AntiGem → Settings → ADB Connect."
+            !s.installed -> "Shizuku is not installed. Install it (${DOWNLOAD_URL}), start it, then grant IDM in IDM → Settings → ADB Connect → Shizuku."
+            s.appOff -> "The Shizuku app is frozen or turned off. Ask the user to turn it back on (unfreeze it) and start Shizuku, or to pick ADB or Root in IDM → Settings → ADB Connect."
             !s.running -> "Shizuku is not running. Open the Shizuku app and start it (after every reboot unless the phone is rooted)."
             s.tooOld -> "This Shizuku is too old (before v11). Update Shizuku."
-            !s.granted -> "AntiGem has no Shizuku permission yet. Open AntiGem → Settings → ADB Connect → Shizuku and tap Grant."
+            !s.granted -> "IDM has no Shizuku permission yet. Open IDM → Settings → ADB Connect → Shizuku and tap Grant."
             else -> null
         }
     }
@@ -182,7 +182,7 @@ object ShizukuShell {
     private suspend fun helper(): IBinder = bindLock.withLock {
         notReadyMessage()?.let { throw IllegalStateException(it) }
         service?.takeIf { it.pingBinder() }?.let { return it }
-        bindUserService(serviceArgs(), "AntiGem's helper", { connection = it }, { service = it })
+        bindUserService(serviceArgs(), "IDM's helper", { connection = it }, { service = it })
     }
 
     /**

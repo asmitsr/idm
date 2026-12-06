@@ -12,7 +12,7 @@ import java.security.MessageDigest
 import ai.antigem.i18n.L
 
 /**
- * Everything the home screen can open in AntiGem (a chat, a new chat, a page, a web page, a script, a finished run, the
+ * Everything the home screen can open in IDM (a chat, a new chat, a page, a web page, a script, a finished run, the
  * voice call, Jarvis, the floating chat, the mini apps or settings) as one link: `antigem://chat/claude/<id>`,
  * `antigem://page/terminal`, … Home-screen shortcuts, the app icon's long-press menu and the widgets all open
  * [HomeLaunchActivity] with such a link; it hands the link to the right screen.
@@ -20,7 +20,7 @@ import ai.antigem.i18n.L
  * Each link's intent carries the app's signature of exactly that link ([AppIntentKey], purpose = the link's URI): the
  * launcher screen is exported (launchers of Android 7 start shortcuts as themselves), and no other app may run the
  * user's scripts, start Jarvis or the voice call, or open web pages through it. Links only ever go to Android's
- * shortcut service and to trusted launchers ([HomeLaunchers]: pinning on Android 7, the "AntiGem script" picker); a
+ * shortcut service and to trusted launchers ([HomeLaunchers]: pinning on Android 7, the "IDM script" picker); a
  * leaked shortcut would still unlock only its own link.
  */
 object HomeLinks {
@@ -52,7 +52,7 @@ object HomeLinks {
         /** A new chat with [agent] (null: the new-chat default). */
         data class NewChat(val agent: AgentKind?) : Target
         data class OpenPage(val page: Page) : Target
-        /** A web page in AntiGem's browser. */
+        /** A web page in IDM's browser. */
         data class Web(val url: String) : Target
         /**
          * A script of ~/.shortcuts: in a new terminal tab, or in the background (a Run with a notification at the end).

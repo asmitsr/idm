@@ -58,7 +58,7 @@ import ai.antigem.ui.components.label
 private val Ok: androidx.compose.ui.graphics.Color get() = ai.antigem.theme.AppColors.success
 private val Warn: androidx.compose.ui.graphics.Color get() = ai.antigem.theme.AppColors.warning
 
-/** Asks to update the IDE bridge when its version is not the app's. Shown once per version pair unless "Later". */
+/** Asks to update the IDE bridge when its version is not the app's. "Later" is remembered for that bridge version, so it asks once per version. */
 @Composable
 fun BridgeVersionDialog() {
     val context = LocalContext.current
@@ -68,8 +68,8 @@ fun BridgeVersionDialog() {
     // Connect to PC: the bridge is AntiGem's in VS Code, versioned with the extension, not this app
     if (AuthPreferences.pcOverride != null) return
     val cmp = BridgeInfo.compareBridgeToApp(b)
-    // "Later" hides it until the app is opened again: an outdated bridge must not be forgotten
-    if (cmp == 0 || snoozed == b) return
+    // "Later" is remembered for this bridge version (a new version asks again); the Servers screen still shows the mismatch
+    if (cmp == 0 || snoozed == b || BridgeInfo.isBridgeLaterDismissed(context, b)) return
 
     val remote = AuthPreferences.currentRemoteMode
     val where = if (remote) L.agents.bridgeUi.onYourServer else L.agents.bridgeUi.onThisPhone
@@ -80,20 +80,20 @@ fun BridgeVersionDialog() {
     }
     AlertDialog(
         // only its buttons (or Back) close it: a tap outside does not
-        onDismissRequest = { BridgeInfo.snooze(b) },
+        onDismissRequest = { BridgeInfo.snooze(context, b) },
         properties = androidx.compose.ui.window.DialogProperties(dismissOnClickOutside = false),
         title = { Text(L.agents.bridgeUi.updateTheIdeBridge, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.semantics { heading() }) },
         text = { Text(text, fontSize = 13.sp, lineHeight = 18.sp) },
         confirmButton = {
             if (cmp < 0) {
                 Button(onClick = {
-                    BridgeInfo.snooze(b)
+                    BridgeInfo.snooze(context, b)
                     BridgeInfo.reset()
                     LocalServerManager.restartServer(context)
                 }) { Text(L.common.restartServer) }
             }
         },
-        dismissButton = { TextButton(onClick = { BridgeInfo.snooze(b) }) { Text(L.common.later) } }
+        dismissButton = { TextButton(onClick = { BridgeInfo.snooze(context, b) }) { Text(L.common.later) } }
     )
 }
 

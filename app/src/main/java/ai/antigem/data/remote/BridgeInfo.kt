@@ -219,11 +219,18 @@ object BridgeInfo {
     private const val LEGACY_VERSION = "2.0.0"
 
     private val _snoozedFor = MutableStateFlow<String?>(null)
-    /** The bridge version whose update dialog was answered with "Later". Lives only until the app process ends, so the dialog comes back on the next launch. */
+    /** The bridge version whose update dialog was answered with "Later" in this run (the answer is also kept on disk, see [isBridgeLaterDismissed]). */
     val snoozedFor: StateFlow<String?> = _snoozedFor.asStateFlow()
 
-    fun snooze(bridgeVersion: String) {
+    private const val KEY_BRIDGE_LATER_FOR = "bridge_update_later_for"
+
+    /** "Later" was answered for this bridge version: it isn't asked again; a different bridge version asks once more. Reads disk. */
+    fun isBridgeLaterDismissed(context: Context, bridgeVersion: String): Boolean =
+        context.getSharedPreferences(AGY_PREFS, Context.MODE_PRIVATE).getString(KEY_BRIDGE_LATER_FOR, null) == bridgeVersion
+
+    fun snooze(context: Context, bridgeVersion: String) {
         _snoozedFor.value = bridgeVersion
+        context.getSharedPreferences(AGY_PREFS, Context.MODE_PRIVATE).edit().putString(KEY_BRIDGE_LATER_FOR, bridgeVersion).apply()
     }
 
     // -------------------------------------------------------------------------------- agy minimum version

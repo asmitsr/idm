@@ -109,7 +109,7 @@ object ChrootManager {
     private fun saveInstalls(context: Context, list: List<ChrootInstall>) {
         _installs.value = list
         prefs(context).edit().putString(KEY_INSTALLS, ChrootInstall.listToJson(list)).apply()
-        // the file picker's "AntiGem Ubuntu" location follows the installs
+        // the file picker's "IDM Ubuntu" location follows the installs
         ai.antigem.data.files.AntiGemDocumentsProvider.notifyRootsChanged(context)
     }
 
@@ -156,13 +156,13 @@ object ChrootManager {
 
     /**
      * The normal build has no Linux bridge, so the chroot can't run in it, and Settings doesn't offer it there. When
-     * the normal APK was installed over the chroot one, the phone goes back to AntiGem's own environment (once, at
+     * the normal APK was installed over the chroot one, the phone goes back to IDM's own environment (once, at
      * app start) instead of trying a chroot that can never start. The chroot and its files stay as they are, for when
      * the chroot build is installed again.
      */
     fun leaveIfNotInThisBuild(context: Context) {
         if (ai.antigem.BuildConfig.HAS_CHROOT || !AuthPreferences(context).isChrootModeSync()) return
-        Log.i(TAG, "this build has no Ubuntu chroot: the phone runs on AntiGem's environment again")
+        Log.i(TAG, "this build has no Ubuntu chroot: the phone runs on IDM's environment again")
         runBlocking { useTermux(context) }
     }
 
@@ -175,7 +175,7 @@ object ChrootManager {
         }
     }
 
-    /** Removes an install from AntiGem's list without touching its files. */
+    /** Removes an install from IDM's list without touching its files. */
     fun forget(context: Context, path: String) {
         init(context)
         saveInstalls(context, _installs.value.filterNot { it.path == path })
@@ -302,7 +302,7 @@ object ChrootManager {
         val process = try {
             ProcessBuilder("su", "-c", line).start()
         } catch (e: IOException) {
-            return@withContext SuResult(-1, emptyList(), "su is not available: this phone is not rooted, or AntiGem has no root access")
+            return@withContext SuResult(-1, emptyList(), "su is not available: this phone is not rooted, or IDM has no root access")
         }
         val out = Collections.synchronizedList(mutableListOf<String>())
         val err = StringBuffer()
@@ -408,7 +408,7 @@ object ChrootManager {
             }
         }
         _found.value = found
-        // what AntiGem already knew: refresh its details from the manifests
+        // what IDM already knew: refresh its details from the manifests
         val known = _installs.value.map { inst ->
             val f = found.firstOrNull { it.path == inst.path } ?: return@map inst
             if (f.hasManifest) f.toInstall() else inst.copy(os = f.os.ifBlank { inst.os }, arch = f.arch, legacy = true)
@@ -418,8 +418,8 @@ object ChrootManager {
     }
 
     /**
-     * Takes over a rootfs that has no AntiGem manifest (the first chroot version's /data/local/ubuntu, or another
-     * tool's): writes the manifest and the settings, registers it and moves its user to AntiGem's uid.
+     * Takes over a rootfs that has no IDM manifest (the first chroot version's /data/local/ubuntu, or another
+     * tool's): writes the manifest and the settings, registers it and moves its user to IDM's uid.
      */
     suspend fun adopt(context: Context, found: ChrootFound, user: String, onLine: ((String) -> Unit)? = null): Result<ChrootInstall> {
         init(context)
@@ -470,14 +470,14 @@ object ChrootManager {
 
     /**
      * Mounts the chroot (when not mounted), writes its DNS and time zone, and with [withBridge] puts this app
-     * version's bridge into it. Moves the user to AntiGem's uid first when the app's uid changed (reinstall).
+     * version's bridge into it. Moves the user to IDM's uid first when the app's uid changed (reinstall).
      */
     suspend fun start(context: Context, install: ChrootInstall? = activeInstall(context), withBridge: Boolean = false,
                       onLine: ((String) -> Unit)? = null): StartResult {
         install ?: return StartResult(false, L.local.chrootManager.noUbuntuChrootIsInstalled, false, null)
         val myUid = android.os.Process.myUid()
         if (!install.legacy && install.uid != myUid && install.uid >= 0) {
-            // AntiGem was reinstalled with a new uid: the chroot's user follows it (its processes must be stopped)
+            // IDM was reinstalled with a new uid: the chroot's user follows it (its processes must be stopped)
             stop(context, install)
             val r = execAsRoot(context, install.path,
                 ChrootScripts.userScript(install.user, myUid, password = "", sudoNoPassword = true, keepSudoers = true), onLine)
@@ -583,7 +583,7 @@ object ChrootManager {
             forget(context, install.path)
             if (AuthPreferences(context).isChrootModeSync() && activeInstall(context) == null) {
                 useTermux(context)
-                // the chroot marked the phone's environment as installed: without AntiGem's own one it is not
+                // the chroot marked the phone's environment as installed: without IDM's own one it is not
                 if (!ai.antigem.data.local.LocalEnvironmentManager.isTermuxInstalled(context)) AuthPreferences(context).setLocalToolsInstalled(false)
             }
             _status.value = null
@@ -593,7 +593,7 @@ object ChrootManager {
     }
 
     /**
-     * Reopens the app, e.g. after the chroot in use was deleted: the bridge, agents and terminals then start in AntiGem's
+     * Reopens the app, e.g. after the chroot in use was deleted: the bridge, agents and terminals then start in IDM's
      * environment. Writes the settings saved with apply() first, which exit() would otherwise lose.
      */
     fun reopenApp(context: Context) {
@@ -805,7 +805,7 @@ object ChrootManager {
     }
 
     /**
-     * A clean image for the "AntiGem Ubuntu (prebuilt)" source: [ChrootInstaller.prebuiltAsset] plus its .sha256,
+     * A clean image for the "IDM Ubuntu (prebuilt)" source: [ChrootInstaller.prebuiltAsset] plus its .sha256,
      * created in the folder [treeUri] the user picked.
      */
     suspend fun exportCleanImage(context: Context, install: ChrootInstall, treeUri: Uri, totalKbHint: Long?, onLine: (String) -> Unit): SuResult {
@@ -825,7 +825,7 @@ object ChrootManager {
     // ------------------------------------------------------------------ app exit
 
     /**
-     * AntiGem is exiting (notification / drawer Exit): applies the chosen exit behavior. Blocks for a few seconds at
+     * IDM is exiting (notification / drawer Exit): applies the chosen exit behavior. Blocks for a few seconds at
      * most (it runs right before the process ends).
      */
     /** A choice made in the Exit dialog for this one exit (null: the saved setting). */

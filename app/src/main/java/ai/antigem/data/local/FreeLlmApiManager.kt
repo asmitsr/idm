@@ -57,10 +57,11 @@ object FreeLlmApiManager {
         ).output
 
     // Termux route from the project's own Android guide: Node 22.13+ (for node:sqlite), git clone,
-    // npm install. The .env encryption key is created once and kept on reinstall/update.
+    // npm install. The .env encryption key is created once and kept on reinstall/update. The build
+    // itself runs through node directly (see buildCommand) — never through npm's .bin shims.
     private fun installCommand(): String {
         val keep = "-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
-        return """
+        val head = """
             set -e
             echo "FreeLLMAPI install: checking Node.js (needs 22.13 or newer)..."
             need_node=1
@@ -95,15 +96,12 @@ object FreeLlmApiManager {
               chmod 600 .env
               echo "Created .env with a new encryption key (kept on future updates)."
             fi
-            echo "Fixing tool permissions for Android..."
-            for d in node_modules/.bin server/node_modules/.bin client/node_modules/.bin cli/node_modules/.bin shared/node_modules/.bin; do
-              if [ -d "${'$'}d" ]; then chmod +x "${'$'}d"/* 2>/dev/null || true; fi
-            done
-            find . -name esbuild -path '*@esbuild*' -exec chmod +x {} + 2>/dev/null || true
             echo "Building FreeLLMAPI (one-time, a few minutes)..."
-            npm run build
+        """.trimIndent()
+        val tail = """
             echo "FreeLLMAPI installed. Start it, then open the dashboard to add free provider keys."
         """.trimIndent()
+        return head + "\n" + buildCommand() + "\n" + tail
     }
 
     // Production mode, not the dev servers: upstream's dev boot refuses a fresh database
@@ -112,17 +110,28 @@ object FreeLlmApiManager {
     // phone. The production server runs migrations itself, needs the .env key written at
     // install, and serves the built dashboard on the same port. Installs made before this
     // change have no build output, so the first Start builds once, then launches.
-    // Both build paths chmod node_modules/.bin first: npm install on Android leaves the
-    // tool shims (tsc, vite) and the esbuild binary without the execute bit, so the build
-    // died with "sh: 1: tsc: Permission denied" (exit 126).
     private fun startCommand(): String =
         "cd ~/$DIR_NAME; " +
             "if [ ! -f server/dist/index.js ] || [ ! -f client/dist/index.html ]; then " +
             "echo 'Building FreeLLMAPI first (one-time, a few minutes)...' >> ~/$LOG_NAME; " +
-            "for d in node_modules/.bin server/node_modules/.bin client/node_modules/.bin cli/node_modules/.bin shared/node_modules/.bin; do if [ -d \"\$d\" ]; then chmod +x \"\$d\"/* 2>/dev/null || true; fi; done; " +
-            "find . -name esbuild -path '*@esbuild*' -exec chmod +x {} + 2>/dev/null || true; " +
-            "npm run build >> ~/$LOG_NAME 2>&1 || { echo 'Build failed - see log' >> ~/$LOG_NAME; exit 1; }; fi; " +
+            "{ " + buildCommand().replace("\n", "; ") + "; } >> ~/$LOG_NAME 2>&1 || { echo 'Build failed - see log' >> ~/$LOG_NAME; exit 1; }; fi; " +
             "NODE_ENV=production nohup node server/dist/index.js > ~/$LOG_NAME 2>&1 & echo \$! > ~/$PID_NAME; echo FreeLLMAPI starting..."
+
+    // Build without npm's .bin shims: Android leaves the shims (tsc, vite) and their targets
+    // without a usable execute bit in the app home, so `npm run build` died with
+    // "sh: 1: tsc: Permission denied" even after chmod +x. Running the tools through node
+    // directly needs no execute bit at all. Each tool is resolved from its own workspace
+    // (server/cli pin different TypeScript versions) via its package.json, which stays
+    // resolvable even where package "exports" hide the bin subpath. The client skips its
+    // `tsc -b` type-check (vite transpiles; type-checking adds nothing at runtime). The
+    // esbuild binary is still chmod'ed: vite may spawn it, and where the filesystem honours
+    // the bit that is the difference.
+    private fun buildCommand(): String = """
+        find . -name esbuild -path '*@esbuild*' -exec chmod +x {} + 2>/dev/null || true
+        node "${'$'}(node -e 'console.log(require.resolve("typescript/package.json",{paths:[process.cwd()+"/server"]}).replace(/package\.json${'$'}/,"bin/tsc"))')" -p server/tsconfig.json
+        node "${'$'}(node -e 'console.log(require.resolve("typescript/package.json",{paths:[process.cwd()+"/cli"]}).replace(/package\.json${'$'}/,"bin/tsc"))')" -p cli/tsconfig.json
+        (cd client && node "${'$'}(node -e 'console.log(require.resolve("vite/package.json",{paths:[process.cwd()]}).replace(/package\.json${'$'}/,"bin/vite.js"))')" build)
+    """.trimIndent()
 
     private fun stopCommand(): String =
         "kill \$(cat ~/$PID_NAME 2>/dev/null) 2>/dev/null; pkill -f 'server/dist/index.js' 2>/dev/null; pkill -f freellmapi 2>/dev/null; echo FreeLLMAPI stopped."

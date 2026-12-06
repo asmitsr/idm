@@ -1,8 +1,8 @@
-# AsmitIDE
+# IDM
 
 **An AI coding workspace for Android — built to go further.**
 
-AsmitIDE puts real AI coding agents, a full Linux terminal, a code editor and an agent-controlled browser into one Android app, so you can build software from your phone.
+IDM puts real AI coding agents, a full Linux terminal, a code editor and an agent-controlled browser into one Android app, so you can build software from your phone.
 
 ## Agents inside
 

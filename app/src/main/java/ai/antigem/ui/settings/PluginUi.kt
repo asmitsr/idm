@@ -93,14 +93,14 @@ fun bundledSdkZip(context: Context): ByteArray {
     return out.toByteArray()
 }
 
-/** Saves text to Downloads/AntiGem and toasts where it went. */
+/** Saves text to Downloads/IDM and toasts where it went. */
 suspend fun saveToDownloads(context: Context, fileName: String, text: String, mime: String = "text/markdown") =
     saveToDownloads(context, fileName, text.toByteArray(), mime)
 
 suspend fun saveToDownloads(context: Context, fileName: String, bytes: ByteArray, mime: String) =
     saveToDownloads(context, fileName, mime) { it.write(bytes) }
 
-/** Copies [file] to Downloads/AntiGem without loading it into memory. */
+/** Copies [file] to Downloads/IDM without loading it into memory. */
 suspend fun saveToDownloads(context: Context, file: File, mime: String) =
     saveToDownloads(context, file.name, mime) { out -> file.inputStream().use { it.copyTo(out) } }
 
@@ -112,12 +112,12 @@ private suspend fun saveToDownloads(context: Context, fileName: String, mime: St
                 val values = ContentValues().apply {
                     put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
                     put(MediaStore.MediaColumns.MIME_TYPE, mime)
-                    put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/AntiGem")
+                    put(MediaStore.MediaColumns.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/IDM")
                 }
                 val uri = resolver.insert(MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values) ?: error("Cannot create file")
                 resolver.openOutputStream(uri)?.use(write) ?: error("Cannot write file")
             } else {
-                val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "AntiGem").apply { mkdirs() }
+                val dir = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "IDM").apply { mkdirs() }
                 File(dir, fileName).outputStream().use(write)
             }
         }

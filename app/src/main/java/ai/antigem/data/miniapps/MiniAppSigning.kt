@@ -275,7 +275,7 @@ object MiniAppSigning {
 /**
  * Backups of the developer key. The key itself lives in AntiGem's private storage, which is wiped when AntiGem is
  * uninstalled or its data is cleared: without a backup every app signed with it could never be updated again. A backup
- * is the password-protected .agkey, saved to the phone's public Download/AntiGem folder (it outlives AntiGem) and offered
+ * is the password-protected .agkey, saved to the phone's public Download/IDM folder (it outlives IDM) and offered
  * to the share sheet (Drive, email…). The password is typed only on the phone.
  */
 object MiniAppKeyBackup {
@@ -300,7 +300,7 @@ object MiniAppKeyBackup {
             .putLong("key_backup_at", System.currentTimeMillis()).apply()
     }
 
-    /** Saves the encrypted key to Download/AntiGem; returns the shown path and a private copy for the share sheet. */
+    /** Saves the encrypted key to Download/IDM; returns the shown path and a private copy for the share sheet. */
     fun save(context: Context, password: String): Pair<String, File> {
         val (developer, fp) = MiniAppSigning.keyInfo(context) ?: throw MiniAppError("NotFoundError", "There is no developer key")
         val bytes = MiniAppSigning.exportKey(context, password).toString(2).toByteArray()
@@ -310,24 +310,24 @@ object MiniAppKeyBackup {
             val values = android.content.ContentValues().apply {
                 put(android.provider.MediaStore.MediaColumns.DISPLAY_NAME, name)
                 put(android.provider.MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream")
-                put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "${android.os.Environment.DIRECTORY_DOWNLOADS}/AntiGem")
+                put(android.provider.MediaStore.MediaColumns.RELATIVE_PATH, "${android.os.Environment.DIRECTORY_DOWNLOADS}/IDM")
                 put(android.provider.MediaStore.MediaColumns.IS_PENDING, 1)
             }
             val r = context.contentResolver
             val uri = r.insert(android.provider.MediaStore.Downloads.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY), values)
-                ?: throw MiniAppError("InvalidStateError", "Couldn't create the file in Download/AntiGem")
-            r.openOutputStream(uri)?.use { it.write(bytes) } ?: throw MiniAppError("InvalidStateError", "Couldn't write Download/AntiGem/$name")
+                ?: throw MiniAppError("InvalidStateError", "Couldn't create the file in Download/IDM")
+            r.openOutputStream(uri)?.use { it.write(bytes) } ?: throw MiniAppError("InvalidStateError", "Couldn't write Download/IDM/$name")
             values.clear(); values.put(android.provider.MediaStore.MediaColumns.IS_PENDING, 0)
             r.update(uri, values, null, null)
             // the name it really got (Android adds " (1)" when one exists)
             val real = r.query(uri, arrayOf(android.provider.MediaStore.MediaColumns.DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null } ?: name
-            "Download/AntiGem/$real"
+            "Download/IDM/$real"
         } else {
-            val dir = File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "AntiGem").also { it.mkdirs() }
+            val dir = File(android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS), "IDM").also { it.mkdirs() }
             var f = File(dir, name); var n = 1
             while (f.exists()) f = File(dir, name.removeSuffix(".agkey") + " (${n++}).agkey")
             f.writeBytes(bytes)
-            "Download/AntiGem/${f.name}"
+            "Download/IDM/${f.name}"
         }
         val copy = File(context.cacheDir, "key-backup").also { it.deleteRecursively(); it.mkdirs() }.let { File(it, name) }
         copy.writeBytes(bytes)

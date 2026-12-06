@@ -95,7 +95,7 @@ func (c *Certs) make(names []string, ips []net.IP) (*tls.Certificate, error) {
 	now := time.Now()
 	tmpl := &x509.Certificate{
 		SerialNumber:   serial,
-		Subject:        pkix.Name{CommonName: cn, Organization: []string{"AntiGem Network Interceptor"}},
+		Subject:        pkix.Name{CommonName: cn, Organization: []string{"IDM Network Interceptor"}},
 		NotBefore:      now.Add(-48 * time.Hour),
 		NotAfter:       now.Add(300 * 24 * time.Hour), // clients reject server certificates valid longer than 398 days
 		KeyUsage:       x509.KeyUsageDigitalSignature,

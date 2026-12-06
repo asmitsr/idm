@@ -210,7 +210,7 @@ rebind() { ns_new ${'$'}1 || return 0; ns_unbind ${'$'}1; nsenter --mount=/proc/
         val pem = certPem(c) ?: return null
         return KeyChain.createInstallIntent()
             .putExtra(KeyChain.EXTRA_CERTIFICATE, x509(pem).encoded)
-            .putExtra(KeyChain.EXTRA_NAME, "AntiGem Network Interceptor")
+            .putExtra(KeyChain.EXTRA_NAME, "IDM Network Interceptor")
     }
 
     /** Opens the first of [actions] the phone has (Settings pages differ between phones). */
@@ -248,7 +248,7 @@ rebind() { ns_new ${'$'}1 || return 0; ns_unbind ${'$'}1; nsenter --mount=/proc/
         if [ -d /apex/com.android.conscrypt/cacerts ]; then SRC=/apex/com.android.conscrypt/cacerts; else SRC=/system/etc/security/cacerts; fi
         N=0
         for f in "${'$'}SRC"/*; do [ "${'$'}(basename "${'$'}f")" = "${'$'}NAME" ] || { cp "${'$'}f" "${'$'}TMP"/ 2>/dev/null && N=${'$'}((N+1)); } || true; done
-        echo "Copied the phone's ${'$'}N system certificates and added AntiGem's (${'$'}NAME)"
+        echo "Copied the phone's ${'$'}N system certificates and added IDM's (${'$'}NAME)"
         umount /system/etc/security/cacerts 2>/dev/null || true
         mount -t tmpfs tmpfs /system/etc/security/cacerts
         echo "Mounted a temporary folder (in memory) over /system/etc/security/cacerts"
@@ -296,7 +296,7 @@ rebind() { ns_new ${'$'}1 || return 0; ns_unbind ${'$'}1; nsenter --mount=/proc/
     /** The exact commands the root install runs (shown before it runs; the certificate itself shortened). */
     fun installScriptPreview(c: Context): String? {
         val pem = certPem(c) ?: return null
-        val shortPem = "-----BEGIN CERTIFICATE-----\n(AntiGem's certificate, ${pem.trim().lines().size} lines)\n-----END CERTIFICATE-----"
+        val shortPem = "-----BEGIN CERTIFICATE-----\n(IDM's certificate, ${pem.trim().lines().size} lines)\n-----END CERTIFICATE-----"
         return "# su --mount-master -c \"sh netcap-root.sh\"   (or: su -c \"nsenter --mount=/proc/1/ns/mnt -- sh netcap-root.sh\")\n\n" +
             installScriptFor(androidName(pem), shortPem)
     }
@@ -361,11 +361,11 @@ rebind() { ns_new ${'$'}1 || return 0; ns_unbind ${'$'}1; nsenter --mount=/proc/
         """.trimIndent() + "\n"
         val prop = """
             id=$MODULE_ID
-            name=AntiGem Network Interceptor CA
+            name=IDM Network Interceptor CA
             version=$name
             versionCode=1
-            author=AntiGem
-            description=Trusts AntiGem's Network Interceptor certificate ($name) as a system certificate after every boot. Remove it in your root manager or in AntiGem (Settings > Network Interceptor > Certificate).
+            author=IDM
+            description=Trusts IDM's Network Interceptor certificate ($name) as a system certificate after every boot. Remove it in your root manager or in IDM (Settings > Network Interceptor > Certificate).
         """.trimIndent() + "\n"
         // Early, before zygote starts (like ProxyPin's module): Android 14+ reads the Conscrypt APEX store, so bind a
         // copy of it with our certificate over it in init's view; zygote and every app started later inherit it.
@@ -539,8 +539,8 @@ rebind() { ns_new ${'$'}1 || return 0; ns_unbind ${'$'}1; nsenter --mount=/proc/
     }
 
     internal fun rootFailure(code: Int, out: String): String = when (code) {
-        CODE_NO_SU -> "su was not found: this phone is not rooted, or the root manager hides su from AntiGem"
-        CODE_NO_ANSWER -> "no answer from root in ${PROMPT_TIMEOUT_S} s: the root prompt was not answered, or root was denied for AntiGem"
+        CODE_NO_SU -> "su was not found: this phone is not rooted, or the root manager hides su from IDM"
+        CODE_NO_ANSWER -> "no answer from root in ${PROMPT_TIMEOUT_S} s: the root prompt was not answered, or root was denied for IDM"
         CODE_TIMEOUT -> "the root script did not finish in ${TOTAL_TIMEOUT_S} s"
         else -> "root failed (exit $code): ${out.lines().filter { !it.startsWith("@@") }.joinToString("\n").takeLast(600)}"
     }

@@ -531,7 +531,7 @@ object AgentNotifier {
             cancel(TAG_DONE + chatId)
             return
         }
-        val title = vm?.allConversations?.value?.firstOrNull { it.id == chatId }?.title ?: "AntiGem"
+        val title = vm?.allConversations?.value?.firstOrNull { it.id == chatId }?.title ?: "IDM"
         val n = NotificationCompat.Builder(app, CH_DONE)
             .setSmallIcon(R.drawable.ic_notif_attention)
             .setContentTitle(title)
@@ -545,7 +545,7 @@ object AgentNotifier {
 
     private fun publicVersion(channel: String, text: String) = NotificationCompat.Builder(app, channel)
         .setSmallIcon(R.drawable.ic_notif_attention)
-        .setContentTitle("AntiGem")
+        .setContentTitle("IDM")
         .setContentText(text)
         .build()
 

@@ -394,12 +394,12 @@ func (p *WebProxy) serveProxy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !p.cookieOK(r, key) {
-		webPage(w, http.StatusUnauthorized, "Open this from AntiGem",
-			"This page shows your Antigravity chats. Open it with the Browser chip in an Antigravity chat in AntiGem.")
+		webPage(w, http.StatusUnauthorized, "Open this from IDM",
+			"This page shows your Antigravity chats. Open it with the Browser chip in an Antigravity chat in IDM.")
 		return
 	}
 	if mgr == nil {
-		webPage(w, http.StatusBadGateway, "Antigravity is not running", "Start the Antigravity hub in AntiGem and reload this page.")
+		webPage(w, http.StatusBadGateway, "Antigravity is not running", "Start the Antigravity hub in IDM and reload this page.")
 		return
 	}
 	csrf := mgr.CurrentCsrf()
@@ -435,7 +435,7 @@ func (p *WebProxy) serveLogin(w http.ResponseWriter, r *http.Request, key string
 			login = webLogin{}
 		} else {
 			webPage(w, http.StatusUnauthorized, "This link has expired",
-				"Open the page again with the Browser chip in an Antigravity chat in AntiGem.")
+				"Open the page again with the Browser chip in an Antigravity chat in IDM.")
 			return
 		}
 	} else {
@@ -511,7 +511,7 @@ func (p *WebProxy) serveHTTP(w http.ResponseWriter, r *http.Request, hubHost, he
 		},
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
 			log.Printf("[AGY Web] %s %s: %v", r.Method, r.URL.Path, err)
-			webPage(w, http.StatusBadGateway, "Antigravity is not running", "Start the Antigravity hub in AntiGem and reload this page.")
+			webPage(w, http.StatusBadGateway, "Antigravity is not running", "Start the Antigravity hub in IDM and reload this page.")
 		},
 	}
 	rp.ServeHTTP(w, r)

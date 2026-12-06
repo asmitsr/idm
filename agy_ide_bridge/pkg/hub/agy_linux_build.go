@@ -23,7 +23,7 @@ func AgyLinuxBinary(path string) string { return filepath.Join(filepath.Dir(path
 // agy's own updater is off in the launcher: run under the loader it would take the loader for itself and replace it.
 // `agy update` installs the newest Linux x64 build instead (Google's linux_amd64 manifest, checked against its sha512).
 const agyLauncherScript = `#!{{PREFIX}}/bin/sh
-# agy launcher written by the AntiGem bridge (it rewrites this file: edits are lost).
+# agy launcher written by the IDM bridge (it rewrites this file: edits are lost).
 # Google publishes no Android x86_64 build of agy, so this runs its Linux x64 build, agy.va39 next to this file,
 # through the app's glibc loader with libantigem_sigsys.so, which rewrites the syscalls Android blocks on x86_64.
 # agy's own updater stays off (run under the loader it would replace the loader): ` + "`agy update`" + ` installs the
@@ -48,7 +48,7 @@ if [ "$1" = update ]; then
     exit 0
 fi
 if [ ! -f "$BIN" ]; then
-    echo "agy is not installed ($BIN is missing): install it in AntiGem (Settings > Antigravity > Account & CLI)." >&2
+    echo "agy is not installed ($BIN is missing): install it in IDM (Settings > Antigravity > Account & CLI)." >&2
     exit 127
 fi
 unset LD_PRELOAD
@@ -70,7 +70,7 @@ func EnsureAgyLauncher(path string) error {
 			return nil
 		}
 		if !strings.HasPrefix(string(old), "#!") {
-			return fmt.Errorf("%s is not AntiGem's agy launcher; move it away to install agy here", path)
+			return fmt.Errorf("%s is not IDM's agy launcher; move it away to install agy here", path)
 		}
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {

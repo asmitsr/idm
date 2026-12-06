@@ -561,7 +561,7 @@ func debugHubPort(argv []string) string {
 	return ""
 }
 
-// debugIsBridge: an AntiGem bridge (this app's, an older one, or the VS Code extension's).
+// debugIsBridge: a bridge (this app's, an older one, or the VS Code extension's).
 func debugIsBridge(p debugProc) bool {
 	if len(p.argv) == 0 {
 		return false
@@ -847,7 +847,7 @@ func debugNetCheck(t debugNetTarget) map[string]interface{} {
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 	req, _ := http.NewRequest(http.MethodHead, t.URL, nil)
-	req.Header.Set("User-Agent", "AntiGem-Troubleshoot")
+	req.Header.Set("User-Agent", "IDM-Troubleshoot")
 	t1 := time.Now()
 	resp, err := client.Do(req)
 	res["http_ms"] = time.Since(t1).Milliseconds()

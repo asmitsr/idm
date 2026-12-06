@@ -79,7 +79,7 @@ func (m *Manager) communityList(r Repo) ([]communityEntry, error) {
 		return nil, fmt.Errorf("%s is not valid JSON: %w", communityIndex, err)
 	}
 	if parsed.Format > 1 {
-		return nil, fmt.Errorf("%s needs a newer AntiGem", communityIndex)
+		return nil, fmt.Errorf("%s needs a newer IDM", communityIndex)
 	}
 	var out []communityEntry
 	for _, e := range parsed.Plugins {

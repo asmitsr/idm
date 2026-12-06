@@ -1,4 +1,4 @@
-// Package memory is AntiGem's agent memory: short Markdown memory files the agents read with their own file tools,
+// Package memory is IDM's agent memory: short Markdown memory files the agents read with their own file tools,
 // and a cleaned copy of every chat (the user's messages and the assistants' replies) for looking up earlier work.
 // Everything lives on the machine the agents run on, so it works the same with the bridge on the phone or on a server.
 // The app turns it on per agent and attaches the text from /api/memory/context to the first message of a chat; the
@@ -462,7 +462,7 @@ func (m *Manager) restoreLocked(id string, prev *string) error {
 func (m *Manager) writeIndexLocked() {
 	all := m.allLocked()
 	var b strings.Builder
-	b.WriteString("# AntiGem agent memory\n\n")
+	b.WriteString("# IDM agent memory\n\n")
 	b.WriteString("Every memory, one line each: file · mode · description · last updated. Open a file to read it in full.\n")
 	if len(all) == 0 {
 		b.WriteString("\nNo memories saved yet.\n")

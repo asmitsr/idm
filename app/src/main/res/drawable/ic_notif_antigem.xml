@@ -1,17 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Notifications: the AntiGem "Prism" mark (crown floating above the base), a white 24dp glyph tinted by the system.
-     The same two shapes as ic_launcher_foreground.xml, moved by -26 so they sit centred in a 56-unit box.
-     Small icons must not be R.mipmap.ic_launcher: it is an adaptive icon, and some system UIs (Infinix XOS)
-     can't turn it into a status bar icon and kill the app with "Bad notification ... Couldn't create icon". -->
+<!-- Notifications: the IDM mark (bold IDM monogram + caret bar, same shapes as
+     ic_launcher_foreground.xml), a white 24dp glyph tinted by the system, scaled
+     into a 56-unit box. Small icons must not be R.mipmap.ic_launcher: it is an
+     adaptive icon, and some system UIs (Infinix XOS) can't turn it into a status
+     bar icon and kill the app with "Bad notification ... Couldn't create icon". -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="56"
     android:viewportHeight="56">
+    <!-- I: stem with top and bottom bars -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M15,7L41,7L51,19L5,19Z" />
+        android:pathData="M4.88,14.06H13.72V17.46H11.68V32.42H13.72V35.82H4.88V32.42H6.92V17.46H4.88Z" />
+    <!-- D: stem and bowl (even-odd cutout) -->
     <path
         android:fillColor="#FFFFFFFF"
-        android:pathData="M5,24L51,24L28,49Z" />
+        android:fillType="evenOdd"
+        android:pathData="M16.44,14.06H23.92C28.00,14.06 31.40,18.14 31.40,24.94C31.40,31.74 28.00,35.82 23.92,35.82H16.44Z M21.20,18.82H23.58C25.62,18.82 26.64,21.54 26.64,24.94C26.64,28.34 25.62,31.06 23.58,31.06H21.20Z" />
+    <!-- M -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M34.80,35.82V14.06H39.22L42.96,23.58L46.70,14.06H51.12V35.82H46.70V22.90L42.96,31.06L39.22,22.90V35.82Z" />
+    <!-- Caret bar: the IDE text cursor (white here; the system tints small icons) -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M4.88,39.56H51.12V41.94H4.88Z" />
 </vector>

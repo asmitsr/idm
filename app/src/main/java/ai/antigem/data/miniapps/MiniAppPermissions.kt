@@ -18,14 +18,14 @@ import ai.antigem.i18n.L
 object MiniAppPermissions {
     enum class State(val js: String) { GRANTED("granted"), DENIED("denied"), PROMPT("prompt"), UNDECLARED("undeclared") }
 
-    /** AntiGem's own local servers: never reachable from a mini app, even with the localhost permission. */
+    /** IDM's own local servers: never reachable from a mini app, even with the localhost permission. */
     val BLOCKED_PORTS: Set<Int> get() = setOf(
         BuildConfig.BRIDGE_PORT, BuildConfig.HUB_PORT, BuildConfig.BROWSER_MCP_PORT, BuildConfig.BROWSER_MCP_PORT + 100,
         // the Ubuntu chroot's bridge and hub
         BuildConfig.BRIDGE_PORT + AuthPreferences.CHROOT_PORT_OFFSET, BuildConfig.HUB_PORT + AuthPreferences.CHROOT_PORT_OFFSET,
         // REA's DevTools bridge
         9222,
-    ) + ai.antigem.data.security.LocalPorts.all() // the ports AntiGem's servers really got (moved, random)
+    ) + ai.antigem.data.security.LocalPorts.all() // the ports IDM's servers really got (moved, random)
 
     private fun prefs(context: Context) = context.getSharedPreferences("mini_app_permissions", Context.MODE_PRIVATE)
     private fun stored(context: Context, app: MiniApp): JSONObject =
@@ -226,8 +226,8 @@ object MiniAppPermissions {
 
     fun checkLoopback(context: Context, app: MiniApp, port: Int): String? {
         if (!isGranted(context, app, "localhost")) return "the app has no \"localhost\" permission"
-        if (port in BLOCKED_PORTS) return "port $port belongs to AntiGem"
-        // no "ports" list: any port (but AntiGem's own); a list (even an empty one): only those
+        if (port in BLOCKED_PORTS) return "port $port belongs to IDM"
+        // no "ports" list: any port (but IDM's own); a list (even an empty one): only those
         val ports = app.permissions["localhost"]?.optJSONArray("ports")?.let { a -> (0 until a.length()).map { a.optInt(it) } } ?: return null
         return if (port in ports) null else if (ports.isEmpty()) "the manifest's localhost ports list is empty" else "localhost port $port is not in the manifest"
     }
@@ -275,7 +275,7 @@ object MiniAppPermissions {
     }
 
     /**
-     * Never reachable, whatever was granted: AntiGem's own folder ~/.antigem (every app's data, the browser profile,
+     * Never reachable, whatever was granted: IDM's own folder ~/.antigem (every app's data, the browser profile,
      * uploads), every app's code, and anything outside home and shared storage. The other dot folders in home (keys,
      * logins) too, unless [allowDot]: [resolve] lets those through only for a manifest folder declared inside them.
      */
@@ -289,14 +289,14 @@ object MiniAppPermissions {
         return !within(f, home) && !within(f, sharedRoot)
     }
 
-    /** Shell start files in home: they run as AntiGem in every new terminal. */
+    /** Shell start files in home: they run as IDM in every new terminal. */
     private val STARTUP_FILES = listOf(".bashrc", ".bash_profile", ".bash_login", ".profile", ".zshrc", ".zprofile", ".zshenv", ".zlogin", ".inputrc")
 
-    /** Folders whose contents run as AntiGem later: plugins, Termux:Widget shortcuts, Termux settings and boot scripts. */
+    /** Folders whose contents run as IDM later: plugins, Termux:Widget shortcuts, Termux settings and boot scripts. */
     private val STARTUP_DIRS = listOf("extensions", ".shortcuts", ".termux", ".termux/boot")
 
     /**
-     * Code that runs as AntiGem later (plugins, shortcuts, shell start files): never reachable by a mini app, whatever it
+     * Code that runs as IDM later (plugins, shortcuts, shell start files): never reachable by a mini app, whatever it
      * was granted ("all files" and folders declared in the manifest too), so a folder grant can't plant something that
      * runs on the next start.
      */

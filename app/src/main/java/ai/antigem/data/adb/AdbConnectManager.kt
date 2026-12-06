@@ -102,9 +102,9 @@ object AdbConnectManager {
         val pairedOnce: Boolean = false,
         /** Turn Wireless debugging back on by itself (after a reboot or Wi-Fi drop); needs [secureSettings]. */
         val autoWireless: Boolean = false,
-        /** Minutes Wireless debugging that AntiGem switched on may go unused before AntiGem switches it off; 0 = never. */
+        /** Minutes Wireless debugging that IDM switched on may go unused before IDM switches it off; 0 = never. */
         val wirelessIdleOffMin: Int = AdbConnectManager.DEFAULT_WIRELESS_IDLE_OFF_MIN,
-        /** AntiGem holds WRITE_SECURE_SETTINGS (granted once through adb, Shizuku or root). */
+        /** IDM holds WRITE_SECURE_SETTINGS (granted once through adb, Shizuku or root). */
         val secureSettings: Boolean = false,
         val grantingSecureSettings: Boolean = false
     ) {
@@ -136,7 +136,7 @@ object AdbConnectManager {
                 secureSettings = hasSecureSettings()
             )
         }
-        // AntiGem switched Wireless debugging on before the app last stopped: switch it off again after the idle time
+        // IDM switched Wireless debugging on before the app last stopped: switch it off again after the idle time
         if (prefs.getBoolean(WIRELESS_BY_ANTIGEM, false)) scheduleWirelessOff()
         // adbd picks a new port each time Wireless debugging turns on (also after Wi-Fi drops)
         runCatching {
@@ -145,7 +145,7 @@ object AdbConnectManager {
                 object : ContentObserver(Handler(Looper.getMainLooper())) {
                     override fun onChange(selfChange: Boolean) {
                         if (isWirelessDebuggingOn(appContext)) maybeAutoConnect()
-                        // off (by the user, Wi-Fi or us): a later "on" is AntiGem's only when AntiGem switches it on again
+                        // off (by the user, Wi-Fi or us): a later "on" is IDM's only when IDM switches it on again
                         else prefs.edit().putBoolean(WIRELESS_BY_ANTIGEM, false).apply()
                     }
                 }
@@ -238,7 +238,7 @@ object AdbConnectManager {
         maybeTurnOnWireless()
     }
 
-    /** `pm grant` of WRITE_SECURE_SETTINGS to AntiGem through adb, Shizuku or root; null when it worked, else why not. */
+    /** `pm grant` of WRITE_SECURE_SETTINGS to IDM through adb, Shizuku or root; null when it worked, else why not. */
     private suspend fun grantSecureSettings(): String? {
         val command = "pm grant ${appContext.packageName} $WRITE_SECURE_SETTINGS"
         val device = refreshNow().let { _state.value.connectedDevice }
@@ -264,7 +264,7 @@ object AdbConnectManager {
     }.getOrDefault(false)
 
     /**
-     * Switches Wireless debugging on when the user asked for that, AntiGem may (WRITE_SECURE_SETTINGS), the phone is on
+     * Switches Wireless debugging on when the user asked for that, IDM may (WRITE_SECURE_SETTINGS), the phone is on
      * Wi-Fi and Developer options are on. True when it is on now. On a Wi-Fi network not allowed before, Android asks
      * the user first and leaves it off until they allow it.
      */
@@ -288,7 +288,7 @@ object AdbConnectManager {
     }
 
     private const val WIRELESS_BY_ANTIGEM = "wireless_turned_on_by_antigem"
-    /** Wireless debugging that AntiGem switched on goes off again after this many minutes without a tool using adb
+    /** Wireless debugging that IDM switched on goes off again after this many minutes without a tool using adb
      *  (Settings → ADB Connect; 0 = it stays on). */
     private const val WIRELESS_IDLE_OFF_KEY = "wireless_idle_off_min"
     const val DEFAULT_WIRELESS_IDLE_OFF_MIN = 10
@@ -311,7 +311,7 @@ object AdbConnectManager {
 
     /**
      * Wireless debugging stays reachable for everyone on the Wi-Fi (paired keys only, but a leaked adbkey is enough):
-     * when AntiGem switched it on, it switches it off again once tools have not used adb for a while. When the user
+     * when IDM switched it on, it switches it off again once tools have not used adb for a while. When the user
      * switched it on themselves, it is left alone.
      */
     @Synchronized
@@ -399,7 +399,7 @@ object AdbConnectManager {
         if (s.adbInstalled != true || s.connectedDevice != null || !s.pairedOnce || s.busy != null) return@launch
         if (pairingJob?.isActive == true || autoConnectJob?.isActive == true || connectJob?.isActive == true) return@launch
         if (!remote && !isWirelessDebuggingOn(appContext)) {
-            // when AntiGem may turn it on, the Wireless debugging watcher connects as soon as it is on
+            // when IDM may turn it on, the Wireless debugging watcher connects as soon as it is on
             if (!maybeTurnOnWireless() && !quiet) report(L.adb.connectManager.wirelessDebuggingIsOffTurnIt, true)
             return@launch
         }
@@ -553,7 +553,7 @@ object AdbConnectManager {
     /** The connected device, connecting first when it was paired and Wireless debugging is on. Null when adb isn't usable. */
     suspend fun ensureConnected(): Device? {
         if (!::appContext.isInitialized) return null
-        // each use of adb by a tool restarts the idle time of a Wireless debugging AntiGem switched on
+        // each use of adb by a tool restarts the idle time of a Wireless debugging IDM switched on
         if (prefs.getBoolean(WIRELESS_BY_ANTIGEM, false)) scheduleWirelessOff()
         refreshNow()
         _state.value.connectedDevice?.let { return it }

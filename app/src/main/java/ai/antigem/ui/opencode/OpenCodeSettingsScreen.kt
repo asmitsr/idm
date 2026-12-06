@@ -105,6 +105,9 @@ import androidx.compose.ui.state.ToggleableState
 import ai.antigem.ui.settings.SettingsSection
 import ai.antigem.ui.settings.search.searchableSetting
 
+/** FreeModel (freemodel.in): a free OpenAI-compatible gateway; its preset below fills name and address. */
+private const val FREEMODEL_BASE_URL = "https://freemodel.in/v1"
+
 /** A built-inn OpenCode provider (integration) and the saved connections the user made for it. */
 private data class Integration(val id: String, val name: String, val keyLogin: Boolean, val envNames: List<String>, val connections: List<Pair<String, String>>)
 
@@ -423,6 +426,16 @@ fun OpenCodeSettingsScreen(
                 }
             }
             Spacer(Modifier.height(8.dp))
+            // FreeModel preset: name and address are filled in; the user only pastes their key and fetches the models.
+            if (customs.none { it.base_url.contains("freemodel.in") }) {
+                OutlinedButton(
+                    onClick = { editing = OpenCodeCustomProvider(name = "FreeModel", kind = "openai", base_url = FREEMODEL_BASE_URL) },
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Outlined.Add, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("FreeModel")  // i18n: keep (brand)
+                }
+                Spacer(Modifier.height(8.dp))
+            }
             OutlinedButton(onClick = { editing = OpenCodeCustomProvider() }, shape = RoundedCornerShape(12.dp)) {
                 Icon(Icons.Outlined.Add, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(L.opencode.settings.addManually)
             }

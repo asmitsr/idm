@@ -530,6 +530,11 @@ private fun FreeLlmApiHelperCard() {
                             FreeLlmApiManager.start(context)
                             delay(4000)
                             busy = false
+                            running = FreeLlmApiManager.isRunning()
+                            if (!running) {
+                                log = FreeLlmApiManager.logTail(context)
+                                toast("Start failed — see log below", ok = false)
+                            }
                             refresh()
                         }
                     },

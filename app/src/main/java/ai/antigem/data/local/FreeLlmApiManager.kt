@@ -15,7 +15,7 @@ import java.net.URL
  */
 object FreeLlmApiManager {
     const val API_BASE_URL = "http://127.0.0.1:3001/v1"
-    const val DASHBOARD_URL = "http://127.0.0.1:5173"
+    const val DASHBOARD_URL = "http://127.0.0.1:3001"
 
     private const val DIR_NAME = "freellmapi"
     private const val LOG_NAME = "freellmapi.log"
@@ -44,7 +44,7 @@ object FreeLlmApiManager {
         LocalEnvironmentManager.executeCommandLive(context, installCommand(), onLogLine)
 
     suspend fun start(context: Context): LocalCommandResult =
-        LocalEnvironmentManager.executeCommand(startCommand(), context = context, timeoutSeconds = 30)
+        LocalEnvironmentManager.executeCommand(startCommand(), context = context, timeoutSeconds = 1200)
 
     suspend fun stop(context: Context): LocalCommandResult =
         LocalEnvironmentManager.executeCommand(stopCommand(), context = context, timeoutSeconds = 30)
@@ -95,13 +95,25 @@ object FreeLlmApiManager {
               chmod 600 .env
               echo "Created .env with a new encryption key (kept on future updates)."
             fi
+            echo "Building FreeLLMAPI (one-time, a few minutes)..."
+            npm run build
             echo "FreeLLMAPI installed. Start it, then open the dashboard to add free provider keys."
         """.trimIndent()
     }
 
+    // Production mode, not the dev servers: upstream's dev boot refuses a fresh database
+    // (it exits asking for a manual migration), and the dev pair (tsx watch + Vite under
+    // concurrently --kill-others-on-fail) dies as a unit when either watcher fails on a
+    // phone. The production server runs migrations itself, needs the .env key written at
+    // install, and serves the built dashboard on the same port. Installs made before this
+    // change have no build output, so the first Start builds once, then launches.
     private fun startCommand(): String =
-        "cd ~/$DIR_NAME; nohup npm run dev > ~/$LOG_NAME 2>&1 & echo \$! > ~/$PID_NAME; echo FreeLLMAPI starting..."
+        "cd ~/$DIR_NAME; " +
+            "if [ ! -f server/dist/index.js ] || [ ! -f client/dist/index.html ]; then " +
+            "echo 'Building FreeLLMAPI first (one-time, a few minutes)...' >> ~/$LOG_NAME; " +
+            "npm run build >> ~/$LOG_NAME 2>&1 || { echo 'Build failed - see log' >> ~/$LOG_NAME; exit 1; }; fi; " +
+            "NODE_ENV=production nohup node server/dist/index.js > ~/$LOG_NAME 2>&1 & echo \$! > ~/$PID_NAME; echo FreeLLMAPI starting..."
 
     private fun stopCommand(): String =
-        "kill \$(cat ~/$PID_NAME 2>/dev/null) 2>/dev/null; pkill -f freellmapi 2>/dev/null; echo FreeLLMAPI stopped."
+        "kill \$(cat ~/$PID_NAME 2>/dev/null) 2>/dev/null; pkill -f 'server/dist/index.js' 2>/dev/null; pkill -f freellmapi 2>/dev/null; echo FreeLLMAPI stopped."
 }

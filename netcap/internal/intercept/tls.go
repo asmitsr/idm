@@ -122,7 +122,7 @@ func (e *Engine) handleTLS(ctx context.Context, pc *sniff.Conn, t *Target, m Met
 		up.Close()
 		if untrustedErr(err) && e.cfg.Untrusted != nil {
 			e.cfg.Untrusted.Mark(m.App, host, err.Error())
-			e.failFlow(ci, hello, flow.TLSUntrusted, "the app did not accept the AntiGem certificate ("+err.Error()+
+			e.failFlow(ci, hello, flow.TLSUntrusted, "the app did not accept the IDM certificate ("+err.Error()+
 				"); from now on this host passes through without decryption")
 			return
 		}

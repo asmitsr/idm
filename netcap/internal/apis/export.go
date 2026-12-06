@@ -523,6 +523,6 @@ func (m *Manager) exportEnv(ws, id string) ([]byte, string, error) {
 	o.set("values", values)
 	o.set("_postman_variable_scope", "environment")
 	o.set("_postman_exported_at", time.Now().UTC().Format("2006-01-02T15:04:05.000Z"))
-	o.set("_postman_exported_using", "AntiGem APIs")
+	o.set("_postman_exported_using", "IDM APIs")
 	return o.pretty(), slug(e.Name, id) + ".postman_environment.json", nil
 }

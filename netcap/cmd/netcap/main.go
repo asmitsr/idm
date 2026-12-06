@@ -1,4 +1,4 @@
-// Command netcap is the AntiGem Network Interceptor engine for PCs (on Android it is part of the IDE bridge).
+// Command netcap is the IDM Network Interceptor engine for PCs (on Android it is part of the IDE bridge).
 //
 //	netcap serve [--data DIR] [--api 127.0.0.1:8777] [--proxy 127.0.0.1:8787] [--capture]
 //	netcap <tool> [key=value …]     run a network_mcp tool on the running engine (status, list, get, summarize, …)

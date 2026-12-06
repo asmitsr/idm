@@ -28,7 +28,7 @@ Scripts (net_script) are JavaScript files the engine runs on every matching flow
 Write plain synchronous JavaScript (ES2020: let, arrow functions, classes, JSON; no await, fetch, require or timers). Traffic hooks have 20 ms, onComplete 500 ms, commands 5 s; a hook that fails or runs over leaves the flow unchanged, 20 failures in a row turn the script off.
 f: id host path method url status params(query) req res, headers.get/set/add/remove/all, text() json() bytes() setText() setJson(), f.req.setPath/setQuery/setMethod, f.res.setStatus, f.tag() f.note() f.respond({status, headers, json|text|file}) f.drop() f.delay(ms) f.redirect(url). ctx: vars (shared with rules' {{var}}), store (kept across restarts; assign whole values), log(), finding({severity, title, detail, flow}) (net_findings), files.write/append(name, data) into the session's out/ folder, files.read, query(filter, {limit, group_by}) and send({url, method, headers, json}) (not in traffic hooks; send has net_send's limit), util (base64 base64url hex url .encode/.decode, sha256 hmac md5, jwtDecode, gzip gunzip, uuid, now).
 Top-level variables are per worker (a script runs in up to 4 at once): keep shared state in ctx.vars or ctx.store. Check a new script with net_script action=test (runs it on stored flows, changes nothing) before it meets live traffic. Filters also take js:"<expression on f>", e.g. js:"f.res.json().items.length === 0".
-Apps that refuse the AntiGem certificate pass through without decryption (shown as "not decrypted"); this tool does not get around such protections.
+Apps that refuse the IDM certificate pass through without decryption (shown as "not decrypted"); this tool does not get around such protections.
 APIs tab (a Postman-like client, no capture needed): api_tree → api_get / api_save (requests, folders, collections with pm.* pre-request and test scripts) → api_send or api_run (the runner); api_env for environments; api_import (Postman, OpenAPI, curl, HAR). Sends are flows in session api:<workspace> (net_get works on them).`
 
 const filterDesc = "Filter, e.g. `host:api.example.com method:POST status:4xx since:10m` (fields: app host method path url status type kind http tls size time since after tag flag error req.header.NAME res.header.NAME body req.json res.json js noise; OR, -negate, (groups))"
@@ -640,7 +640,7 @@ func tools(svc *service.Service) []Tool {
 		},
 		{
 			Name: "net_cert", Group: "admin",
-			Desc:  "The AntiGem CA certificate: status (fingerprint, file, whether the phone trusts it), install / remove as a system certificate (phone, needs root; restart the app under test after).",
+			Desc:  "The IDM CA certificate: status (fingerprint, file, whether the phone trusts it), install / remove as a system certificate (phone, needs root; restart the app under test after).",
 			Props: map[string]any{"action": enum("What to do (default status)", "status", "install", "remove")},
 			Run: func(ctx context.Context, a Args) (string, error) {
 				p := svc.Options().Platform

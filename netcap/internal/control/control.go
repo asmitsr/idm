@@ -1,4 +1,4 @@
-// Package control is the engine's side of the channel to the AntiGem app on Android: JSON lines over an abstract
+// Package control is the engine's side of the channel to the IDM app on Android: JSON lines over an abstract
 // Unix socket the app listens on. The app hands over the VPN tunnel (as a file descriptor), the CA key (it keeps
 // it encrypted with the Android Keystore), settings, and answers questions only Android can answer: which app owns a
 // connection, starting the VPN, installing the certificate with root.

@@ -116,7 +116,7 @@ func (s *Server) local(c net.Conn, req *http.Request) {
 		c.Write(s.CertPEM)
 		return
 	}
-	page := "AntiGem Network Interceptor proxy.\n\nUse this address as an HTTP or SOCKS5 proxy.\n" +
+	page := "IDM Network Interceptor proxy.\n\nUse this address as an HTTP or SOCKS5 proxy.\n" +
 		"To see HTTPS, trust the CA certificate: http://" + req.Host + "/ca.crt\n"
 	fmt.Fprintf(c, "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: %d\r\nConnection: close\r\n\r\n%s", len(page), page)
 }

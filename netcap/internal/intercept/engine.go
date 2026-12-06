@@ -1,5 +1,5 @@
 // Package intercept is the core of the engine: it takes one client connection (from the VPN tunnel or the proxy
-// port), finds out what it speaks, decrypts TLS with the AntiGem CA when allowed, forwards everything to the real
+// port), finds out what it speaks, decrypts TLS with the IDM CA when allowed, forwards everything to the real
 // server and reports what it saw to a Sink as flows.
 package intercept
 

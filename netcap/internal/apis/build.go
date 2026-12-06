@@ -189,7 +189,7 @@ func NewHTTPRequest(ctx context.Context, o *Outgoing) (*http.Request, error) {
 		req.Header[textproto.CanonicalMIMEHeaderKey(kv[0])] = append(req.Header[textproto.CanonicalMIMEHeaderKey(kv[0])], kv[1])
 	}
 	if _, ok := req.Header["User-Agent"]; !ok {
-		req.Header.Set("User-Agent", "AntiGemAPIs/1.0")
+		req.Header.Set("User-Agent", "IDMAPIs/1.0")
 	}
 	if _, ok := req.Header["Accept"]; !ok {
 		req.Header.Set("Accept", "*/*")

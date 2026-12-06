@@ -49,7 +49,7 @@ func defaultDataDir() string {
 }
 
 func usage() {
-	fmt.Fprint(os.Stderr, `netcap: AntiGem Network Interceptor engine
+	fmt.Fprint(os.Stderr, `netcap: IDM Network Interceptor engine
 
   netcap serve [--data DIR] [--api ADDR] [--proxy ADDR] [--capture]
   netcap tools                        list the tools

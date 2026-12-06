@@ -120,7 +120,7 @@ internal object SpaceHardwareKeys {
     }
 
     /** The key under a Private Space name isn't one Private Space made: something else running as the app replaced it. */
-    class KeyTamperedException : Exception("Private Space key replaced outside AntiGem")
+    class KeyTamperedException : Exception("Private Space key replaced outside IDM")
 
     private fun keyInfo(key: SecretKey): KeyInfo? = try {
         SecretKeyFactory.getInstance(key.algorithm, KEYSTORE).getKeySpec(key, KeyInfo::class.java) as? KeyInfo
@@ -204,7 +204,7 @@ internal object SpaceHardwareKeys {
 
     /**
      * How many uses the chip still allows for this PIN key (Android 12+): the truth about tries left, whoever used
-     * them. Something running as the app can call the key itself, past AntiGem's PIN pad; each such guess still uses
+     * them. Something running as the app can call the key itself, past IDM's PIN pad; each such guess still uses
      * one of these, so tries the app didn't make show up as a gap ([PrivateSpace] warns about them).
      * Null when unknown (no such key, or the phone can't tell); [UNLIMITED] when the key has no use limit at all, which
      * Private Space never makes (a replaced key).

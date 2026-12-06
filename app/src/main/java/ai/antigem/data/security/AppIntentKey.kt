@@ -8,13 +8,13 @@ import javax.crypto.Mac
 import javax.crypto.spec.SecretKeySpec
 
 /**
- * Tells "AntiGem itself sent this intent" from "another app sent it" on exported screens. `getReferrer()` can be faked
+ * Tells "IDM itself sent this intent" from "another app sent it" on exported screens. `getReferrer()` can be faked
  * and `getCallingPackage()` is empty for a plain startActivity, so the app signs its own intents with a secret other
  * apps can't know: [EXTRA_SIG] = HMAC-SHA256(key, purpose).
  *
  * The purpose ties a signature to one action, so a leaked one unlocks only that: a home-screen link's URI, "jarvis-talk",
  * "voice-call", "miniapp-notif:<app>:<tag>:<action>", "open-own-uri". Signatures only travel in explicit intents and
- * PendingIntents to AntiGem's own components, never through a chooser (other apps would see them).
+ * PendingIntents to IDM's own components, never through a chooser (other apps would see them).
  *
  * The key is the home-screen links' key (prefs `home_links` / `key`): [rotate] renews it for everything at once.
  */
@@ -57,7 +57,7 @@ object AppIntentKey {
         return mac.doFinal(purpose.toByteArray()).joinToString("") { "%02x".format(it) }
     }
 
-    /** Puts the signature for [purpose] in [intent] (an explicit intent to one of AntiGem's own components). */
+    /** Puts the signature for [purpose] in [intent] (an explicit intent to one of IDM's own components). */
     fun sign(context: Context, intent: Intent, purpose: String): Intent = intent.putExtra(EXTRA_SIG, signature(context, purpose))
 
     fun isTrusted(context: Context, intent: Intent?, purpose: String): Boolean {

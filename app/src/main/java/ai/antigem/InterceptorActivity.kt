@@ -39,7 +39,7 @@ import kotlinx.coroutines.launch
 /**
  * "Interceptor": the Network page in its own window (own task in Recents, own home-screen icon when turned on in
  * Settings → Network Interceptor), like the terminal's. It is also where Android's picture-in-picture window comes from
- * when AntiGem may not draw over other apps: closing that small window then closes only this, never the main app.
+ * when IDM may not draw over other apps: closing that small window then closes only this, never the main app.
  */
 class InterceptorActivity : ComponentActivity(), NetPipHost {
 

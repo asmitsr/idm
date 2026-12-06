@@ -11,7 +11,7 @@ import kotlin.concurrent.thread
 import kotlin.system.exitProcess
 
 /**
- * AntiGem's helper inside Shizuku (a Shizuku "user service"): Shizuku starts it from this APK in a process of its own,
+ * IDM's helper inside Shizuku (a Shizuku "user service"): Shizuku starts it from this APK in a process of its own,
  * as the shell user (uid 2000), or as root when Shizuku itself runs as root. It starts commands for the app and hands
  * back pipes to them.
  *

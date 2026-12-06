@@ -25,7 +25,10 @@ object FreeLlmApiManager {
 
     fun isInstalled(context: Context): Boolean {
         val dir = installDir(context)
-        return File(dir, "package.json").isFile && File(dir, "node_modules").isDirectory
+        // Build output required too: a failed install leaves a partial node_modules behind, and
+        // counting that as installed hid the Install button, so there was no way to retry.
+        return File(dir, "package.json").isFile && File(dir, "node_modules").isDirectory &&
+            File(dir, "server/dist/index.js").isFile && File(dir, "client/dist/index.html").isFile
     }
 
     /** Any HTTP answer from the local API means the router is up (401 without a key still counts). */
@@ -58,7 +61,12 @@ object FreeLlmApiManager {
 
     // Termux route from the project's own Android guide: Node 22.13+ (for node:sqlite), git clone,
     // npm install. The .env encryption key is created once and kept on reinstall/update. The build
-    // itself runs through node directly (see buildCommand) — never through npm's .bin shims.
+    // itself runs through node directly (see buildCommand) — never through npm's .bin shims. The
+    // package install retries (a 1 GB download on a phone flakes), ignores engine ranges
+    // (EBADENGINE is only a warning upstream), and on Android falls back to --ignore-scripts:
+    // native install scripts (better-sqlite3) cannot build there and are not needed, since
+    // upstream uses node:sqlite on Android. On Linux (chroot) scripts stay on: better-sqlite3
+    // is the database driver there and needs its install step.
     private fun installCommand(): String {
         val keep = "-o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold"
         val head = """
@@ -82,14 +90,25 @@ object FreeLlmApiManager {
             cd ~
             if [ -d freellmapi/.git ]; then
               echo "Updating existing FreeLLMAPI..."
-              cd freellmapi && git pull --ff-only
+              cd freellmapi && { git pull --ff-only || echo "Update skipped (local changes) - keeping current version."; }
             else
               echo "Downloading FreeLLMAPI..."
               git clone https://github.com/tashfeenahmed/freellmapi.git
               cd freellmapi
             fi
             echo "Installing packages (about 1 GB, please wait)..."
-            npm install --no-audit --no-fund
+            export npm_config_engine_strict=false
+            ok=0
+            for try in 1 2 3; do
+              if npm install --no-audit --no-fund; then ok=1; break; fi
+              echo "Package install failed (try ${'$'}try of 3) - retrying..."
+              sleep 5
+            done
+            if [ "${'$'}ok" -eq 0 ] && [ "${'$'}(node -p process.platform)" = "android" ]; then
+              echo "Retrying without install scripts (Android uses built-in SQLite)..."
+              if npm install --no-audit --no-fund --ignore-scripts; then ok=1; fi
+            fi
+            [ "${'$'}ok" -eq 1 ] || { echo "Package install failed - check internet and tap Install again."; exit 1; }
             if [ ! -f .env ]; then
               KEY=${'$'}(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))')
               printf "ENCRYPTION_KEY=%s\nPORT=3001\n" "${'$'}KEY" > .env

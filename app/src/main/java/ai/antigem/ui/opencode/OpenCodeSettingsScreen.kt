@@ -116,6 +116,12 @@ private const val FREEMODEL_BASE_URL = "https://freemodel.in/v1"
 /** FreeLLMAPI (self-hosted): runs on this phone in the Linux environment; its preset below fills name and address. */
 private const val FREELLMAPI_BASE_URL = "http://127.0.0.1:3001/v1"
 
+/** Direct free providers (OpenAI-compatible): no local server needed, the user pastes their own free key. */
+private const val GROQ_BASE_URL = "https://api.groq.com/openai/v1"
+private const val GEMINI_BASE_URL = "https://generativelanguage.googleapis.com/v1beta/openai"
+private const val OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+private const val NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"
+
 /** A built-inn OpenCode provider (integration) and the saved connections the user made for it. */
 private data class Integration(val id: String, val name: String, val keyLogin: Boolean, val envNames: List<String>, val connections: List<Pair<String, String>>)
 
@@ -400,7 +406,7 @@ fun OpenCodeSettingsScreen(
         // ---- manual: any OpenAI- / Anthropic-compatible API by its address (on the same page as the providers)
         if (page == OpenCodeSettingsPage.PROVIDERS) ClaudeCard(Modifier.searchableSetting(
             SettingsSection.OPENCODE_PAGE, L.common.manual, hint = L.opencode.settings.anyOpenaiCompatibleApiOllamaLm,
-            keywords = "custom endpoint base url ollama freellmapi free models router", page = "PROVIDERS"
+            keywords = "custom endpoint base url ollama freellmapi freemodel groq gemini openrouter nvidia free models router", page = "PROVIDERS"
         )) {
             Text(L.common.manual, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             Text(
@@ -454,6 +460,43 @@ fun OpenCodeSettingsScreen(
                 }
                 Spacer(Modifier.height(8.dp))
             }
+            // Direct free providers: work without any local server; the user pastes their own free key.
+            if (customs.none { it.base_url.contains("api.groq.com") }) {
+                OutlinedButton(
+                    onClick = { editing = OpenCodeCustomProvider(name = "Groq", kind = "openai", base_url = GROQ_BASE_URL) },
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Outlined.Add, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("Groq")  // i18n: keep (brand)
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            if (customs.none { it.base_url.contains("generativelanguage.googleapis.com") }) {
+                OutlinedButton(
+                    onClick = { editing = OpenCodeCustomProvider(name = "Gemini", kind = "openai", base_url = GEMINI_BASE_URL) },
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Outlined.Add, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("Gemini")  // i18n: keep (brand)
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            if (customs.none { it.base_url.contains("openrouter.ai") }) {
+                OutlinedButton(
+                    onClick = { editing = OpenCodeCustomProvider(name = "OpenRouter", kind = "openai", base_url = OPENROUTER_BASE_URL) },
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Outlined.Add, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("OpenRouter")  // i18n: keep (brand)
+                }
+                Spacer(Modifier.height(8.dp))
+            }
+            if (customs.none { it.base_url.contains("integrate.api.nvidia.com") }) {
+                OutlinedButton(
+                    onClick = { editing = OpenCodeCustomProvider(name = "NVIDIA", kind = "openai", base_url = NVIDIA_BASE_URL) },
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Outlined.Add, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("NVIDIA")  // i18n: keep (brand)
+                }
+                Spacer(Modifier.height(8.dp))
+            }
             OutlinedButton(onClick = { editing = OpenCodeCustomProvider() }, shape = RoundedCornerShape(12.dp)) {
                 Icon(Icons.Outlined.Add, null, Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text(L.opencode.settings.addManually)
             }
@@ -504,7 +547,7 @@ private fun FreeLlmApiHelperCard() {
             fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
         )
         Text(
-            "FreeLLMAPI stacks many providers' free tiers behind one local endpoint and switches automatically when one runs out. Add free keys in its dashboard (Groq, Google AI Studio, Cerebras, Mistral, OpenRouter), then paste its unified key into the FreeLLMAPI preset above and use model auto.",
+            "FreeLLMAPI stacks many providers' free tiers behind one local endpoint and switches automatically when one runs out. Add free keys in its dashboard (Groq, Google AI Studio, Cerebras, Mistral, OpenRouter), then paste its unified key into the FreeLLMAPI preset above and use model auto. No server needed: the Groq, Gemini, OpenRouter and NVIDIA presets above work directly with your own free keys.",
             fontSize = 12.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
         )
         Spacer(Modifier.height(8.dp))

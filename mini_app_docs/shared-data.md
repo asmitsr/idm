@@ -25,7 +25,7 @@ Two apps share data when all of this is true:
 | …or both development apps | Both folders in `~/mini-apps`. A development app never reaches an installed app's data, nor the other way round. |
 | Neither is modified | An installed app whose files no longer match its signature is cut off from the group. |
 
-AntiGem enforces the key rule when installing: a package whose `shared_id` group already holds an installed app signed by another key is not installed. The install screen says:
+IDM enforces the key rule when installing: a package whose `shared_id` group already holds an installed app signed by another key is not installed. The install screen says:
 
 > It shares data with the apps of "com.you.suite", and Notes there is signed by Someone Else (key AB12:CD34:EF56:7890), not by this package's developer. Only apps signed with the same key can share data.
 

@@ -3,7 +3,7 @@
 A mini app keeps its data natively, outside the WebView: `localStorage`, `sessionStorage` and `AntiGem.storage` live
 in a native key-value store, IndexedDB is stored in SQLite, cookies are in the app's own persistent jar, and files go
 in the app's private `data/` folder (see [files](files.md)). None of this needs a permission. Each app's data is
-separate from every other app's, survives app updates and AntiGem restarts, and is removed by "Clear data" or
+separate from every other app's, survives app updates and IDM restarts, and is removed by "Clear data" or
 uninstall.
 
 ## Where data lives
@@ -20,7 +20,7 @@ All of an app's data is in `~/.antigem/mini-apps/<app id>/`, never in the app fo
 | `thumbs/` | Cached thumbnails from `AntiGem.fs.url(path, {thumb})` |
 | `console.log` | Console output (see [troubleshooting](troubleshooting.md)) |
 
-Reminders and background tasks are kept by AntiGem itself, not in this folder.
+Reminders and background tasks are kept by IDM itself, not in this folder.
 
 ## localStorage and sessionStorage
 
@@ -146,7 +146,7 @@ Errors use the standard names: `ConstraintError`, `DataError`, `DataCloneError`,
 Each app has its own permanent cookie jar, like a browser profile. The native network layer sends its cookies on every
 HTTP request (`fetch`, `XMLHttpRequest`, `EventSource`, `sendBeacon`, WebSocket handshakes, notification images, and
 `https` images, styles, fonts and scripts) and stores every `Set-Cookie` it receives, including on redirects. A login cookie therefore keeps working after
-AntiGem restarts. See [network](network.md#cookies-and-credentials) for how requests use it.
+IDM restarts. See [network](network.md#cookies-and-credentials) for how requests use it.
 
 `AntiGem.cookies` reads and changes the jar. Every `url` must be a host the app may reach (its `network` hosts, or
 `localhost` with that permission); others reject with `NotAllowedError`.
@@ -190,7 +190,7 @@ await AntiGem.cookies.clear('https://api.example.com/');
 
 Jar rules:
 
-- Session cookies from servers (no expiry) are kept in memory until AntiGem's process ends.
+- Session cookies from servers (no expiry) are kept in memory until IDM's process ends.
 - A cookie whose name plus value is longer than 4096 characters is dropped. At most 180 cookies per domain and 3000 per
   app; the oldest go first.
 - A server cookie with a past date deletes the cookie, as in browsers.

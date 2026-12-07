@@ -2,7 +2,7 @@
 
 A mini app looks and behaves like a native Android app: each page is its own native screen with system back and
 slide transitions, dialogs and sheets are real Android dialogs, the status bar and Recents card take the app's color,
-and the page follows AntiGem's theme in light and dark. This page covers the optional UI kit (`/_antigem/ui.css`),
+and the page follows IDM's theme in light and dark. This page covers the optional UI kit (`/_antigem/ui.css`),
 theme colors, the status bar and splash, native dialogs, the media viewer, pages and the back button, and the small
 device helpers (haptics, clipboard, share, links, camera).
 
@@ -24,7 +24,7 @@ Everything else is up to you: plain CSS works, or use the UI kit below.
 <link rel="stylesheet" href="/_antigem/ui.css">
 ```
 
-`ui.css` is a small Material 3 style sheet built on the theme variables, so it follows the user's AntiGem theme in
+`ui.css` is a small Material 3 style sheet built on the theme variables, so it follows the user's IDM theme in
 light and dark with no work. It also sets the page font, background and text color, makes text unselectable except in
 inputs and `.ag-selectable`, and honors `prefers-reduced-motion`.
 
@@ -91,7 +91,7 @@ radii), `--ag-shadow-1`, `--ag-shadow-3`.
 
 ## Theme and dark mode
 
-The runtime puts AntiGem's current theme on every page and updates it live when the user changes theme or switches
+The runtime puts IDM's current theme on every page and updates it live when the user changes theme or switches
 between light and dark.
 
 - **CSS variables** on `:root`: `--ag-` plus each theme token with `_` turned into `-`. The Material colors are
@@ -99,12 +99,12 @@ between light and dark.
   `secondary` and `tertiary`, `--ag-background`, `--ag-on-background`, `--ag-surface`, `--ag-on-surface`,
   `--ag-surface-variant`, `--ag-on-surface-variant`, `--ag-surface-container-lowest`, `--ag-surface-container-low`,
   `--ag-surface-container`, `--ag-surface-container-high`, `--ag-surface-container-highest`, `--ag-outline`, `--ag-outline-variant`, `--ag-error`, `--ag-on-error`, `--ag-error-container`,
-  `--ag-on-error-container`, `--ag-inverse-surface`, `--ag-inverse-on-surface`, `--ag-inverse-primary`. AntiGem's own
+  `--ag-on-error-container`, `--ag-inverse-surface`, `--ag-inverse-on-surface`, `--ag-inverse-primary`. IDM's own
   tokens are there too, for example `--ag-success`, `--ag-warning`, `--ag-danger`, `--ag-info`,
   `--ag-success-container`, `--ag-card`, `--ag-border`, `--ag-code-bg`. Read `AntiGem.theme.colors` for the full list.
 - `--ag-app-color`: the manifest's `theme_color`, or the theme's background when there is none.
 - `html[data-theme="dark"]` or `html[data-theme="light"]`, and `color-scheme` on `:root`.
-- `@media (prefers-color-scheme: dark)` matches AntiGem's mode, not just the system's.
+- `@media (prefers-color-scheme: dark)` matches IDM's mode, not just the system's.
 - `AntiGem.theme`: `{dark, colors, appColor}`. Colors are `#rrggbb`, or `rgba(r, g, b, a)` when transparent.
 - `AntiGem.on('theme', t => …)` fires after the variables changed, for anything drawn in JavaScript (canvas charts).
 
@@ -266,7 +266,7 @@ The handler must return `true` synchronously. An `async` function returns a Prom
 | `AntiGem.device.paste()` | `clipboard` | Reads the clipboard as text (`''` when empty) |
 | `AntiGem.device.share({title?, text?, url?})` | none | Android's share sheet with text (`text` and `url` joined by a new line; `title` as subject) |
 | `AntiGem.device.openUrl(url)` | none | Opens an `http`, `https`, `mailto` or `tel` link in another app. Apps without a granted `network` permission ask the user first |
-| `AntiGem.device.info()` | none | `{manufacturer, model, android, sdk, dark, locale}`: `android` is the version name (`'14'`), `sdk` the API level (`34`), `dark` AntiGem's mode, `locale` a tag like `'en-US'` |
+| `AntiGem.device.info()` | none | `{manufacturer, model, android, sdk, dark, locale}`: `android` is the version name (`'14'`), `sdk` the API level (`34`), `dark` IDM's mode, `locale` a tag like `'en-US'` |
 | `AntiGem.device.status()` | none | Network and battery now. See [intents](intents.md#device-status) |
 
 ```js
@@ -281,7 +281,7 @@ app or "Other apps…" (Android apps). See [intents](intents.md).
 ### Camera and microphone
 
 `navigator.mediaDevices.getUserMedia({video: true})` and `({audio: true})` work with the `camera` and `microphone`
-permissions. If the permission isn't granted yet, the native prompt is shown; AntiGem then also needs Android's own
+permissions. If the permission isn't granted yet, the native prompt is shown; IDM then also needs Android's own
 camera or microphone permission. A request for anything else is denied.
 
 `<input type="file" accept="image/*" capture>` (or `accept="video/*"`) opens the phone's camera app when the app

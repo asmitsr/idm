@@ -171,7 +171,7 @@ TOTAL_FILES=$((TOTAL_FILES + 0))
 echo "      Total items to back up: $TOTAL_FILES"
 
 if ! mkdir -p "$(dirname "$OUTPUT_ZIP")" 2>/dev/null || [ ! -w "$(dirname "$OUTPUT_ZIP")" ]; then
-    echo "❌ Error: can't write to $(dirname "$OUTPUT_ZIP"). Allow AntiGem's storage access, or pick another folder."
+    echo "❌ Error: can't write to $(dirname "$OUTPUT_ZIP"). Allow IDM's storage access, or pick another folder."
     exit 1
 fi
 rm -f "$PARTIAL_ZIP"

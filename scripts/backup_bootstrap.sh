@@ -18,7 +18,7 @@ fi
 #   output-folder      save bootrapz_<time>.zip in this folder (default: Download/Antigem/backups)
 #
 # The zip is written as <output>.partial, tested entry by entry (unzip -t), and only then renamed to <output>:
-# a file named *.zip in the backups folder is always a complete, readable backup. Restore it in AntiGem's
+# a file named *.zip in the backups folder is always a complete, readable backup. Restore it in IDM's
 # installer ("From a ZIP file"); a backup made in the com.termux app is rewritten for ai.antigem there.
 # Works in both apps: paths come from $PREFIX/$HOME, else from where this script is installed.
 # ==============================================================================
@@ -58,7 +58,7 @@ echo "Timestamp  : $TIMESTAMP"
 if [ "$INCLUDE_SECRETS" = 1 ]; then
     echo "Secrets    : INCLUDED (SSH keys, sign-ins, shell history)"
 else
-    echo "Secrets    : left out (SSH and GPG keys, agent and cloud logins, AntiGem's keys and tokens, agent MCP"
+    echo "Secrets    : left out (SSH and GPG keys, agent and cloud logins, IDM's keys and tokens, agent MCP"
     echo "             configs, bridge logs, shell history). Make the backup with secrets to keep them."
 fi
 echo "========================================"
@@ -77,7 +77,7 @@ if [ ! -d "$FILES_DIR/usr" ] || [ ! -d "$FILES_DIR/home" ]; then
 fi
 
 if ! mkdir -p "$(dirname "$OUTPUT_ZIP")" 2>/dev/null || [ ! -w "$(dirname "$OUTPUT_ZIP")" ]; then
-    echo -e "\n\033[1;31m[ERROR]\033[0m Can't write to $(dirname "$OUTPUT_ZIP"). Allow AntiGem's storage access, or pick another folder." >&2
+    echo -e "\n\033[1;31m[ERROR]\033[0m Can't write to $(dirname "$OUTPUT_ZIP"). Allow IDM's storage access, or pick another folder." >&2
     exit 1
 fi
 
@@ -119,7 +119,7 @@ if [ "$INCLUDE_SECRETS" != 1 ]; then
         "*/.aws/*"
         "*/.config/gcloud/*"
         "*/.kube/config"
-        # AntiGem's own keys: ADB key, bridge token, root-exec key, provider API keys
+        # IDM's own keys: ADB key, bridge token, root-exec key, provider API keys
         "home/.android/adbkey"
         "home/.android/adbkey.pub"
         "home/.antigem_bridge/csrf_token.txt"

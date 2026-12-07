@@ -2,7 +2,7 @@
 set -euo pipefail
 
 # -----------------------------------------------------------------------------
-# AntiGem APK Build & Output Packager
+# IDM APK Build & Output Packager
 # Builds the app (ai.antigem). --x86_64 builds the x86_64 APK instead of the arm64 one (gradle -Pabi=x86_64);
 # --chroot builds the arm64 APK with the Ubuntu chroot's Linux bridge (gradle -Pchroot=true). The normal arm64 release
 # leaves that bridge out; the x86_64 APK always has it. Debug builds have it unless gradle -Pchroot=false.
@@ -38,7 +38,7 @@ elif [[ "${CHROOT}" == "true" ]]; then
 fi
 
 echo "================================================================="
-echo "🚀 Building AntiGem Packages in [${MODE^^}] mode for ${ABI}${SUFFIX:+ (${SUFFIX#-})}"
+echo "🚀 Building IDM Packages in [${MODE^^}] mode for ${ABI}${SUFFIX:+ (${SUFFIX#-})}"
 echo "================================================================="
 
 # The version from version.json: the newer of its stable release and its beta, like the Gradle build. A missing or

@@ -113,7 +113,7 @@ case "${1:-}" in
       target=()
       [[ -n "${GITHUB_SHA:-}" ]] && target=(--target "$GITHUB_SHA")
       gh release create "$TAG" --repo "$REPO" "${target[@]}" --latest=false --title "Network Interceptor engine $VERSION" \
-        --notes "The AntiGem app downloads these files when the Network Interceptor is first used and checks their SHA-256. Not an app release." \
+        --notes "The IDM app downloads these files when the Network Interceptor is first used and checks their SHA-256. Not an app release." \
         "$OUT/$(file_of arm64)" "$OUT/$(file_of amd64)"
     fi
     write_pin

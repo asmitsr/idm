@@ -87,7 +87,7 @@ func RowText(f *flow.Flow, count int, showApp, secrets bool) string {
 		case flow.TLSPassthrough:
 			b.WriteString("not decrypted (passthrough)")
 		case flow.TLSUntrusted:
-			b.WriteString("not decrypted: the app does not trust the AntiGem certificate")
+			b.WriteString("not decrypted: the app does not trust the IDM certificate")
 		default:
 			b.WriteString("TLS failed")
 		}

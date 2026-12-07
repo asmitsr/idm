@@ -1101,7 +1101,7 @@ func Summary(apps []AppReport, reportPath string, facts bool) string {
 func Markdown(apps []AppReport, title string, made time.Time, facts bool) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# Privacy report · %s\n\n", title)
-	fmt.Fprintf(&b, "Made %s by the AntiGem Network Interceptor. It lists what kinds of data the apps sent and where; "+
+	fmt.Fprintf(&b, "Made %s by the IDM Network Interceptor. It lists what kinds of data the apps sent and where; "+
 		"the device's own values are not written here. Flow ids (f123) are the proof: open them in the Network page or with `net_get`.\n\n",
 		made.Format("2006-01-02 15:04"))
 	if !facts {

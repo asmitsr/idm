@@ -8,7 +8,7 @@ type TrackerInfo struct {
 	Category string // ads, analytics, attribution, crash_reporting, engagement, social, ab_testing
 }
 
-// trackers maps a domain (it and every name under it) to who runs it. Written for AntiGem from public knowledge
+// trackers maps a domain (it and every name under it) to who runs it. Written for IDM from public knowledge
 // of the common mobile SDKs and ad networks; not taken from another list.
 var trackers = map[string]TrackerInfo{
 	// Google

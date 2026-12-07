@@ -405,7 +405,7 @@ func (s *Service) har(sess *Session, flows []*flow.Flow, secrets bool) map[strin
 		}
 		entries = append(entries, e)
 	}
-	return map[string]any{"log": map[string]any{"version": "1.2", "creator": map[string]string{"name": "AntiGem Network Interceptor", "version": "1"},
+	return map[string]any{"log": map[string]any{"version": "1.2", "creator": map[string]string{"name": "IDM Network Interceptor", "version": "1"},
 		"entries": entries}}
 }
 

@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// Untrusted keeps the hosts whose app refused the AntiGem certificate. Their later connections are relayed without
+// Untrusted keeps the hosts whose app refused the IDM certificate. Their later connections are relayed without
 // decryption so the app keeps working. Saved to a file so it survives engine restarts.
 type Untrusted struct {
 	path string

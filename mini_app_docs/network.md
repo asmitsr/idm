@@ -1,7 +1,7 @@
 # Network
 
 A mini app page can only connect to its own origin by itself (a strict Content Security Policy). Everything else goes
-through AntiGem's native network stack: the SDK replaces `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource` and
+through IDM's native network stack: the SDK replaces `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource` and
 `navigator.sendBeacon`, and `https` images, styles, fonts and scripts are fetched natively too. You write ordinary web
 code. There are no CORS limits and any header can be set, but every connection is checked against the app's `network`
 and `localhost` permissions. The app's cookie jar is applied automatically.
@@ -35,7 +35,7 @@ Host rules:
   Reaching them needs `localhost` (with that port), and, since the name or IP in the URL is also a host, `network`
   with that host. The address is checked when the socket connects, for every connection: `fetch` and XHR,
   subresources, WebSocket handshakes and redirects.
-- AntiGem's own local servers can never be reached, even with `localhost: true`: ports `1234`, `1235`, `8765` and
+- IDM's own local servers can never be reached, even with `localhost: true`: ports `1234`, `1235`, `8765` and
   `8865` in the `com.termux` build, `1236`, `1237`, `8767` and `8867` in the `com.antigem` build.
 - Widening the hosts or ports in the manifest asks the user again; narrowing them keeps the user's choice. See
   [permissions](permissions.md#when-a-declaration-changes).
@@ -118,7 +118,7 @@ Network failures reject with `TypeError` ("Failed to fetch: …"), as in browser
 - `send()` takes strings, `Blob`, `ArrayBuffer` and typed arrays. `binaryType` is `'blob'` (default) or
   `'arraybuffer'`.
 - `close(code, reason)`: `code` must be `1000` or `3000`–`4999` (else `InvalidAccessError`).
-- The handshake sends `Origin: <the app's origin>`, the AntiGem user agent and the app's saved cookies for that host;
+- The handshake sends `Origin: <the app's origin>`, the IDM user agent and the app's saved cookies for that host;
   `Set-Cookie` in the handshake response is stored in the jar. Custom headers can't be set (as in browsers).
 - The handshake is checked like any other request: the hosts list and the `localhost` rules.
 - Open, message, error and close events fire as usual. A connection that can't be opened (including a permission
@@ -197,7 +197,7 @@ The app has one persistent cookie jar (see [storage](storage.md#cookies)):
 | `SharedArrayBuffer`, cross-origin isolation | Not available: Android WebView doesn't grant cross-origin isolation. See [threads](threads.md) |
 | Plain `http://` subresources (`<img>`, CSS, scripts) | Blocked by the page's policy; use `fetch` |
 | `<iframe>` of other sites, `<form action>` to other sites | Blocked: frames and form posts may only target the app itself |
-| `AntiGem.*` inside an `<iframe>` (also `srcdoc` / `blob:` frames of the app itself) | Never available: only the app's top page talks to AntiGem, so HTML the app shows in a frame (an email, a reader view) gets none of its permissions |
+| `AntiGem.*` inside an `<iframe>` (also `srcdoc` / `blob:` frames of the app itself) | Never available: only the app's top page talks to IDM, so HTML the app shows in a frame (an email, a reader view) gets none of its permissions |
 | Navigating the page to another site | Blocked. A link the user taps opens in the system browser instead (after a confirmation if the app has no `network` permission) |
 | `navigator.geolocation` | Always denied |
 | Upload progress, request body streaming | Request bodies are sent in one piece |
@@ -206,7 +206,7 @@ The app has one persistent cookie jar (see [storage](storage.md#cookies)):
 
 | Error | When |
 |---|---|
-| `NotAllowedError` | No `network` / `localhost` permission, host not listed, port not listed, or an AntiGem port |
+| `NotAllowedError` | No `network` / `localhost` permission, host not listed, port not listed, or an IDM port |
 | `TypeError` | Network failure, invalid URL, unsupported scheme, `redirect: 'error'` with a redirect; a redirect, or an address found only when connecting, that the app may not reach ("Failed to fetch: Blocked: …") |
 | `AbortError` | The request's signal was aborted |
 | `InvalidAccessError` | `WebSocket.close()` with a bad code |

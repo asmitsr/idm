@@ -104,7 +104,7 @@ if (AntiGem.intent.current?.action === 'view') openPath(AntiGem.intent.current.p
 
 ## Android's share sheet: "Mini app"
 
-When the user shares from any Android app and picks **Mini app**, AntiGem lists the mini apps whose manifest accepts
+When the user shares from any Android app and picks **Mini app**, IDM lists the mini apps whose manifest accepts
 `share` with that MIME type. The chosen app opens and gets an `intent` event:
 
 ```js
@@ -114,7 +114,7 @@ When the user shares from any Android app and picks **Mini app**, AntiGem lists 
 - A file is copied into the app's `data/inbox/` first (a name that exists gets a `1-`, `2-`… prefix), so it is the
   app's own. When several files are shared, only the first is delivered.
 - Shared text arrives as `text`, the subject as `title`.
-- A shared `.agapp` package opens AntiGem's installer instead. See
+- A shared `.agapp` package opens IDM's installer instead. See
   [signing and distribution](signing-and-distribution.md).
 
 ## Links: antigem-miniapp://

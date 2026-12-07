@@ -1,6 +1,6 @@
 # Mini App Developer MCP
 
-The Mini App Developer MCP lets an AI agent build, run, debug, sign and install mini apps on the phone, the way the Plugin Developer MCP does for AntiGem plugins. AntiGem serves it itself, so the agent can be AntiGem's Antigravity, Claude Code, Codex or OpenCode on the phone, or an agent on a PC that reaches the phone through Remote / Server mode. The guide you are reading is bundled with AntiGem and served by the MCP's `miniapp_guide` tool, so it always matches the AntiGem version on the phone.
+The Mini App Developer MCP lets an AI agent build, run, debug, sign and install mini apps on the phone, the way the Plugin Developer MCP does for IDM plugins. IDM serves it itself, so the agent can be IDM's Antigravity, Claude Code, Codex or OpenCode on the phone, or an agent on a PC that reaches the phone through Remote / Server mode. The guide you are reading is bundled with IDM and served by the MCP's `miniapp_guide` tool, so it always matches the IDM version on the phone.
 
 ## Adding it
 
@@ -20,7 +20,7 @@ The built-in slash command **`/mini_app <what it should do>`** tells the agent t
 ## What the agent can and can't do
 
 - **Development apps only.** File, console, eval, screenshot, permission and data tools only work on development apps (folders in `~/mini-apps`). An installed (signed) app is never changed, scripted or inspected: that would defeat its signature.
-- **Installing needs the user.** `miniapp_install` opens AntiGem's install screen; the user taps Install / Update. This is true for every package, including ones the agent just signed.
+- **Installing needs the user.** `miniapp_install` opens IDM's install screen; the user taps Install / Update. This is true for every package, including ones the agent just signed.
 - **Permissions are granted by the user.** The agent can list, reset or deny a development app's permissions, never grant them. When an app asks for a permission, its prompt is on the phone's screen and the user answers it.
 - **The key password stays on the phone.** The agent can create the developer key and open the backup screen, but the password is typed on the phone and the agent never sees the key or the password. Never ask the user for it.
 - **Developer mode.** Development apps only run while developer mode is on (Mini Apps → the `</>` button). `miniapp_list` reports it.
@@ -125,7 +125,7 @@ The app's console: `console.*` calls, uncaught errors and runtime messages (mani
 | `since` | Only entries after this time in ms. Each result has `now`: pass it as `since` next time to get only new lines. |
 | `clear` | Clear the buffer after reading. |
 
-The buffer lives in memory; after AntiGem restarts, the last lines come from the app's `console.log` file (`from_log_file`).
+The buffer lives in memory; after IDM restarts, the last lines come from the app's `console.log` file (`from_log_file`).
 
 ### miniapp_eval
 
@@ -165,7 +165,7 @@ Creates the phone's developer key with a `developer` name (shown to people who i
 
 ### miniapp_key_backup
 
-Opens the key backup on the phone. The user types a password twice; the key, encrypted with it, is saved to the phone's public **Download/AntiGem** folder (it stays even if AntiGem is uninstalled) and the share sheet opens so they can keep a second copy in Drive or email. Check the result with `miniapp_key_status`. See [signing and distribution](signing-and-distribution.md).
+Opens the key backup on the phone. The user types a password twice; the key, encrypted with it, is saved to the phone's public **Download/AntiGem** folder (it stays even if IDM is uninstalled) and the share sheet opens so they can keep a second copy in Drive or email. Check the result with `miniapp_key_status`. See [signing and distribution](signing-and-distribution.md).
 
 ### miniapp_sign
 

@@ -40,7 +40,7 @@ the console log.
 | `AntiGem.cookies` | namespace | The app's cookie jar | [storage](storage.md#cookies) |
 | `AntiGem.background` | namespace | Background tasks | [background](background.md) |
 | `AntiGem.intent` | namespace | Share / open with other apps | [intents](intents.md) |
-| `AntiGem.mcp` | namespace | Call AntiGem's MCP tool servers | [mcp](mcp.md) |
+| `AntiGem.mcp` | namespace | Call IDM's MCP tool servers | [mcp](mcp.md) |
 | `AntiGem.dev` | namespace | Developer tools | [troubleshooting](troubleshooting.md) |
 | `AntiGem.thread` | namespace | Run functions on other CPU cores | [threads](threads.md) |
 
@@ -50,7 +50,7 @@ Listen with `AntiGem.on(name, fn)`. Only these names are accepted.
 
 | Event | Data | When | Page |
 |---|---|---|---|
-| `theme` | `{dark, colors, appColor}` | AntiGem's theme or light/dark mode changed | [ui](ui.md#theme-and-dark-mode) |
+| `theme` | `{dark, colors, appColor}` | IDM's theme or light/dark mode changed | [ui](ui.md#theme-and-dark-mode) |
 | `resume` | `null` | This page came back on screen after a `pause` (another app, Home, the lock screen, back from a pushed page). Not sent on the first open | [intents](intents.md#lifecycle-events) |
 | `pause` | `null` | This page's screen left the front | [intents](intents.md#lifecycle-events) |
 | `storage` | `{key}` (`key` is `null` after `clear()`) | Another page of the app changed `AntiGem.storage`. Changes to `localStorage` fire the standard `window` `storage` event instead | [storage](storage.md) |
@@ -141,7 +141,7 @@ See [ui](ui.md#device-helpers) and [intents](intents.md#device-status).
 | `share({title?, text?, url?})` | `Promise<void>` | none | Android share sheet with text |
 | `copy(text)` | `Promise<void>` | none | Writes the clipboard |
 | `paste()` | `Promise<string>` | `clipboard` | Reads the clipboard (`''` when empty) |
-| `openUrl(url)` | `Promise<void>` | none (asks the user when `network` isn't granted) | Opens an `http(s)`, `mailto` or `tel` link outside AntiGem |
+| `openUrl(url)` | `Promise<void>` | none (asks the user when `network` isn't granted) | Opens an `http(s)`, `mailto` or `tel` link outside IDM |
 | `info()` | `Promise<{manufacturer, model, android, sdk, dark, locale}>` | none | Device facts |
 | `status()` | `Promise<{network: {online, type, metered}, battery: {level, charging, saver}}>` | none | Connectivity and battery now |
 

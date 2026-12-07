@@ -1,7 +1,7 @@
 # Files
 
 `AntiGem.fs` reads and writes real files natively. Every app has a private `data/` folder it may always use. Folders
-outside it (shared storage like `/sdcard/Download`, the AntiGem home `~/`) are reachable only when the manifest
+outside it (shared storage like `/sdcard/Download`, the IDM home `~/`) are reachable only when the manifest
 declares them and the user grants them, or when the user picks a folder at runtime. Every path is checked natively,
 after symlinks are resolved, before anything is read or written. Files are served to `<img>`, `<video>` and `fetch`
 through `AntiGem.fs.url()`, with byte ranges and native thumbnails.
@@ -15,7 +15,7 @@ Every `AntiGem.fs` method takes one of these forms. Anything else (for example a
 |---|---|---|
 | `data` or `data/…` | The app's private folder (`~/.antigem/mini-apps/<app id>/files/`) | Always read and write |
 | `app:<id>/…` | The `data/` folder of another app in the same `shared_id` group | Read and write, no prompt. See [shared data](shared-data.md) |
-| `~` or `~/…` | AntiGem's home folder | Only inside granted folders |
+| `~` or `~/…` | IDM's home folder | Only inside granted folders |
 | `/…` | An absolute path, e.g. `/sdcard/Download/x.pdf` | Only inside granted folders |
 
 Paths are made canonical before the check: `..` and every symlink are resolved to the real location. `/sdcard/…` is
@@ -26,12 +26,12 @@ The same forms (`app:<id>/…` included) work for `AntiGem.ui.viewMedia` items a
 
 Never reachable, whatever is granted:
 
-- AntiGem's own folder `~/.antigem/` (settings, the browser profile, uploads, other apps' data; only the `data/`
+- IDM's own folder `~/.antigem/` (settings, the browser profile, uploads, other apps' data; only the `data/`
   folders of the app's shared group are reachable) and every app's code (`~/mini-apps/`),
 - hidden folders directly in home (`~/.ssh`, `~/.codex`, …), unless the manifest declares that folder or one inside
   it, for example `{ "path": "~/.gemini", "access": "read" }`, and the user grants it. "All files" and picked folders
-  never open them. Apps not signed with the official AntiGem mini apps key need the typed confirmation for these,
-- anything outside AntiGem's home and the phone's shared storage (`/storage/emulated/0`), such as system folders or a
+  never open them. Apps not signed with the official IDM mini apps key need the typed confirmation for these,
+- anything outside IDM's home and the phone's shared storage (`/storage/emulated/0`), such as system folders or a
   removable SD card.
 
 ## Granted folders
@@ -181,7 +181,7 @@ A file input opens the same native picker. The first type in `accept` is used (`
 into MIME types) and `multiple` works. The page gets normal `File` objects; nothing is copied into `data/`.
 
 With the `capture` attribute and `accept="image/*"` (or `video/*`), the input opens the camera app instead, when the
-app declares the `camera` permission and the user allows it (Android's camera permission for AntiGem is needed too).
+app declares the `camera` permission and the user allows it (Android's camera permission for IDM is needed too).
 The photo or video comes back as a file in the input. Without the permission, the normal file picker opens and the
 console logs a warning.
 
@@ -191,7 +191,7 @@ console logs a warning.
 
 ### AntiGem.fs.pickFolder()
 
-The user picks any folder in AntiGem's own file explorer (phone storage or the AntiGem home), and the app gets the
+The user picks any folder in IDM's own file explorer (phone storage or the IDM home), and the app gets the
 manifest's `pick` access to it, kept until the app gives it back. The manifest must allow it with
 `"storage": {"pick": "read" | "write" | "readwrite"}` (`true` means `read`).
 

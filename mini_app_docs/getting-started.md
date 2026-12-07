@@ -1,13 +1,13 @@
 # Getting started
 
-This page builds a first mini app step by step: a folder, a manifest, a page, a script, a stylesheet with the UI kit, and an icon. It then shows how to open the app, how hot reload works, where the console and developer tools are, how to reset the app's data, the rules every good app follows, and the development loop with the Mini App Developer MCP. No build step and no install are needed: AntiGem runs the folder as it is.
+This page builds a first mini app step by step: a folder, a manifest, a page, a script, a stylesheet with the UI kit, and an icon. It then shows how to open the app, how hot reload works, where the console and developer tools are, how to reset the app's data, the rules every good app follows, and the development loop with the Mini App Developer MCP. No build step and no install are needed: IDM runs the folder as it is.
 
 ## What you need
 
-- AntiGem with **Developer mode** on (Mini Apps → `</>`; on by default in the beta).
-- A way to write files into `~/mini-apps/`: an agent, AntiGem's IDE or terminal, or the [Mini App Developer MCP](developer-mcp.md).
+- IDM with **Developer mode** on (Mini Apps → `</>`; on by default in the beta).
+- A way to write files into `~/mini-apps/`: an agent, IDM's IDE or terminal, or the [Mini App Developer MCP](developer-mcp.md).
 
-`~` is AntiGem's home folder (in the `com.termux` build, `/data/data/com.termux/files/home`).
+`~` is IDM's home folder (in the `com.termux` build, `/data/data/com.termux/files/home`).
 
 ## 1. Create the folder
 
@@ -74,8 +74,8 @@ Each folder with a `manifest.json` is one app. Write plain HTML, CSS and JavaScr
 </html>
 ```
 
-- `/_antigem/ui.css` is AntiGem's UI kit: Material 3 components that follow the user's AntiGem theme, light and dark ([ui.md](ui.md)).
-- Don't add the SDK yourself. AntiGem puts `<script src="/_antigem/sdk.js">` at the top of `<head>` of every HTML page, so `window.AntiGem` exists before your scripts run. A viewport tag is added too when the page has none.
+- `/_antigem/ui.css` is IDM's UI kit: Material 3 components that follow the user's IDM theme, light and dark ([ui.md](ui.md)).
+- Don't add the SDK yourself. IDM puts `<script src="/_antigem/sdk.js">` at the top of `<head>` of every HTML page, so `window.AntiGem` exists before your scripts run. A viewport tag is added too when the page has none.
 - The app is served at its own origin, `https://com-example-tally.antigem.invalid/`, with the app folder as the root: `/style.css` is `tally/style.css`.
 
 ## 4. style.css
@@ -125,11 +125,11 @@ The full API is in [api-reference.md](api-reference.md); storage options in [sto
 
 ## 6. icon.png
 
-A square PNG, 192 × 192 or larger. Without an icon (or with one Android can't decode, such as SVG), AntiGem draws a rounded tile in `theme_color` with the first letter of the name.
+A square PNG, 192 × 192 or larger. Without an icon (or with one Android can't decode, such as SVG), IDM draws a rounded tile in `theme_color` with the first letter of the name.
 
 ## 7. Open it
 
-1. In AntiGem, open the chat drawer and tap the **Mini Apps** icon (the apps grid icon, next to the Themes palette).
+1. In IDM, open the chat drawer and tap the **Mini Apps** icon (the apps grid icon, next to the Themes palette).
 2. **Tally** is in the grid with the label `DEV · 1.0.0`. The grid rescans every time the screen comes back; the refresh icon rescans by hand. If the manifest has an error, the folder is listed in red with the reason instead (`~/mini-apps/tally isn't an app: …`).
 3. Tap it. The app opens full screen with a splash in its color (marked `DEV`), and gets its own card in Android's Recents.
 
@@ -217,7 +217,7 @@ With the **Mini App Developer** preset added to an agent's MCP settings (or the 
 3. Open it on the phone (`miniapp_open`); hot reload picks up later writes, `miniapp_reload` forces one.
 4. Check it: read the console (`miniapp_console`), run JavaScript in the page (`miniapp_eval`), look at it (`miniapp_screenshot`).
 5. Fix and repeat until the console is clean.
-6. Check the manifest and files (`miniapp_validate`), then sign (`miniapp_sign`) and install (`miniapp_install`) a package to test it as users get it. Installing opens AntiGem's install screen on the phone, and you confirm it there.
+6. Check the manifest and files (`miniapp_validate`), then sign (`miniapp_sign`) and install (`miniapp_install`) a package to test it as users get it. Installing opens IDM's install screen on the phone, and you confirm it there.
 
 The tools and their parameters are in [developer-mcp.md](developer-mcp.md). Signing uses the phone's developer key; the model never sees the key or its password ([signing-and-distribution.md](signing-and-distribution.md#back-up-the-key)). A package can't take the id of a development app that is still in `~/mini-apps`, so to install a signed copy on the phone you develop on, use another id or remove the development folder first.
 

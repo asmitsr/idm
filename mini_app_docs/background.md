@@ -2,7 +2,7 @@
 
 Like a native app, a mini app can do work while it is closed: check something online, sync, then post a
 notification. You write a background script, declare it in the manifest, and register named tasks with a schedule.
-When a task is due, AntiGem loads the script in an invisible page with the full SDK (no screen), calls your handler,
+When a task is due, IDM loads the script in an invisible page with the full SDK (no screen), calls your handler,
 and closes the page when the handler's promise settles. Runs are limited to keep the phone's battery safe: at most 48
 per app per day, 60 seconds each, one at a time across all apps. Background tasks need the manifest's `background`
 script and the `background` permission.
@@ -107,7 +107,7 @@ AntiGem.background.on('hn-digest', async (task) => {
 - **The handler's promise is the run.** Do all the work, and `await` it, before the handler returns. When the promise
   resolves the run is recorded as `ok`; a rejection or a thrown error records `error` with its message. Then the page
   is closed.
-- Register handlers at the top level of the background script, synchronously. AntiGem looks for the handler when the
+- Register handlers at the top level of the background script, synchronously. IDM looks for the handler when the
   page has loaded; a task with no handler fails with "No handler".
 - The script may load more code: `importScripts` is not available (it's a page), but `<script>` tags added to
   `document`, `import()` and, with `"type": "module"`, static imports work.
@@ -170,9 +170,9 @@ granted, a required permission is missing, the app is a development app and Deve
 app's files no longer match its signature. A skipped `notification` run keeps its event: it is delivered to the app,
 with `queued: true`, when the app is next opened.
 
-Android may delay or skip background work while AntiGem's battery use is optimized (App info shows a warning with an
-"Allow" button), and exact times need AntiGem's "Alarms & reminders" access on Android 12+. Force-stopping AntiGem
-stops all scheduled work until AntiGem is opened again.
+Android may delay or skip background work while IDM's battery use is optimized (App info shows a warning with an
+"Allow" button), and exact times need IDM's "Alarms & reminders" access on Android 12+. Force-stopping IDM
+stops all scheduled work until IDM is opened again.
 
 ## Seeing what happened
 

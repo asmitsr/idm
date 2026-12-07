@@ -1,9 +1,9 @@
 # MCP tools: AntiGem.mcp
 
-AntiGem has built-in MCP tool servers (notes, themes, the browser, the terminal, Android automation, …) that its AI
-agents use. A mini app can call the same tools with `AntiGem.mcp`, for example to read and create notes in AntiGem's
+IDM has built-in MCP tool servers (notes, themes, the browser, the terminal, Android automation, …) that its AI
+agents use. A mini app can call the same tools with `AntiGem.mcp`, for example to read and create notes in IDM's
 Notes, or to switch the theme. Each server is its own permission, declared in the manifest and granted by the user.
-Calls run inside AntiGem (no network, no local port).
+Calls run inside IDM (no network, no local port).
 
 This page is about calling tools from a mini app. To let an agent build and test mini apps, see
 [developer MCP](developer-mcp.md).
@@ -23,14 +23,14 @@ Servers a mini app can name:
 
 | Server | Tools for |
 |---|---|
-| `notes_mcp` | AntiGem's Notes and to-do lists |
-| `theme_mcp` | AntiGem's color themes |
-| `browser_mcp` | Controlling Chrome through the AntiGem browser extension |
+| `notes_mcp` | IDM's Notes and to-do lists |
+| `theme_mcp` | IDM's color themes |
+| `browser_mcp` | Controlling Chrome through the IDM browser extension |
 | `terminal_mcp` | The terminal |
 | `android_automation_mcp` | Controlling the phone's screen and apps |
 | `google_flow_mcp` | Google Flow |
-| `custom_plugin_developer_mcp` | Building AntiGem plugins |
-| `extension_<id>` | The MCP tools of the extension with that id installed in AntiGem's browser |
+| `custom_plugin_developer_mcp` | Building IDM plugins |
+| `extension_<id>` | The MCP tools of the extension with that id installed in IDM's browser |
 
 The permission prompt marks servers whose name contains `terminal`, `android` or `browser` as dangerous ("Can control
 parts of your phone"). Ask only for what the app needs.
@@ -70,6 +70,6 @@ Request the permission first, and handle a denial:
 
 ```js
 if (await AntiGem.permissions.request('mcp:notes_mcp') !== 'granted') {
-  AntiGem.ui.toast('Allow "AntiGem tools: notes_mcp" to sync with Notes');
+  AntiGem.ui.toast('Allow "IDM tools: notes_mcp" to sync with Notes');
 }
 ```

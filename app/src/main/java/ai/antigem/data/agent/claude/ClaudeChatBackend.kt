@@ -1533,6 +1533,22 @@ class ClaudeChatBackend(
                 processLive = st.live
                 when (frame.event) {
                     "attached" -> {
+                        if (lastSeq >= 0 && st.next_seq <= lastSeq) {
+                            // the bridge numbers this chat's lines from the start again (it was restarted, or forgot
+                            // the chat): its new lines would all look already seen and be dropped, leaving the chat on
+                            // "Claude Code is starting…" until it is opened again. Reload from the transcript; a chat
+                            // not on disk yet just follows the new numbering
+                            Log.w(TAG, "the bridge restarted its numbering (${st.next_seq} <= $lastSeq): reloading")
+                            val id = attachedId ?: return
+                            if (isOnDisk(id)) {
+                                backendScope.launch(worker) { loadAndAttach(id) }
+                            } else {
+                                lastSeq = st.buffer_start_seq - 1
+                                socket = null
+                                connect(id, st.buffer_start_seq)
+                            }
+                            return
+                        }
                         if (lastSeq >= 0 && lastSeq + 1 < st.buffer_start_seq) {
                             // output was dropped from the buffer while we were away: reload from the transcript
                             // (a chat not written to disk yet keeps what it shows)

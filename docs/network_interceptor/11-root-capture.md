@@ -9,7 +9,7 @@ Android runs only one `VpnService` at a time. A user who already runs a VPN (Wir
 use the normal capture: starting ours turns theirs off. On a rooted phone the kernel can send the chosen apps' TCP
 connections to the engine with `iptables` instead. That needs no tunnel and no `VpnService`, so:
 
-- it works **next to the user's own VPN**: app → engine → (the user's VPN, when it covers AntiGem) → internet
+- it works **next to the user's own VPN**: app → engine → (the user's VPN, when it covers IDM) → internet
 - it is **faster**: the kernel does TCP on both sides; the engine gets finished streams (no gVisor packet work)
 
 It is for VPN coexistence, speed and control. The scope stays as agreed: no pinning bypass, no TLS-fingerprint or
@@ -37,7 +37,7 @@ flowchart LR
   APP["Chosen app (uid 10234)"] -->|"connect 1.2.3.4:443"| NAT["kernel: nat OUTPUT → antigem_netcap<br/>REDIRECT to 127.0.0.1:41234"]
   NAT --> L["engine: transparent listener<br/>for uid 10234"]
   L -->|"SO_ORIGINAL_DST = 1.2.3.4:443"| H["intercept.HandleTCP<br/>(same TLS/HTTP/WS/gRPC/flows)"]
-  H -->|"engine dials 1.2.3.4:443<br/>(AntiGem's uid: never redirected)"| VPN["user's VPN (if any)"] --> NET["Internet"]
+  H -->|"engine dials 1.2.3.4:443<br/>(IDM's uid: never redirected)"| VPN["user's VPN (if any)"] --> NET["Internet"]
   WD["root watchdog (sh)"] -.->|"engine gone → remove all rules"| NAT
 ```
 
@@ -66,7 +66,7 @@ port and shows the first chosen package, the same as VPN mode (`addAllowedApplic
 ## The rules
 
 All rules live in our own chain `antigem_netcap` (in `nat` and `filter`, IPv4 and IPv6), reached by one jump at the top
-of `OUTPUT`. `SELF` = AntiGem's uid, `U1…` = the chosen apps' uids, `P1…` = their ports.
+of `OUTPUT`. `SELF` = IDM's uid, `U1…` = the chosen apps' uids, `P1…` = their ports.
 
 ```sh
 # IPv4 nat: the chosen apps' TCP goes to the engine
@@ -110,9 +110,9 @@ until the rules are gone. Every way out must remove them. Layers:
 | 2 | **Watchdog** (root `sh`, detached with `setsid`, moved out of the app's cgroup, `oom_score_adj -1000`): checks every second that the engine process is still the same one (PID **and** its start time from `/proc/<pid>/stat`, so a reused PID doesn't count) and that the marker `/dev/antigem_netcap/on` exists; else removes everything and exits. It also cleans up on TERM / HUP / INT. Every 5 s it puts our `OUTPUT` jumps back if netd rewrote the chain. | engine crash, `kill -9`, app killed, force-stop, app update/reinstall, low memory |
 | 3 | **No watchdog, no rules**: the start script checks the watchdog runs before it reports "started"; any failed step removes everything it added and fails the start | half-done starts |
 | 4 | **Start always cleans first**: old jumps (also duplicates), chains and an old watchdog (its PID checked against its command line before `kill`) go before new ones are added | leftovers from anything |
-| 5 | **Next app start**: the app remembers "root rules may be on" with the boot time; after an unclean end (layers 1–2 didn't clear it) the next start of AntiGem runs the cleanup once, quietly | a watchdog that was killed too |
+| 5 | **Next app start**: the app remembers "root rules may be on" with the boot time; after an unclean end (layers 1–2 didn't clear it) the next start of IDM runs the cleanup once, quietly | a watchdog that was killed too |
 | 6 | **Reboot**: iptables rules don't survive it; the state folder is in `/dev` (tmpfs), so no stale PID files | everything |
-| 7 | **"Clear root rules"** button (Settings → Network Interceptor, capture card; shown in Root mode, or when layer 5 couldn't clear them, with a red warning; hidden while a capture runs): runs the stop script whatever the app remembers | layer 5 failed (root denied), AntiGem's data cleared or the app reinstalled while rules were left |
+| 7 | **"Clear root rules"** button (Settings → Network Interceptor, capture card; shown in Root mode, or when layer 5 couldn't clear them, with a red warning; hidden while a capture runs): runs the stop script whatever the app remembers | layer 5 failed (root denied), IDM's data cleared or the app reinstalled while rules were left |
 
 Why the watchdog leaves the app's cgroup: with KernelSU the `su` process is a child of the app; force-stop kills the
 app's whole process group, which would kill a watchdog still in it. With Magisk the root shell already comes from
@@ -166,7 +166,7 @@ REDIRECTs IPv6 only then (and only for ports with `"v6": true`); else it refuses
 
 | File | Change |
 |---|---|
-| `data/netcap/NetcapRootCapture.kt` (new) | mode pref (`capture_mode` = `vpn` / `root` in `netcap_prefs`), "is root there", uid lookup and grouping (refuse < 10000 and AntiGem), `start` / `stop` / `stopAsync` / `cleanupIfStale` (one mutex: root scripts never overlap), the scripts (start, stop, watchdog; script file `cache/netcap-capture.sh`) and their previews for the page. Stop order: the rules go first, then the engine closes its ports (they pass traffic unrecorded meanwhile), so apps never hit a closed port on a normal stop |
+| `data/netcap/NetcapRootCapture.kt` (new) | mode pref (`capture_mode` = `vpn` / `root` in `netcap_prefs`), "is root there", uid lookup and grouping (refuse < 10000 and IDM), `start` / `stop` / `stopAsync` / `cleanupIfStale` (one mutex: root scripts never overlap), the scripts (start, stop, watchdog; script file `cache/netcap-capture.sh`) and their previews for the page. Stop order: the rules go first, then the engine closes its ports (they pass traffic unrecorded meanwhile), so apps never hit a closed port on a normal stop |
 | `data/netcap/NetcapCert.kt` | `runRoot`, `exec`, `rootFailure` and the `GRANTED` marker become `internal` (no change in what they do) so root capture uses the same su runner: global mount namespace, live log, root-prompt timeout, cancel |
 | `data/netcap/NetcapManager.kt` | keeps the engine's PID from its `hello` (`enginePid`); `startTransparent(groups)`, `rootStarted`, `rootStopped` (sends `transparent_stop`); `transparent_failed` stops the capture |
 | `data/netcap/NetcapVpnService.kt` | `startCapture` picks the mode: root skips the VPN consent and `establish()`; `begin()` calls `NetcapRootCapture.start` instead of the tunnel; `shutdown()` runs the root cleanup (off the main thread); the notification says "no VPN" in root mode. The service stays the one foreground service for both modes (keeps the app alive, notification, Pause/Stop, bubble, stats) |
@@ -191,7 +191,7 @@ use the chosen mode. Agents can't switch the mode (it is the user's setting, lik
 | unreachable server | the app's connect fails at once (it can try the next address) | the app connects, then the engine closes it when its own dial fails |
 | network conditions | offline, latency, bandwidth, loss | offline, latency, bandwidth (no packets, so no loss) |
 | hosts list | applies (DNS answers + IP → name map) | doesn't change the apps' connections yet (no DNS seen); a later step can apply it by SNI / Host |
-| if AntiGem dies | Android removes the VPN | the watchdog removes the rules (≈1 s) |
+| if IDM dies | Android removes the VPN | the watchdog removes the rules (≈1 s) |
 
 ## Tests
 
@@ -201,7 +201,7 @@ use the chosen mode. Agents can't switch the mode (it is the user's setting, lik
 - Next to a VPN: ProtonVPN on (the user logs in), root capture on, the test app's traffic shows and goes through Proton.
 - Cleanup: after Stop no `antigem_netcap` in `iptables -S` / `-t nat -S` / `ip6tables -S`; `kill -9` the engine → rules
   gone within ~2 s and the test app works again; `am force-stop ai.antidev` → same; start twice → one jump only; kill
-  the watchdog with `-9`, then `am force-stop` + start AntiGem → layer 5 cleans up.
+  the watchdog with `-9`, then `am force-stop` + start IDM → layer 5 cleans up.
 
 ## Phone test (2026-11-29, OnePlus, Android 16, Magisk)
 
@@ -218,7 +218,7 @@ use the chosen mode. Agents can't switch the mode (it is the user's setting, lik
   was faster than the watchdog). `am force-stop ai.antidev` → the watchdog (out of the app's cgroup, survived the
   force-stop) removed everything ~1 s later ("the engine is gone"). Two starts in a row → one jump per table, one
   watchdog, two apps on two ports. A jump deleted by hand → put back within 5 s. Watchdog `kill -9` + force-stop →
-  rules stay → the next AntiGem start removed them (layer 5). No tunnel exists during a root capture.
+  rules stay → the next IDM start removed them (layer 5). No tunnel exists during a root capture.
 - "Clear root rules" (layer 7): a leftover chain + jump added by hand → pressed the button (adb tap) → 0 rules,
   "Cleared: no root capture rules are left." The red "didn't end cleanly" warning shows only when layer 5 fails, not
   tested.

@@ -137,7 +137,7 @@ Taps open exactly the chat, task or Needs-you item, through signed `HomeLinks` (
 | Notify me | **Smart** (the table above) / Needs you only / Off | Smart |
 | Quiet hours | Follow Do Not Disturb · plus my own hours (from–to) | follow DND, own hours off |
 | During quiet hours | Hold everything until the end (then one summary) / Still tell me when work is blocked | hold everything |
-| Morning summary | off / at a time: one quiet notification (channel `teams_updates`) within 2 h after it, once a day, only when something happened ("3 tasks done · 1 needs you · 5 unread messages"); only while AntiGem runs | off |
+| Morning summary | off / at a time: one quiet notification (channel `teams_updates`) within 2 h after it, once a day, only when something happened ("3 tasks done · 1 needs you · 5 unread messages"); only while IDM runs | off |
 | Read Needs you aloud with Jarvis | when hands-free is on | off |
 
 **Per chat** (chat ⋮ → Notifications): Default / Mute 1 h / 8 h / Until I unmute / Every message (levels 1 → 2).

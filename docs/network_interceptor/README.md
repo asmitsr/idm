@@ -36,7 +36,7 @@ traffic, change it with rules or scripts, and write a report. Later the same eng
 users can do the basics by hand.
 
 Not part of the app: anything that defeats an app's or a server's security protections, and automated attack tools.
-When an app does not accept the AntiGem certificate, its traffic passes through untouched and the list says
+When an app does not accept the IDM certificate, its traffic passes through untouched and the list says
 "not decrypted".
 
 ## Goals

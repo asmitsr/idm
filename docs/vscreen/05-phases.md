@@ -44,7 +44,7 @@ the first thing Phase 1 checks.
 
 - `VScreenMain` + `VScreenBinderProvider`, starting the helper through `DeviceAccess` for ADB and root.
 - Death handling both ways, rotation/resize, locked phone messages.
-- Phone test: the same flow in ADB mode; kill AntiGem → the display is gone (`dumpsys display`); stop Shizuku →
+- Phone test: the same flow in ADB mode; kill IDM → the display is gone (`dumpsys display`); stop Shizuku →
   clear error, restart works.
 
 ## Phase 4: preview UI

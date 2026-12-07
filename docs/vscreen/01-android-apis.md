@@ -6,7 +6,7 @@ softly (the feature reports "not supported on this phone") instead of crashing.
 
 ## Support per Android version
 
-| Android | API | Status in AntiGem | Why |
+| Android | API | Status in IDM | Why |
 |---|---|---|---|
 | 10 and older | ≤ 29 | **Hidden** | No accessibility APIs for other displays (`getWindowsOnAllDisplays`, gesture/screenshot display id are API 30) |
 | 11 | 30 | Supported, limited | Accessibility multi-display APIs exist. `TRUSTED` flag exists, but may not be granted to the shell user **(verify)**. IME on a virtual display can only fall back to the main screen, so a keyboard may pop up on the user's screen when the AI focuses a field. Focus is shared: AI input can take focus from the user. |

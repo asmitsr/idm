@@ -33,10 +33,10 @@ The provider is exported (shell must reach it) but accepts the call only when `B
 
 ## Security
 
-- `VScreenService.onTransact` serves only the AntiGem uid (`getCallingUid()` check). Any other caller gets an error.
+- `VScreenService.onTransact` serves only the IDM uid (`getCallingUid()` check). Any other caller gets an error.
 - The helper never runs arbitrary shell commands; it has fixed transactions only (create, destroy, launch, inject,
   move, list tasks, set surface, resize, ping).
-- AntiGem itself (all of `ai.antigem*`) is never launched on or moved to the virtual screen.
+- IDM itself (all of `ai.antigem*`) is never launched on or moved to the virtual screen.
 - The ongoing notification makes the hidden screen visible to the user (README decision 6).
 
 ## Creating the display
@@ -103,12 +103,12 @@ stateDiagram-v2
   Running --> Off: stop (tool, notification, preview button)
   Running --> Off: idle 10 min, preview closed
   Running --> Off: helper died (Shizuku stopped, adb dropped)
-  Running --> Off: AntiGem process died (helper notices via linkToDeath and destroys the display)
+  Running --> Off: IDM process died (helper notices via linkToDeath and destroys the display)
 ```
 
 - Nothing exists while Off: no helper process, no `ImageReader`, no listener, no notification. The settings toggle
   only stores a preference.
-- The helper does `linkToDeath` on a token binder from the app. If AntiGem dies, the helper releases the display and
+- The helper does `linkToDeath` on a token binder from the app. If IDM dies, the helper releases the display and
   exits, so no orphan screen keeps apps running.
 - The app does `linkToDeath` on the helper. If the helper dies, state → Off and the next tool call says why (and may
   start it again).
@@ -131,7 +131,7 @@ helper calls `resize` to match. Screenshots and the preview follow the new size;
 | State | Cost |
 |---|---|
 | Feature off, or on but not used | ~0: one boolean preference |
-| Running, idle | helper process (~20–40 MB, its own process, not AntiGem's heap); `ImageReader` buffers: Balanced on a 1080×2400 phone = 810×1800×4 B ≈ 5.8 MB × up to 3; no CPU while nothing changes |
+| Running, idle | helper process (~20–40 MB, its own process, not IDM's heap); `ImageReader` buffers: Balanced on a 1080×2400 phone = 810×1800×4 B ≈ 5.8 MB × up to 3; no CPU while nothing changes |
 | Running, AI working | composition of the virtual display by SurfaceFlinger (GPU), like any second screen; the target app itself |
 | Preview open | + one hardware-bitmap draw per frame, ≤ 30 fps |
 

@@ -1,4 +1,4 @@
-# AntiGem Teams (Android app)
+# IDM Teams (Android app)
 
 AI members you work with like colleagues. Each member is a person: a face (a pet), a role, a personality, an agent +
 model + thinking level, a memory, notes about colleagues, and a life log. Members belong to teams, talk with the user 1:1,
@@ -64,13 +64,13 @@ at, silently** (06-notifications.md).
     maybe later on an always-on machine (05-growth.md § Not on the phone).
 12. (2026-12-05, user) **Nothing runs unless the user set it**: routines only from the user (members only suggest),
     no automatic re-run of cut-off work after a restart (Continue / Drop), opt-in morning summary, no wake-ups of a
-    closed AntiGem (04-tasks.md § Recurring, 02-runtime.md § Background).
+    closed IDM (04-tasks.md § Recurring, 02-runtime.md § Background).
 
 ## Built on
 
 | From | What |
 |---|---|
-| AntiGem app | `JarvisTasks` screenless chats for all agents, agent health states, `effortLevelsFor`, `AttentionHub` + bridge attention feed, `AgentNotifier` patterns, `AntiGemService`, the local MCP server, pets (`PetPreview`, `PetSim`, `PetAttentionEffects`, glance panel), `HomeLinks`, i18n `L`, A11y helpers |
+| IDM app | `JarvisTasks` screenless chats for all agents, agent health states, `effortLevelsFor`, `AttentionHub` + bridge attention feed, `AgentNotifier` patterns, `AntiGemService`, the local MCP server, pets (`PetPreview`, `PetSim`, `PetAttentionEffects`, glance panel), `HomeLinks`, i18n `L`, A11y helpers |
 | VS Code Crew (antigem-vscode/docs/crew) | the verified per-agent setup table (ENGINES.md), bridge `CrewSpawn` + OpenCode crew handler (to port), brief / report formats, loop guards, outward-action rules, memory file format |
 | OpenMausBot (studied 2026-12-05 at 9105c89f6, notes in antigem-vscode/docs/crew/OPENMAUSBOT_NOTES.md) | ideas: provenance labels, ACK-free reports, check before done, dependency-aware tasks (`needs`), engine unavailability as data with fix hints, quiet 👎 feedback, nightly "dream" reflection (about the user only there) |
 | New here | person model with life log continuity, single mailbox engine, one Task entity, org-routed work, growth of Self and relationships, talk vs work models, noise levels with who-asked / being-there rules, pets as faces and messenger |

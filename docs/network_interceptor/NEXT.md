@@ -73,7 +73,7 @@ committed (the user commits; never commit, push or stash).
 ## Phone state the user allowed ("dev mode")
 
 "Agents may start a capture" is on, dev server `192.168.1.71` is set, `appops set ai.antidev ACTIVATE_VPN allow`
-was granted, the AntiGem CA is a system certificate until reboot (reinstall: MCP `net_cert {"action":"install"}`).
+was granted, the IDM CA is a system certificate until reboot (reinstall: MCP `net_cert {"action":"install"}`).
 Rules r1–r8 exist, all off. Don't turn on safety settings' opposites without the user saying so.
 
 ## Careful

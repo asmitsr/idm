@@ -2,7 +2,7 @@
 
 Goal: let `android_automation_mcp` run apps on a **second, invisible screen** (an Android virtual display) so the AI
 can open and drive apps while the user keeps using their own screen: stays in the chat, or uses any other app. The
-user can watch the virtual screen live inside AntiGem, touch it, and move an app from the virtual screen to the main
+user can watch the virtual screen live inside IDM, touch it, and move an app from the virtual screen to the main
 screen or back.
 
 Minimum: **Android 11 (API 30)**. Below that the toggle is hidden. Best on **Android 14+** (own focus).
@@ -26,7 +26,7 @@ flowchart LR
   AA -->|binder| H[VScreenService<br/>shell / root process<br/>Shizuku user service or app_process]
   H -->|createVirtualDisplay PUBLIC+TRUSTED+…| VD[(Virtual display N)]
   H -->|start activity on N, inject touch/keys on N, move task| VD
-  VD -->|frames| IR[ImageReader in AntiGem<br/>screenshots + live preview]
+  VD -->|frames| IR[ImageReader in IDM<br/>screenshots + live preview]
   IR --> UI[Preview screen<br/>watch, touch, move app]
 ```
 
@@ -34,7 +34,7 @@ flowchart LR
 
 A normal app can only create a *private* virtual display; no other app can be launched onto it. Creating a public,
 trusted display, launching any app on it, injecting input to it and moving tasks between displays need **shell or root
-rights**. AntiGem already has those through the access mode picked in Settings → ADB Connect (ADB, Shizuku or root,
+rights**. IDM already has those through the access mode picked in Settings → ADB Connect (ADB, Shizuku or root,
 `DeviceAccess`). Shizuku mode already runs a helper of ours (`DeviceShellService`) as the shell user; the virtual screen
 helper follows the same pattern. scrcpy's `--new-display` uses the same technique from a shell process and proves it
 works.
@@ -93,9 +93,9 @@ the display has its own focus; removing the display closes its apps (DESTROY_CON
 Passed: start (trusted, keyboard hidden), launch on N while the user's screen stays put, UI tree, screenshot, element
 and coordinate taps, typing into the focused field (no keyboard on the phone), Back, Enter, scroll, swipe, wait_for,
 `home` refused, `screen: "main"`, move_app both ways, status, notification, preview (live picture, touch passthrough,
-Back, Apps sheet launch, To my screen, Stop with confirm), display stays on past the screen timeout, AntiGem killed →
+Back, Apps sheet launch, To my screen, Stop with confirm), display stays on past the screen timeout, IDM killed →
 helper removes the display and exits, Stop → display, helper, apps and notification gone.
 
 Not tested yet: Shizuku mode (the phone had a leftover Shizuku server the Shizuku app didn't know about, so
-AntiGem couldn't get permission), ADB mode (adb not set up in the debug app), idle stop, rotation with a landscape app,
+IDM couldn't get permission), ADB mode (adb not set up in the debug app), idle stop, rotation with a landscape app,
 the Watch link on chat tool cards, Android 11–13.

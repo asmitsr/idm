@@ -126,11 +126,11 @@ Routines page or accepts a member's suggestion; members can't schedule anything 
 - **Members suggest, the user decides:** `team_later(when, title, instructions, post_to?, notify_me?)` makes a quiet
   Needs-you item "Raj suggests a routine" with Accept / No; nothing is scheduled before Accept. ≤ 3 open suggestions per
   member. The tool tells the member never to promise it will run.
-- **Only while AntiGem runs** (open, or its notification service alive). A minute clock plus an alarm at the next
+- **Only while IDM runs** (open, or its notification service alive). A minute clock plus an alarm at the next
   routine's time (`setExactAndAllowWhileIdle` when allowed) wake it in the background; the alarm never starts Teams
-  when AntiGem was closed.
-- **Missed runs** (AntiGem was closed at the time): **skipped** by default. "Run a missed routine later" (off by
-  default) runs only the newest one, if ≤ 12 h late, once AntiGem runs again.
+  when IDM was closed.
+- **Missed runs** (IDM was closed at the time): **skipped** by default. "Run a missed routine later" (off by
+  default) runs only the newest one, if ≤ 12 h late, once IDM runs again.
 - Skips (counted on the routine, never turn it off): the last run still going, member paused / can't work, quiet hours
   without "also at night", battery saver / low battery / hot phone, the daily budget used, 24 runs today. Run now skips
   only the first two checks. Failures never turn it off; after 3 failures in a row one level-1 line in its chat.

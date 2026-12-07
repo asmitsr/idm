@@ -372,9 +372,9 @@ first when picking the work up.
 - **Nothing runs unless the user set it.** Routines only from the Routines page or an accepted suggestion; `team_later`
   only suggests (quiet Needs-you item, Accept / No); members can't schedule check-backs.
 - **No automatic re-run after a restart** (this also changes Phase 2's scheduler, which re-ran leftover letters on start):
-  letters from before this process are held; "N things wait from before AntiGem closed" with Continue / Drop.
-- Routines run only while AntiGem runs: minute clock + one alarm at the next routine's time (never starts Teams when
-  AntiGem was closed); no WorkManager wake-ups. Missed runs are skipped unless "Run a missed routine later" is on.
+  letters from before this process are held; "N things wait from before IDM closed" with Continue / Drop.
+- Routines run only while IDM runs: minute clock + one alarm at the next routine's time (never starts Teams when
+  IDM was closed); no WorkManager wake-ups. Missed runs are skipped unless "Run a missed routine later" is on.
 - Morning summary: opt-in, one quiet notification, only when something happened, within 2 h after its time.
 - Docs 00 (decision 12), 02, 04, 06, 10, 11 updated.
 
@@ -395,11 +395,11 @@ first when picking the work up.
 - Unit tests TeamsPhase6Test (3).
 
 ### Phone test (2026-12-05, ai.antidev)
-- Background: routine "Clock" (once, 14:06) for Raj; AntiGem swiped from recents (process + service alive), screen
+- Background: routine "Clock" (once, 14:06) for Raj; IDM swiped from recents (process + service alive), screen
   off → ran at 14:06:05, posted "It is 14:06." once in "⏰ Raj · Routines"; next: none.
-- Missed: routine due 14:09, app force-stopped 14:06:47, started 14:09:32 → "missed while AntiGem was closed", no run.
+- Missed: routine due 14:09, app force-stopped 14:06:47, started 14:09:32 → "missed while IDM was closed", no run.
 - Killed mid-turn: Lin's task #12 force-stopped while doing → after the restart nothing ran (Lin "ready"), Teams home
-  showed "1 thing waits from before AntiGem closed · Lin · task #12 · Continue · Drop" → Continue → Lin finished it.
+  showed "1 thing waits from before IDM closed · Lin · task #12 · Continue · Drop" → Continue → Lin finished it.
 - Suggestion: "Raj, every weekday at 9:00 … set that up" → Raj: "I've suggested … nothing is scheduled yet" → Needs
   you "Raj suggests a routine" (weekdays 09:00, his instructions incl. NOTHING NEW) → Accept → the routine existed.
 - NOTHING NEW: the first try posted Raj's finish summary → fixed (ROUTINE_RULES + finish refused); retest below.
@@ -408,7 +408,7 @@ first when picking the work up.
 ### Phase 6 leftovers
 - Not phone-tested: the Routines page and dialog by hand (made over adb), "Run a missed routine later" on, morning
   summary, low-power rules, Drop, 3 failures in a row.
-- AntiGem's service notification line "Teams: 2 working · 1 needs you" (02-runtime.md) not built: `AntiGemService.kt`
+- IDM's service notification line "Teams: 2 working · 1 needs you" (02-runtime.md) not built: `AntiGemService.kt`
   is being changed by another session.
 - Test data on the phone: routines "Quiet check" and "Core open questions" (paused), "Clock" and "Missed test" (done).
 
@@ -466,7 +466,7 @@ first when picking the work up.
 - Test data on the phone: team Review pair (Ben, Vera), task #14.
 
 ## After Phase 7 (2026-12-05, user: "add those worth adding")
-- **AntiGem's own notification** gets "Teams: 2 working · 1 needs you" while members work or something waits on the
+- **IDM's own notification** gets "Teams: 2 working · 1 needs you" while members work or something waits on the
   user (`TeamCore.statusLine`, observed in `AntiGemService.observeTeams`; only the text changes, only when it differs;
   nothing shown when Teams is idle).
 - **Member chats in the chat list** show the member's face and "Raj · <title>" (`TeamCore.memberOfListedChat`, an
@@ -474,7 +474,7 @@ first when picking the work up.
   of member DMs show the agent icon".
 - Not done on purpose: Startup template, removing Jarvis' own teams (user's call later).
 - Phone-tested: the chat list shows "Raj · Lin's Nepal capital question" / "Mia · Continue WebSockets chat" with their
-  faces, other chats unchanged; AntiGem's notification read "Teams: 1 working · 0 sessions" while Raj worked on #15 and
+  faces, other chats unchanged; IDM's notification read "Teams: 1 working · 0 sessions" while Raj worked on #15 and
   "0 sessions" after. Faces under 30 dp were cut off (the pet is drawn at a fixed size) → `FaceArt` zooms out below
   30 dp to keep the 30 dp framing (faces of 30 dp and more unchanged).
 - Test data: task #15 (Raj).

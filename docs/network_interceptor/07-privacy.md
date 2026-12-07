@@ -67,7 +67,7 @@ session's flows). GUI `GET /v1/ui/privacy?session=&app=`, agents `net_privacy`.
   `long`, `longitude`, …); precise = 3 or more decimals.
 - **Email / phone**: patterns (also form-encoded), phone numbers as `+` + 8–15 digits or in fields named like phone,
   mobile, msisdn, tel; shown masked (`j***@gmail.com`, `+49*******12`).
-- **Trackers**: `trackers.go`, ~210 domains written for AntiGem (company + category: ads, analytics, attribution,
+- **Trackers**: `trackers.go`, ~210 domains written for IDM (company + category: ads, analytics, attribution,
   crash_reporting, engagement, social, ab_testing), matched by domain suffix; passthrough connections count too.
 - **Weak transport**: plain http with a request body, Cookie / Authorization or Set-Cookie (local and private
   addresses left out), TLS 1.0/1.1, secrets in the query (token, access_token, api_key, apikey, key, password, secret,

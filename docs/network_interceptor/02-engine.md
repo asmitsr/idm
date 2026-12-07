@@ -50,7 +50,7 @@ The first bytes of a connection decide; the port is only a hint.
   server's names (SANs) into its certificate and picks the same ALPN (h2 or http/1.1) on both sides.
 - **Apps that refuse the certificate**: when the app aborts right after receiving our certificate, the host goes on an
   automatic passthrough list for that app. Later connections are relayed untouched (still encrypted) and shown as
-  "not decrypted: the app does not trust the AntiGem certificate". The app keeps working.
+  "not decrypted: the app does not trust the IDM certificate". The app keeps working.
 - **Manual lists**: decrypt only these hosts, or never decrypt these hosts (for example banking).
 - **Recorded**: TLS version, cipher, ALPN, SNI, a summary of the server certificate (subject, issuer, expiry), errors
   and which side caused them.

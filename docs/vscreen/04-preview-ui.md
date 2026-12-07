@@ -37,7 +37,7 @@ lambdas are at the JVM capture limit.
   on N. Single touch, long press and drag first; multi-touch later.
 - **Back**: BACK key on N.
 - **Apps**: a sheet with the installed launchable apps (`launchableApps`) → `LAUNCH` on N.
-- **To my screen**: moves the app in front on N to the main screen (`MOVE`); AntiGem goes to the background so the
+- **To my screen**: moves the app in front on N to the main screen (`MOVE`); IDM goes to the background so the
   user sees it.
 - **Bring here** (in the Apps sheet, "Running on your screen" section): moves a task from the main screen to N.
 - **Stop**: same as `android_virtual_screen stop`, after a confirm dialog when an app is on it.

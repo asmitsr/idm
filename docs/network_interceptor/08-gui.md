@@ -57,7 +57,7 @@ disables the icon and hides everything; engine, sessions, rules, scripts and the
 
 ## Floating bubble and notification
 
-- While a capture runs and neither AntiGem window is on screen: a circle over other apps with the request count; ring
+- While a capture runs and neither IDM window is on screen: a circle over other apps with the request count; ring
   green (capturing), amber (paused), red with a badge (breakpoints waiting). Drag, docks to the nearer side, long press
   hides it until the next capture. "Floating window when I leave" (⋮ menu, Settings) is only show / don't show (on by
   default); the menu line says which kind you get. Settings has the "Display over other apps" row (Allow / Change).
@@ -94,11 +94,11 @@ pref `cert_no_ask`).
 - Composer and breakpoint editor: the text editor takes bodies up to 1 MB (`EDITOR_MAX`); bigger ones are sent as they
   are, edited as a copy in the IDE (≤ 5 MB) or replaced by a file; Format / Minify run off the main thread.
 - Row ⋮ / detail ⋮: Copy as cURL / Python (`/v1/ui/code`), Save to Downloads (request, response, bodies, HAR, .sh /
-  .py with the body file next to it) into Download/AntiGem/Network via MediaStore, Save to APIs.
+  .py with the body file next to it) into Download/IDM/Network via MediaStore, Save to APIs.
 - Detail overview of a flow changed at a breakpoint: what changed + "Save as rule" (`/v1/ui/edits`, `/edits/rule`).
 - Tools: Privacy report (device facts sent on open, root option for per-app Android IDs), Network conditions (subtitle
   shows "⚠ 3G" while on), Hosts.
-- Breakpoint notification (channel `netcap_breakpoints`, heads-up only for new items, only while no AntiGem window is
+- Breakpoint notification (channel `netcap_breakpoints`, heads-up only for new items, only while no IDM window is
   visible): Continue / Drop / Open (opens the paused item in the window used last).
 - Quick Settings tile `NetcapTileService` (enabled only while the feature is active).
 - Certificate, for browsers: Chromium browsers (Chrome, Brave, Edge…) ignore certificates added to the system store and

@@ -10,7 +10,7 @@ both Jarvis and Teams (Jarvis behaviour unchanged).
 
 ```mermaid
 flowchart LR
-  subgraph App[AntiGem app process]
+  subgraph App[IDM app process]
     UI[Teams screens, pet, notifications] <--> CORE
     subgraph CORE[Team core]
       MB[(Mailboxes)] --> SCH[Scheduler]
@@ -216,12 +216,12 @@ itself after the reset.
 
 - **While any member works or a letter is due**, the app's foreground service (`AntiGemService`) holds the process and
   its notification line reads "Teams: 2 working · 1 needs you" (06-notifications.md). No extra service.
-- **Routines** (04-tasks.md § Recurring) run only while AntiGem runs: a minute clock in the core, plus one
+- **Routines** (04-tasks.md § Recurring) run only while IDM runs: a minute clock in the core, plus one
   AlarmManager alarm at the next routine's time (`setExactAndAllowWhileIdle` when exact alarms are allowed, else
   `setAndAllowWhileIdle`) so screen-off Doze doesn't delay them. The alarm's receiver does nothing when Teams isn't
-  running: **a closed AntiGem is never started by Teams** (no WorkManager wake-ups; maybe later as an opt-in).
+  running: **a closed IDM is never started by Teams** (no WorkManager wake-ups; maybe later as an opt-in).
 - **Process killed** (force stop, OOM) — changed 2026-12-05 (user): **nothing re-runs by itself after a restart.**
-  Letters left from before this process started are **held**; the Teams page shows "N things wait from before AntiGem
+  Letters left from before this process started are **held**; the Teams page shows "N things wait from before IDM
   closed · Raj · Core, Lin · task #9" with **Continue** (each turn is told it may have been cut and to check what is
   done first) or **Drop** (their task trees are cancelled quietly: no reports, nobody is woken).
 - **Low power:** see the scheduler's concurrency rule. Members never keep the screen on.

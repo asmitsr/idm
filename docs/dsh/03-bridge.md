@@ -52,7 +52,7 @@ so every method is re-checked when the pinned version changes.
 | Method | What | Status |
 |---|---|---|
 | `ping`, `live` | alive check, loaded session ids | as old |
-| `cancel {sessionId}` | `agent.cancel({kind:"user"})` **and new: kill the session's running jobs** (`ctx.get("jobs").list(owner)` → `kill(jobId, owner, "stopped from AntiGem")`, the same call dsh uses when a chat is archived) | changed |
+| `cancel {sessionId}` | `agent.cancel({kind:"user"})` **and new: kill the session's running jobs** (`ctx.get("jobs").list(owner)` → `kill(jobId, owner, "stopped from IDM")`, the same call dsh uses when a chat is archived) | changed |
 | `killJob {sessionId, jobId}` | stop one background shell (job cards get a stop button) | **new** |
 | `setModel {sessionId, provider, model, reasoningEffort?}` | `agent.model.select` | as old |
 | `currentModel {sessionId}` | | as old |

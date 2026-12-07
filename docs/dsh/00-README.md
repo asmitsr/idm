@@ -1,4 +1,4 @@
-# DeepSeek Harness (dsh) as an AntiGem agent
+# DeepSeek Harness (dsh) as an IDM agent
 
 Goal: add DeepSeek Harness (`dsh`, npm `@deepseek-ai/dsh`) as a 6th chat agent next to AGY, Claude Code, OpenCode,
 Codex and Local, written fresh on `standalone`. The old attempt (branch `deepseek`, commit `f5e59dea`, 16 Nov 2026) is
@@ -86,7 +86,7 @@ Read in this order:
     returns dsh's own login link (token per start → signed HttpOnly cookie for 30 days; without it: 401) plus
     `#antigem-session=<id>`; the bridge-written `antigem-dsh-web` browser module opens that chat (works with the UI's
     saved-selection restore). Tested in desktop Chrome (mobile view) through adb forward (phone was locked): link opens
-    the chat, the UI shows AntiGem's chats complete, a message sent in the browser reaches the app's event stream live.
+    the chat, the UI shows IDM's chats complete, a message sent in the browser reaches the app's event stream live.
     Not done: bridge on a PC/server (the browser would need the bridge to proxy the UI), a real phone browser test.
 - 2026-12-04: attention feed (notifications, banner, floating pet) for dsh chats in the bridge (`attention.go`):
   steps, waiting approvals / questions (with options) / plan reviews, done / error / stopped with the last answer,

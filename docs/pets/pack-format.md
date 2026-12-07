@@ -1,7 +1,7 @@
-# AntiGem picture pets: the pet-pack format
+# IDM picture pets: the pet-pack format
 
 A picture pet is a **pet pack**: one `pack.json` plus PNG (or WebP) sprite sheets, zipped. The format is dsh-Go's
-schema 1, so their packs import into AntiGem unchanged and AntiGem packs open in dsh-Go. AntiGem adds one optional
+schema 1, so their packs import into IDM unchanged and IDM packs open in dsh-Go. IDM adds one optional
 `"antigem"` block (dsh-Go ignores unknown keys). Codex pets (`pet.json` + one atlas) import too.
 
 The pet's brain is the same for every pet: drag and fling, tap, double-tap, the long-press menu and glance, the waiting
@@ -63,7 +63,7 @@ side (≤ 24 MB decoded); ≤ 4096 frames; ≤ 256 animations.
 | `states` | state → `[animation, …]`; `idle` is required, the rest optional. |
 | `tiers` | `{"working": [{"min": 3, "anim": "building"}, {"min": 1, "anim": "typing"}]}`: busier pictures for more running chats / subagents. |
 | `bonus` | `state → {anims, chance}`: a clip when the state starts (`chance: 1` = always: an intro). |
-| `idlePool` | `{anims: [{anim, ms, weight}]}`: idle extras (AntiGem plays them on the pet's own idle tricks). |
+| `idlePool` | `{anims: [{anim, ms, weight}]}`: idle extras (IDM plays them on the pet's own idle tricks). |
 | `reactions` | `tapLeft`, `tapRight`, `tickle`, `annoyed`, `drag` → animation (or a list, or `tickle2`, `tickle3` keys). |
 | `roam` | `{anim, faces: "left" \| "right" \| "front"}`: the walking picture and which way the art faces. |
 | `timings` | `minDisplay`, `autoReturn` (state → ms), `playMs` (animation → ms), `wakeMs`. |
@@ -103,16 +103,16 @@ A missing state borrows a related one (juggling → working → thinking; notifi
 }
 ```
 
-- **moves**: AntiGem's own moves and moods → animations (`dance`, `special`, `eat`, `wave`, `hop`, `spin`, `yawn`,
+- **moves**: IDM's own moves and moods → animations (`dance`, `special`, `eat`, `wave`, `hop`, `spin`, `yawn`,
   `look`, `love`, `happy`, `surprised`, `dizzy`, `angry`).
 - **lines**: speech per moment (`hello`, `name`, `tap`, `work`, `done`, `waiting` with `{chat}`, `error`, `wake`, `grab`,
   `fling`, `ouch`, `dizzy`, `angry`, `dance`, `eat`, `special`, `nap`, `bye`); `{name}` is the pet's name.
-- **motion**: AntiGem's body motion on top of the pictures (0 = off). Without it, a pack whose idle is one picture gets
+- **motion**: IDM's body motion on top of the pictures (0 = off). Without it, a pack whose idle is one picture gets
   bob, breathing and a shadow; an animated pack gets light squash and tilt only.
 - **events**: effects, haptics or a line when an animation reaches a frame (`fx`: `hearts`, `sparkles`, `z`).
 - **looks**: colour versions made with a colour filter (no extra pictures, no extra memory).
 
-## How AntiGem plays it (and saves battery)
+## How IDM plays it (and saves battery)
 
 - At import the pack is **baked** once: every cell trimmed to its pixels, identical pictures stored once (across
   animations), smooth art scaled to what this phone shows at the chosen size, and each animation packed into atlas

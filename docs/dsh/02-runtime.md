@@ -47,7 +47,7 @@ Remove: stop dsh, delete `~/.local/share/dsh` except `config.json`/`meta.json` (
 
 - The bridge has one constant `pinnedDshVersion` (and the matching sharp version). "Update" installs exactly that.
 - A newer dsh is adopted by: install it in the study folder on the phone, run the phone checklist (06-phases.md),
-  update the constant and 01-study.md. The app may show "dsh X is available, AntiGem supports Y".
+  update the constant and 01-study.md. The app may show "dsh X is available, IDM supports Y".
 - The fixes check what they replace (exported names, file paths). If a check fails the install stops with "this dsh
   version is not supported yet" instead of installing something broken.
 

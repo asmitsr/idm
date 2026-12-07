@@ -4,9 +4,9 @@
 
 > **Read this before trusting any AI coding agent with your files, terminal, or accounts.**
 >
-> AntiGem gives AI agents real tools — shell execution, file editing, network access, plugins, and MCP servers. That makes it powerful, and it also means **a single careless click, bad command, leaked key, or untrusted file can cause permanent data loss, account takeover, or financial damage.**
+> IDM gives AI agents real tools — shell execution, file editing, network access, plugins, and MCP servers. That makes it powerful, and it also means **a single careless click, bad command, leaked key, or untrusted file can cause permanent data loss, account takeover, or financial damage.**
 
-This guide explains the real security risks of using AI coding agents, how attacks and accidents actually happen, why you should never blindly trust *any* app (including AntiGem itself), and the habits every AI developer needs to build.
+This guide explains the real security risks of using AI coding agents, how attacks and accidents actually happen, why you should never blindly trust *any* app (including IDM itself), and the habits every AI developer needs to build.
 
 ---
 
@@ -142,15 +142,15 @@ Importing or feeding someone else's exported chat, handoff `.md`, `AGENTS.md`, `
 
 ---
 
-## 8. App Trust & Zero-Trust Mindset (Including AntiGem Itself)
+## 8. App Trust & Zero-Trust Mindset (Including IDM Itself)
 
 Security requires honesty — including about the tool you are using right now.
 
-### Do not blindly trust ANY app, including AntiGem
-- **AntiGem may be the most powerful — and most dangerous — app installed on your phone.** Unlike ordinary apps limited to a single purpose, AntiGem combines a full terminal/Linux environment, filesystem access, network access, browser tools, plugins, MCP servers, and autonomous AI agents in one place. Treat it with the same respect and caution you would give a live terminal on an important computer.
-- **No complex software is 100% bug-free or permanently invulnerable.** Even if a security vulnerability does not exist in AntiGem today, **one can be introduced in the future** — through a new feature, a refactor, an upstream bug, a compromised third-party library, an OS/WebView vulnerability, or a flaw in one of the underlying CLI agents (Antigravity, Claude Code, OpenCode, Codex, etc.) or runtime tools (Termux/Linux packages, Node/npm, Python/pip).
+### Do not blindly trust ANY app, including IDM
+- **IDM may be the most powerful — and most dangerous — app installed on your phone.** Unlike ordinary apps limited to a single purpose, IDM combines a full terminal/Linux environment, filesystem access, network access, browser tools, plugins, MCP servers, and autonomous AI agents in one place. Treat it with the same respect and caution you would give a live terminal on an important computer.
+- **No complex software is 100% bug-free or permanently invulnerable.** Even if a security vulnerability does not exist in IDM today, **one can be introduced in the future** — through a new feature, a refactor, an upstream bug, a compromised third-party library, an OS/WebView vulnerability, or a flaw in one of the underlying CLI agents (Antigravity, Claude Code, OpenCode, Codex, etc.) or runtime tools (Termux/Linux packages, Node/npm, Python/pip).
 - **Open source helps transparency, not magic immunity.** Being open source means anyone *can* inspect the code and audit releases — it does not guarantee every line has been formally verified or that future updates can never have bugs.
-- **Verify where you download from.** Only install AntiGem (and its updates) from official release channels. Repackaged or modded APKs from random Telegram channels, blogs, or third-party sites can easily contain malware or credential stealers.
+- **Verify where you download from.** Only install IDM (and its updates) from official release channels. Repackaged or modded APKs from random Telegram channels, blogs, or third-party sites can easily contain malware or credential stealers.
 
 ### Practice Defense in Depth (Zero Trust)
 Assume any single layer — an AI model, a plugin, an API provider, a dependency, or even the app itself — could fail or misbehave one day, and structure your workflow so one failure cannot ruin you:
@@ -186,4 +186,4 @@ Before letting an AI agent work on a project, verify:
 - [ ] Destructive shell commands are **reviewed manually** before execution.
 - [ ] Untrusted repos, web pages, exported chats, and prompts are treated as potential **prompt injection** vectors.
 - [ ] Any chat or log I share with others has been **checked and redacted** for secrets and personal info.
-- [ ] I understand that **no app (including AntiGem) is 100% immune to bugs or future vulnerabilities**, and I am responsible for my own backups, credentials, and approvals.
+- [ ] I understand that **no app (including IDM) is 100% immune to bugs or future vulnerabilities**, and I am responsible for my own backups, credentials, and approvals.

@@ -97,6 +97,7 @@ import kotlinx.serialization.json.intOrNull
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.style.LineHeightStyle
+import androidx.compose.ui.text.style.TextIndent
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
@@ -335,12 +336,16 @@ fun MarkdownBlockView(
                 )
             }
         }
-        is MarkdownBlock.Numbered -> {
+        is MarkdownBlock.Numbered -> if (rememberTalkBackOn()) {
+            // TalkBack: one Text, so one stop ("1. First item") that keeps the text's links and reading by line (the
+            // Row below left the number and the text as extra stops). Without TalkBack it is drawn as before.
+            NumberedItemOneText(block, modifier)
+        } else {
             Row(
                 modifier = modifier
                     .fillMaxWidth()
                     .padding(vertical = 2.dp, horizontal = 2.dp)
-                    // one TalkBack stop: the number with the item's text
+                    // other accessibility services (Switch / Voice Access): the number with the item's text as one item
                     .semantics(mergeDescendants = true) {},
                 verticalAlignment = Alignment.Top
             ) {
@@ -368,23 +373,29 @@ fun MarkdownBlockView(
             Row(
                 modifier = modifier
                     .fillMaxWidth()
-                    .padding(vertical = 2.dp, horizontal = 2.dp)
-                    // one TalkBack stop: done / not done with the item's text
-                    .semantics(mergeDescendants = true) {},
+                    .padding(vertical = 2.dp, horizontal = 2.dp),
                 verticalAlignment = Alignment.Top
             ) {
                 Icon(
                     imageVector = if (block.isChecked) Icons.Default.CheckBox else Icons.Default.CheckBoxOutlineBlank,
-                    contentDescription = if (block.isChecked) L.components.markdown.completed else L.components.markdown.incomplete,
+                    contentDescription = null,
                     tint = if (block.isChecked) QuotaGreen else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f),
+                    // the box is no stop of its own for TalkBack: the item's text says done / not done
                     modifier = Modifier
                         .padding(top = 1.5.dp, end = 6.dp)
                         .size(17.dp)
+                        .clearAndSetSemantics { }
                 )
+                // one TalkBack stop: the item's text, then "Completed" / "Incomplete" (a Row merging the box and the
+                // text left both as extra stops)
                 FormattedInlineText(
                     text = block.text,
                     isStrikethrough = block.isChecked,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier
+                        .weight(1f)
+                        .semantics {
+                            stateDescription = if (block.isChecked) L.components.markdown.completed else L.components.markdown.incomplete
+                        }
                 )
             }
         }
@@ -432,6 +443,70 @@ fun MarkdownBlockView(
             )
         }
     }
+}
+
+/**
+ * A numbered list item while TalkBack is on: the number and the item's text in ONE Text, so TalkBack has one stop that
+ * keeps the text's links, selection and reading by line. Looks like the two-part Row (the number in its own column,
+ * wrapped lines and lines after a <br> starting under the text), except that the number goes with the text's direction
+ * (an Arabic item in an English app has its number on the right).
+ */
+@Composable
+private fun NumberedItemOneText(block: MarkdownBlock.Numbered, modifier: Modifier) {
+    val isDark = isAppInDarkTheme()
+    val density = LocalDensity.current
+    val fileLinkHandler = LocalFileLinkHandler.current
+    val body = remember(block.text, isDark, density, fileLinkHandler) {
+        MarkdownTextCache.getOrCompute(block.text, false, isDark, density, fileLinkHandler)
+    }
+    // FormattedInlineText's default style; the number as in the Row: bold terracotta 13.5sp
+    val style = TextStyle(
+        fontSize = 14.sp,
+        lineHeight = 21.sp,
+        platformStyle = PlatformTextStyle(includeFontPadding = false),
+        lineHeightStyle = LineHeightStyle(
+            alignment = LineHeightStyle.Alignment.Center,
+            trim = LineHeightStyle.Trim.None
+        ),
+        color = MaterialTheme.colorScheme.onSurface
+    )
+    val prefix = "${block.number} "
+    val textMeasurer = rememberTextMeasurer()
+    // the number's width: the text's wrapped lines start there
+    val indent = remember(prefix, density, textMeasurer) {
+        val width = textMeasurer.measure(
+            AnnotatedString(prefix),
+            style = style.merge(TextStyle(fontWeight = FontWeight.Bold, fontSize = 13.5.sp))
+        ).size.width
+        with(density) { width.toSp() }
+    }
+    val text = remember(body.annotatedString, prefix, indent) {
+        val all = body.annotatedString
+        // a <br> starts a new paragraph, whose first line would start under the number: the text after the first one
+        // is its own paragraph indented throughout (the first line break becomes that paragraph boundary)
+        val br = all.text.indexOf('\n')
+        buildAnnotatedString {
+            withStyle(ParagraphStyle(textIndent = TextIndent(firstLine = 0.sp, restLine = indent))) {
+                withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = ClaudeTerracotta, fontSize = 13.5.sp)) {
+                    append(prefix)
+                }
+                append(if (br < 0) all else all.subSequence(0, br))
+            }
+            if (br >= 0 && br + 1 < all.length) {
+                withStyle(ParagraphStyle(textIndent = TextIndent(firstLine = indent, restLine = indent))) {
+                    append(all.subSequence(br + 1, all.length))
+                }
+            }
+        }
+    }
+    Text(
+        text = text,
+        inlineContent = body.inlineContent,
+        style = style,
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp, horizontal = 2.dp)
+    )
 }
 
 private data class AlertStyle(

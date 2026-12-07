@@ -9,15 +9,15 @@ body:
         ## ⚠️ Read this first: we only add things that people really use
 
         Every new feature has to be built, tested on phones and **maintained forever**. So we only consider requests from people who have
-        **used the thing themselves, for real work**, and can explain what it gives them that AntiGem can't do today.
+        **used the thing themselves, for real work**, and can explain what it gives them that IDM can't do today.
 
         **Requests like these will be closed:**
         - "Add X" when you have **never used X** yourself (on PC, in another app, anywhere).
         - "X has 99% on a benchmark / 10k GitHub stars, please add it". **Benchmarks and stars are not use.** Try it on your own code first.
         - "Add a native agent for provider Y" when **OpenCode already supports 200+ providers** and any OpenAI-compatible API, and **Claude Code** already runs on OpenRouter, Kimi, DeepSeek, Z.ai and any Anthropic-compatible API. Use those.
-        - A new tool or MCP that you can **already add yourself** in **Settings → MCP Servers** or as an [AntiGem plugin](https://github.com/antigem/antigem/blob/master/extension_docs/README.md).
+        - A new tool or MCP that you can **already add yourself** in **Settings → MCP Servers** or as an [IDM plugin](https://github.com/asmitsr/idm/blob/standalone/extension_docs/README.md).
 
-        **Haven't used it yet?** Install it on your PC (or in AntiGem's terminal, or set it up with OpenCode / Claude Code / MCP Servers) and use it for a while.
+        **Haven't used it yet?** Install it on your PC (or in IDM's terminal, or set it up with OpenCode / Claude Code / MCP Servers) and use it for a while.
         If it is still worth it after that, come back and fill this in with what you learned.
 
   - type: checkboxes
@@ -25,15 +25,15 @@ body:
     attributes:
       label: Confirm all of these (required)
       options:
-        - label: I read the [issue guide](https://github.com/antigem/antigem/blob/standalone/ISSUE_GUIDE.md). I understand that an issue without the details it asks for, or with no reply to a question for 7 days, is closed.
+        - label: I read the [issue guide](https://github.com/asmitsr/idm/blob/standalone/ISSUE_GUIDE.md). I understand that an issue without the details it asks for, or with no reply to a question for 7 days, is closed.
           required: true
-        - label: I searched the [existing issues](https://github.com/antigem/antigem/issues?q=is%3Aissue) and this has not been asked yet.
+        - label: I searched the [existing issues](https://github.com/asmitsr/idm/issues?q=is%3Aissue) and this has not been asked yet.
           required: true
-        - label: I have **personally used** what I am asking for (on PC, in another app or in AntiGem's terminal), for real work, not only read about it.
+        - label: I have **personally used** what I am asking for (on PC, in another app or in IDM's terminal), for real work, not only read about it.
           required: true
         - label: If it needs an account or API key, **I have one** and I use it.
           required: true
-        - label: I checked that it **can't already be done** in AntiGem (OpenCode providers, Claude Code third-party providers, Settings → MCP Servers, plugins, the terminal).
+        - label: I checked that it **can't already be done** in IDM (OpenCode providers, Claude Code third-party providers, Settings → MCP Servers, plugins, the terminal).
           required: true
         - label: I understand that a request without real use, or that only cites benchmarks / stars, will be closed.
           required: true
@@ -83,7 +83,7 @@ body:
       options:
         - On my PC (terminal / VS Code / another IDE)
         - In another app or website
-        - In AntiGem (terminal, MCP Servers, OpenCode / Claude Code provider, plugin)
+        - In IDM (terminal, MCP Servers, OpenCode / Claude Code provider, plugin)
         - On a server
         - I haven't used it
     validations:
@@ -106,11 +106,11 @@ body:
   - type: textarea
     id: compared
     attributes:
-      label: Compared with what AntiGem has today
+      label: Compared with what IDM has today
       description: |
-        Which AntiGem agent / feature did you compare it with, on the same kind of task, and what was better or worse?
+        Which IDM agent / feature did you compare it with, on the same kind of task, and what was better or worse?
         If you are asking for a new agent or provider: why isn't OpenCode (200+ providers) or Claude Code with a third-party provider enough?
-      placeholder: "I tried DeepSeek through OpenCode in AntiGem: it works, but ... / I tried the same refactor with Claude Code in AntiGem and ..."
+      placeholder: "I tried DeepSeek through OpenCode in IDM: it works, but ... / I tried the same refactor with Claude Code in IDM and ..."
     validations:
       required: true
 
@@ -125,7 +125,7 @@ body:
   - type: textarea
     id: why_builtin
     attributes:
-      label: Why must it be built into AntiGem?
+      label: Why must it be built into IDM?
       description: Why can't you just use it through the terminal, Settings → MCP Servers, an OpenCode / Claude Code provider, or a plugin?
     validations:
       required: true

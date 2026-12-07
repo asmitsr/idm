@@ -1,5 +1,5 @@
 name: 💥 Crash
-description: The app closed by itself or showed the "AntiGem stopped" crash screen.
+description: The app closed by itself or showed the "IDM stopped" crash screen.
 title: "Crash: "
 labels: ["bug"]
 body:
@@ -14,9 +14,9 @@ body:
     attributes:
       label: Before you start
       options:
-        - label: I read the [issue guide](https://github.com/antigem/antigem/blob/standalone/ISSUE_GUIDE.md). I understand that an issue without the details it asks for, or with no reply to a question for 7 days, is closed.
+        - label: I read the [issue guide](https://github.com/asmitsr/idm/blob/standalone/ISSUE_GUIDE.md). I understand that an issue without the details it asks for, or with no reply to a question for 7 days, is closed.
           required: true
-        - label: I searched the [existing issues](https://github.com/antigem/antigem/issues?q=is%3Aissue+crash) for this crash.
+        - label: I searched the [existing issues](https://github.com/asmitsr/idm/issues?q=is%3Aissue+crash) for this crash.
           required: true
 
   - type: textarea

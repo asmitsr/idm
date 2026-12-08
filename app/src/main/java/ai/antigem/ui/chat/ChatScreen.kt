@@ -589,6 +589,7 @@ fun ChatScreen(
     val hasSeenTerminalLauncherOnboarding by viewModel.authPreferences.hasSeenTerminalLauncherOnboarding.collectAsState(initial = true)
     val hasSeenGemmyIntro by viewModel.authPreferences.hasSeenGemmyIntro.collectAsState(initial = true)
     val isTranscribingAudio by viewModel.isTranscribingAudio.collectAsState()
+    val banglaVoice by ai.antigem.data.audio.DictationLanguage.bangla.collectAsState()
     val pendingLoginUrl by viewModel.pendingLoginUrl.collectAsState()
     val agyLoginIssue by viewModel.agyLoginIssue.collectAsState()
     val hubStatus by viewModel.hubStatus.collectAsState()
@@ -3708,13 +3709,13 @@ fun ChatScreen(
                     onAddAttachment = { viewModel.addAttachment(it) },
                     onAttachClick = { showAttachmentSelector = true },
                     isTranscribingAudio = isTranscribingAudio,
-                    speechManager = if (isClaudeChat) viewModel.claudeVoice else if (isCodexChat || isOpenCodeChat || ai.antigem.ui.local.isLocalChatOnScreen() || ai.antigem.ui.dsh.isDshChatOnScreen()) viewModel.codexVoice else viewModel.speechManager,
+                    speechManager = if (banglaVoice) viewModel.codexVoice else if (isClaudeChat) viewModel.claudeVoice else if (isCodexChat || isOpenCodeChat || ai.antigem.ui.local.isLocalChatOnScreen() || ai.antigem.ui.dsh.isDshChatOnScreen()) viewModel.codexVoice else viewModel.speechManager,
                     // Claude, Codex, dsh and the on-device chat cannot take audio: a voice note becomes text
-                    voiceNotesAsText = isClaudeChat || isCodexChat || ai.antigem.ui.local.isLocalChatOnScreen() || ai.antigem.ui.dsh.isDshChatOnScreen(),
+                    voiceNotesAsText = banglaVoice || isClaudeChat || isCodexChat || ai.antigem.ui.local.isLocalChatOnScreen() || ai.antigem.ui.dsh.isDshChatOnScreen(),
                     // dictation everywhere (the phone or Claude turns speech into text); voice notes (audio the model
                     // hears) only for Antigravity: Claude, Codex, OpenCode and the on-device chat take no audio
                     voiceEnabled = true,
-                    voiceNotesEnabled = isAgyChat,
+                    voiceNotesEnabled = isAgyChat && !banglaVoice,
                     cascadeId = activeConversationKey,
                     focusRequester = chatInputFocusRequester,
                     queuedMessages = queuedMessages,

@@ -2105,6 +2105,7 @@
     "components.chatInputBar.startVoiceCall": "Start voice call",
     "components.chatInputBar.stopDictation": "Stop Dictation",
     "components.chatInputBar.liveDictation": "Live Dictation",
+    "components.chatInputBar.banglaVoicePrompt": "Bangla voice prompt",
     "components.chatInputBar.waitUntilTheAttachmentsAreReady": "Wait until the attachments are ready.",
     "components.chatInputBar.recordAndTranscribe": "Record and transcribe",
     "components.chatInputBar.recordVoiceNote": "Record voice note",

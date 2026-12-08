@@ -82,6 +82,7 @@ import androidx.compose.ui.unit.sp
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
 import coil.compose.AsyncImage
+import ai.antigem.data.audio.DictationLanguage
 import ai.antigem.domain.model.AiModel
 import ai.antigem.domain.model.ChatAttachment
 import ai.antigem.domain.model.ModelFamily
@@ -242,6 +243,8 @@ fun ChatInputBar(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val banglaVoice by DictationLanguage.bangla.collectAsState()
+    LaunchedEffect(context) { DictationLanguage.init(context) }
     val focusManager = LocalFocusManager.current
     val keyboardController = LocalSoftwareKeyboardController.current
     val coroutineScope = rememberCoroutineScope()
@@ -1383,6 +1386,35 @@ fun ChatInputBar(
                                         contentDescription = if (voiceCallActive) L.components.chatInputBar.openVoiceCall else L.components.chatInputBar.startVoiceCall,
                                         tint = if (voiceCallActive) Color.White else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
                                         modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                            Spacer(modifier = Modifier.width(6.dp))
+                        }
+
+                        // Bangla voice prompt: dictation in bn-BD (the phone's recognizer), remembered across chats
+                        if (voiceEnabled && !isStreaming && !isRecordingAudio && !isLiveDictating) {
+                            Surface(
+                                onClick = { DictationLanguage.setBangla(context, !banglaVoice) },
+                                shape = RoundedCornerShape(17.dp),
+                                color = if (banglaVoice) GeminiBlue.copy(alpha = 0.15f) else MaterialTheme.colorScheme.background,
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (banglaVoice) GeminiBlue.copy(alpha = 0.5f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+                                ),
+                                modifier = Modifier
+                                    .height(34.dp)
+                                    .semantics {
+                                        contentDescription = L.components.chatInputBar.banglaVoicePrompt
+                                        stateDescription = if (banglaVoice) L.common.active else L.common.off
+                                    }
+                            ) {
+                                Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 10.dp)) {
+                                    Text(
+                                        "বাংলা",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (banglaVoice) GeminiBlue else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
                                     )
                                 }
                             }

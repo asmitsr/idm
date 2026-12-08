@@ -81,7 +81,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     val codexPrefs = ai.antigem.data.agent.codex.CodexPreferences(application)
     val codexBackend = ai.antigem.data.agent.codex.CodexChatBackend(application, viewModelScope, store, codexPrefs)
     /** Dictation for Codex chats: the phone's own speech recognizer, in the device's language (Codex has none of its own). */
-    val codexVoice = ai.antigem.data.jarvis.AndroidSpeechTranscriber(application) { java.util.Locale.getDefault().toLanguageTag() }
+    val codexVoice = ai.antigem.data.jarvis.AndroidSpeechTranscriber(application) {
+        ai.antigem.data.audio.DictationLanguage.languageTag(java.util.Locale.getDefault().toLanguageTag())
+    }
 
     /** Local: on-device models run by the app (LiteRT-LM), plain chat without tools or app context. */
     val localBackend = ai.antigem.data.agent.local.LocalChatBackend(application, viewModelScope, store)
@@ -96,6 +98,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.Eagerly, AgentKind.AGY)
 
     init {
+        ai.antigem.data.audio.DictationLanguage.init(application)
         // the open chat's agent, for the crash report (only when it changes)
         viewModelScope.launch {
             store.currentConversation.map { it?.agent?.name ?: "none" }.distinctUntilChanged()

@@ -39,6 +39,7 @@ object ShizukuShell {
     const val DOWNLOAD_URL = "https://shizuku.rikka.app/download/"
 
     data class Status(
+        /** The Shizuku app is installed. Not needed when another app (e.g. FolkPatch) runs a Shizuku service. */
         val installed: Boolean = false,
         /**
          * The Shizuku app is installed but frozen, disabled, suspended or hidden: Shizuku counts as off then, even when
@@ -153,11 +154,14 @@ object ShizukuShell {
     fun notReadyMessage(): String? {
         refresh()
         val s = _status.value
+        // the service counts, not the app: root managers like FolkPatch run their own Shizuku service without the
+        // Shizuku app, so a missing app only matters when no service answers either
         return when {
-            !s.installed -> "Shizuku is not installed. Install it (${DOWNLOAD_URL}), start it, then grant IDM in IDM → Settings → ADB Connect → Shizuku."
             s.appOff -> "The Shizuku app is frozen or turned off. Ask the user to turn it back on (unfreeze it) and start Shizuku, or to pick ADB or Root in IDM → Settings → ADB Connect."
+            !s.running && !s.installed -> "No Shizuku service found. Install Shizuku (${DOWNLOAD_URL}) and start it, or turn on the Shizuku service of the root manager (e.g. FolkPatch); then allow IDM in IDM → Settings → ADB Connect → Shizuku."
             !s.running -> "Shizuku is not running. Open the Shizuku app and start it (after every reboot unless the phone is rooted)."
             s.tooOld -> "This Shizuku is too old (before v11). Update Shizuku."
+            !s.granted && !s.installed -> "IDM has no Shizuku permission yet. Open IDM → Settings → ADB Connect → Shizuku and tap Allow IDM; if no dialog appears, allow IDM in the authorized apps list of the app that runs the Shizuku service (e.g. FolkPatch)."
             !s.granted -> "IDM has no Shizuku permission yet. Open IDM → Settings → ADB Connect → Shizuku and tap Grant."
             else -> null
         }

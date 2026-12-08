@@ -336,8 +336,10 @@ private fun ShizukuSection(cardBg: Color, cardBorder: BorderStroke) {
             delay(1500)
         }
     }
+    // a Shizuku service started by another app (e.g. FolkPatch's built-in one) works without the Shizuku app
+    val serviceWithoutApp = !status.installed && status.running
     val (icon, tint, title, subtitle) = when {
-        !status.installed -> Quad(Icons.Outlined.Download, Amber, L.settings.adbConnect.shizukuNotInstalled, L.settings.adbConnect.installItBelowToGetStarted)
+        !status.installed && !status.running -> Quad(Icons.Outlined.Download, Amber, L.settings.adbConnect.shizukuNotInstalled, L.settings.adbConnect.installItBelowToGetStarted)
         status.appOff -> Quad(Icons.Outlined.PowerSettingsNew, Amber, L.settings.adbConnect.shizukuAppOff, L.settings.adbConnect.shizukuAppOffHint)
         !status.running -> Quad(Icons.Outlined.PowerSettingsNew, Amber, L.settings.adbConnect.shizukuNotRunning, L.settings.adbConnect.startItInTheShizukuApp)
         status.tooOld -> Quad(Icons.Outlined.ErrorOutline, MaterialTheme.colorScheme.error, L.settings.adbConnect.shizukuTooOld, L.settings.adbConnect.updateShizukuV11OrNewer)
@@ -347,9 +349,15 @@ private fun ShizukuSection(cardBg: Color, cardBorder: BorderStroke) {
     HeaderCard(icon, tint, title, subtitle, cardBg, cardBorder) { ShizukuShell.refresh() }
 
     SearchableSetting(SettingsSection.ADB_CONNECT, L.settings.adbConnect.installShizuku, keywords = "shizuku app") {
-        StepCard(1, L.settings.adbConnect.installShizuku, if (status.installed) L.common.installed else null, cardBg, cardBorder) {
+        val badge = when {
+            status.installed -> L.common.installed
+            serviceWithoutApp -> L.settings.adbConnect.notNeeded
+            else -> null
+        }
+        StepCard(1, L.settings.adbConnect.installShizuku, badge, cardBg, cardBorder) {
             Hint(L.settings.adbConnect.shizukuIsAFreeAppThat)
-            if (!status.installed) Button(onClick = { ShizukuShell.openShizuku(context) }) {
+            if (serviceWithoutApp) Hint(L.settings.adbConnect.shizukuServiceWithoutApp)
+            else if (!status.installed) Button(onClick = { ShizukuShell.openShizuku(context) }) {
                 Icon(Icons.Outlined.Download, null, Modifier.size(18.dp)); Spacer(Modifier.width(8.dp)); Text(L.settings.adbConnect.getShizuku)
             }
         }
@@ -365,6 +373,7 @@ private fun ShizukuSection(cardBg: Color, cardBorder: BorderStroke) {
     SearchableSetting(SettingsSection.ADB_CONNECT, L.settings.adbConnect.allowAntigem, keywords = "shizuku permission grant") {
         StepCard(3, L.settings.adbConnect.allowAntigem, if (status.granted) L.common.allowed else null, cardBg, cardBorder) {
             Hint(L.settings.adbConnect.shizukuAsksYouOnceWhetherAntigem)
+            if (serviceWithoutApp && !status.granted) Hint(L.settings.adbConnect.allowInServiceApp)
             if (status.denied) Text(L.settings.adbConnect.deniedTapAllowAgainOrAllow, fontSize = 12.sp,
                 color = MaterialTheme.colorScheme.error)
             if (!status.granted) Button(enabled = status.running && !status.tooOld, onClick = { ShizukuShell.requestPermission() }) {

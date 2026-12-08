@@ -644,6 +644,8 @@ fun AgentToolCallCard(
                             val commandOpen = ToolCallExpansionCache.isPartOpen(toolCall, "command")
                             var commandLong by remember(toolCall.id) { mutableStateOf(false) }
                             Column(Modifier.weight(1f)) {
+                                // the chat's text selection: the command is the card's first text (its island)
+                                val commandFeed = ai.antigem.ui.components.feedselect.rememberFeedText(0L)
                                 Text(
                                     text = commandPrefix,
                                     fontFamily = if (isBash || isMcp) FontFamily.Monospace else FontFamily.Default,
@@ -652,7 +654,11 @@ fun AgentToolCallCard(
                                     color = ClaudeTerracotta,
                                     maxLines = if (commandOpen) Int.MAX_VALUE else COMMAND_FOLD_LINES,
                                     overflow = TextOverflow.Ellipsis,
-                                    onTextLayout = { if (!commandOpen) commandLong = it.hasVisualOverflow }
+                                    onTextLayout = {
+                                        commandFeed?.onTextLayout?.invoke(it)
+                                        if (!commandOpen) commandLong = it.hasVisualOverflow
+                                    },
+                                    modifier = commandFeed?.modifier ?: Modifier
                                 )
                                 if (commandLong || commandOpen) {
                                     Text(
@@ -791,11 +797,14 @@ fun AgentToolCallCard(
     }
 
     if (showFullOutput) {
-        ToolOutputDialog(
-            title = toolCall.command,
-            output = toolCall.output,
-            onDismiss = { showFullOutput = false }
-        )
+        // a window of its own: never part of the chat's text selection (it has its own)
+        androidx.compose.runtime.CompositionLocalProvider(ai.antigem.ui.components.feedselect.LocalFeedItem provides null) {
+            ToolOutputDialog(
+                title = toolCall.command,
+                output = toolCall.output,
+                onDismiss = { showFullOutput = false }
+            )
+        }
     }
 
     if (showFullScreenViewer) {

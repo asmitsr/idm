@@ -1,6 +1,8 @@
 package ai.antigem.ui.components
 
 import ai.antigem.data.clipboard.SafeClipboard
+import ai.antigem.ui.components.feedselect.isInFeedSelection
+import ai.antigem.ui.components.feedselect.rememberFeedText
 import android.annotation.SuppressLint
 import android.view.ViewGroup
 import android.webkit.WebView
@@ -464,20 +466,31 @@ fun CodeBlock(
             val horizontalScroll = rememberScrollState()
 
             Box(modifier = Modifier.fillMaxWidth()) {
-                // Rebuilt on expand/collapse so a live selection can't point at swapped-out text
-                key(isExpanded) {
-                    androidx.compose.foundation.text.selection.SelectionContainer {
-                        Text(
-                            text = displayText,
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 12.5.sp,
-                            lineHeight = 19.sp,
-                            softWrap = false,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(horizontalScroll)
-                                .padding(horizontal = 14.dp, vertical = 12.dp)
-                        )
+                val inFeed = isInFeedSelection()
+                val codeFeed = rememberFeedText(0L)
+                val codeText: @Composable () -> Unit = {
+                    Text(
+                        text = displayText,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 12.5.sp,
+                        lineHeight = 19.sp,
+                        softWrap = false,
+                        onTextLayout = { codeFeed?.onTextLayout?.invoke(it) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(horizontalScroll)
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                            .then(codeFeed?.modifier ?: Modifier)
+                    )
+                }
+                if (inFeed) {
+                    codeText()
+                } else {
+                    // Rebuilt on expand/collapse so a live selection can't point at swapped-out text
+                    key(isExpanded) {
+                        androidx.compose.foundation.text.selection.SelectionContainer {
+                            codeText()
+                        }
                     }
                 }
             }

@@ -97,15 +97,25 @@ internal fun ToolOutputText(
             else -> AnnotatedString(visible)
         }
     }
+    // the chat's text selection: the output is the card's second text; its line numbers (a read's gutter, a diff's old
+    // and new numbers) are left out when copied
+    val gutter = when {
+        diff != null -> diff.gutterLength
+        firstNumber != null -> (firstNumber + lineCount(visible) - 1).toString().length + 3
+        else -> 0
+    }
+    val outputFeed = ai.antigem.ui.components.feedselect.rememberFeedText(1L, gutter = gutter)
     Text(
         text = shownOutput,
         fontFamily = FontFamily.Monospace,
         fontSize = 11.sp,
         lineHeight = 16.sp,
         color = ai.antigem.theme.AppColors.onTerminal(ai.antigem.theme.AppColors.editorText),
+        onTextLayout = { outputFeed?.onTextLayout?.invoke(it) },
         modifier = Modifier
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState())
+            .then(outputFeed?.modifier ?: Modifier)
     )
     if (canFold) {
         Text(

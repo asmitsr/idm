@@ -1,6 +1,8 @@
 package ai.antigem.ui.components
 
 import ai.antigem.data.clipboard.SafeClipboard
+import ai.antigem.ui.components.feedselect.isInFeedSelection
+import ai.antigem.ui.components.feedselect.rememberFeedText
 import android.content.Context
 import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
@@ -173,14 +175,18 @@ fun MessageBubble(
                         .clickable(onClickLabel = if (showUserActions) L.components.a11y.hideMessageActions else L.components.a11y.showMessageActions) { showUserActions = !showUserActions }
                         .padding(horizontal = 14.dp, vertical = 10.dp)
                 ) {
-                    SelectionContainer {
+                    val userFeed = rememberFeedText(0L)
+                    val userText: @Composable () -> Unit = {
                         Text(
                             text = message.content,
                             fontSize = 15.sp,
                             lineHeight = 22.sp,
-                            color = MaterialTheme.colorScheme.onSurface
+                            color = MaterialTheme.colorScheme.onSurface,
+                            onTextLayout = { userFeed?.onTextLayout?.invoke(it) },
+                            modifier = userFeed?.modifier ?: Modifier
                         )
                     }
+                    if (isInFeedSelection()) userText() else SelectionContainer { userText() }
                 }
 
                 // Action icons shown on tap/press below sent user message
@@ -271,7 +277,7 @@ fun MessageBubble(
             // Assistant response
             Column(modifier = Modifier.fillMaxWidth()) {
                 if (message.content.isNotEmpty() || message.toolCalls.isNotEmpty()) {
-                    SelectionContainer {
+                    val body: @Composable () -> Unit = {
                         MarkdownContent(
                             content = message.content,
                             toolCalls = message.toolCalls,
@@ -282,6 +288,7 @@ fun MessageBubble(
                             onSkipChoices = if (onSkipChoices != null) { toolCall, responses -> onSkipChoices(toolCall, message.id, responses) } else null
                         )
                     }
+                    if (isInFeedSelection()) body() else SelectionContainer { body() }
 
                 } else if (message.isStreaming && !hasActiveRunningTool && message.content.isEmpty() && message.thoughtText.isNullOrEmpty() && message.toolCalls.isEmpty()) {
                     ModelTypingIndicator(modelId = modelId)
@@ -539,7 +546,8 @@ fun UserMessageBubble(
                 }
                 if (displayContent.isNotBlank() && !(audioAtts.isNotEmpty() && (displayContent == "Voice note" || displayContent == "Voice message"))) {
                     Column {
-                        SelectionContainer {
+                        val userFeed = rememberFeedText(0L)
+                        val userText: @Composable () -> Unit = {
                             Text(
                                 text = styledContent,
                                 fontSize = 15.sp,
@@ -547,9 +555,14 @@ fun UserMessageBubble(
                                 color = MaterialTheme.colorScheme.onSurface,
                                 maxLines = if (isTextExpanded) Int.MAX_VALUE else 6,
                                 overflow = TextOverflow.Ellipsis,
-                                onTextLayout = { if (!isTextExpanded) isTextOverflowing = it.hasVisualOverflow }
+                                onTextLayout = {
+                                    userFeed?.onTextLayout?.invoke(it)
+                                    if (!isTextExpanded) isTextOverflowing = it.hasVisualOverflow
+                                },
+                                modifier = userFeed?.modifier ?: Modifier
                             )
                         }
+                        if (isInFeedSelection()) userText() else SelectionContainer { userText() }
                         if (isTextExpanded || isTextOverflowing) {
                             Spacer(modifier = Modifier.height(4.dp))
                             Row(

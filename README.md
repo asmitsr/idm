@@ -22,6 +22,10 @@ This project is being actively developed to go beyond the original:
 - **Skills & Plugins Hub** — browse a curated catalog and add the skill or plugin you need in one tap; anything from GitHub can be added manually too
 - **Bengali UI option** — English stays primary; Bengali is there for those who want it
 
+## Privacy
+
+IDM has no analytics or tracking and sends nothing about you or how you use it.
+
 ## Status
 
 In active development. Debug builds run on GitHub Actions for every change.

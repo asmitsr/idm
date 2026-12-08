@@ -1,7 +1,11 @@
 package ai.antigem.ui.notes
 
+import android.content.Context
+import android.net.Uri
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -54,8 +58,14 @@ import ai.antigem.theme.ClaudeTerracotta
 import ai.antigem.theme.chatPartBackground
 import ai.antigem.theme.pageWallpaper
 import androidx.compose.ui.graphics.Color
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import ai.antigem.i18n.L
+import java.io.ByteArrayOutputStream
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private enum class NotesFilter(private val labelText: () -> String) { ALL({ L.notes.screen.all }), NOTES({ L.common.notes }), TODOS({ L.notes.screen.toDos }) ;
     val label: String get() = labelText()
@@ -90,6 +100,43 @@ fun NotesScreen(
             if (snackbar.showSnackbar(label, actionLabel = L.common.undo, duration = SnackbarDuration.Short) == SnackbarResult.ActionPerformed) {
                 NotesRepository.restore(note)
             }
+        }
+    }
+
+    fun say(message: String) {
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showSnackbar(message, duration = SnackbarDuration.Short)
+        }
+    }
+
+    // Export / import: a file the user keeps outside the app (the Linux environment backup doesn't hold the notes)
+    val exportFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri: Uri? ->
+        uri ?: return@rememberLauncherForActivityResult
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val out = context.contentResolver.openOutputStream(uri, "wt") ?: return@runCatching false
+                    out.use { it.write(NotesRepository.exportJson().toByteArray()) }
+                    true
+                }.getOrDefault(false)
+            }
+            say(if (ok) L.notes.screen.notesExported else L.notes.screen.couldntSaveTheFile)
+        }
+    }
+    val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        uri ?: return@rememberLauncherForActivityResult
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching { readNotesFile(context, uri) }.mapCatching { NotesRepository.importJson(it).getOrThrow() }
+            }
+            say(result.fold(
+                onSuccess = { r ->
+                    if (r.added + r.updated == 0) L.notes.screen.nothingNewEveryNoteInThis
+                    else L.notes.screen.importedAddedNewUpdatedUpdated(r.added, r.updated)
+                },
+                onFailure = { L.notes.screen.couldntReadThisFileAsAntigem }
+            ))
         }
     }
 
@@ -140,7 +187,9 @@ fun NotesScreen(
                     notes = notes,
                     onClose = onClose,
                     onOpen = { openId = it.id },
-                    onNew = { openNew(it) }
+                    onNew = { openNew(it) },
+                    onExport = { exportFile.launch("idm_notes_" + SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) + ".json") },
+                    onImport = { importFile.launch(arrayOf("*/*")) }
                 )
             }
         }
@@ -155,13 +204,16 @@ private fun NotesList(
     notes: List<Note>,
     onClose: () -> Unit,
     onOpen: (Note) -> Unit,
-    onNew: (NoteKind) -> Unit
+    onNew: (NoteKind) -> Unit,
+    onExport: () -> Unit,
+    onImport: () -> Unit
 ) {
     var filter by rememberSaveable { mutableStateOf(NotesFilter.ALL) }
     val chipsBounce = ai.antigem.ui.components.rememberBouncyOverscrollEffect()
     var searching by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
     var showNewMenu by remember { mutableStateOf(false) }
+    var showMoreMenu by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val searchFocus = remember { FocusRequester() }
 
@@ -206,6 +258,22 @@ private fun NotesList(
                     } else {
                         Text(L.common.notes, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f).padding(start = 4.dp).semantics { heading() })
                         IconButton(onClick = { searching = true }) { Icon(Icons.Outlined.Search, contentDescription = L.common.search) }
+                        Box {
+                            IconButton(onClick = { showMoreMenu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = L.common.more) }
+                            DropdownMenu(expanded = showMoreMenu, onDismissRequest = { showMoreMenu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text(L.notes.screen.exportNotes) },
+                                    leadingIcon = { Icon(Icons.Outlined.FileUpload, null) },
+                                    enabled = notes.isNotEmpty(),
+                                    onClick = { showMoreMenu = false; onExport() }
+                                )
+                                DropdownMenuItem(
+                                    text = { Text(L.notes.screen.importNotes) },
+                                    leadingIcon = { Icon(Icons.Outlined.FileDownload, null) },
+                                    onClick = { showMoreMenu = false; onImport() }
+                                )
+                            }
+                        }
                     }
                 }
                 Row(
@@ -277,6 +345,24 @@ private fun NotesList(
                 }
             }
         }
+    }
+}
+
+/** The most an imported notes file may be: far more than real notes need, little enough not to run the phone out of memory. */
+private const val MAX_IMPORT_BYTES = 20 * 1024 * 1024
+
+private fun readNotesFile(context: Context, uri: Uri): String {
+    val input = context.contentResolver.openInputStream(uri) ?: error("Can't open the file")
+    return input.use { stream ->
+        val out = ByteArrayOutputStream()
+        val buf = ByteArray(64 * 1024)
+        while (true) {
+            val n = stream.read(buf)
+            if (n < 0) break
+            out.write(buf, 0, n)
+            check(out.size() <= MAX_IMPORT_BYTES) { "Too big for a notes file" }
+        }
+        out.toString("UTF-8")
     }
 }
 

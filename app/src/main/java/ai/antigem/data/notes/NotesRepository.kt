@@ -129,6 +129,35 @@ object NotesRepository {
         mutate { list -> if (list.any { it.id == note.id }) list else list + note }
     }
 
+    // ---------------- export / import (the Notes list's ⋮ menu) ----------------
+
+    /** Every note in the notes.json format, for the user to keep as a file outside the app. */
+    fun exportJson(): String = synchronized(lock) { serialize(_notes.value) }
+
+    data class ImportResult(val added: Int, val updated: Int)
+
+    /**
+     * Merges a file made by [exportJson]: a note that isn't here yet is added, a note that is here keeps the newer copy
+     * (by updatedAt). Nothing is deleted, so importing the same file twice changes nothing.
+     */
+    fun importJson(raw: String): Result<ImportResult> = runCatching {
+        requireNotNull(JSONObject(raw).optJSONArray("notes")) { "Not a notes file" }
+        val incoming = parse(raw).associateBy { it.id }
+        var added = 0
+        var updated = 0
+        mutate { list ->
+            val known = list.mapTo(HashSet()) { it.id }
+            val merged = list.map { n ->
+                val other = incoming[n.id]
+                if (other != null && other.updatedAt > n.updatedAt) other.also { updated++ } else n
+            }
+            val fresh = incoming.values.filter { it.id !in known }
+            added = fresh.size
+            merged + fresh
+        }
+        ImportResult(added, updated)
+    }
+
     private fun mutate(block: (List<Note>) -> List<Note>) {
         synchronized(lock) { _notes.value = block(_notes.value) }
         scheduleSave()

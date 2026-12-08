@@ -4681,6 +4681,13 @@
     "notes.screen.removeItem": "Remove item",
     "notes.screen.nothingMatchesQuery": "Nothing matches \"{query}\"",
     "notes.screen.all": "All",
+    "notes.screen.exportNotes": "Export notes",
+    "notes.screen.importNotes": "Import notes",
+    "notes.screen.notesExported": "Notes exported",
+    "notes.screen.couldntSaveTheFile": "Couldn't save the file",
+    "notes.screen.importedAddedNewUpdatedUpdated": "Imported: {added} new, {updated} updated",
+    "notes.screen.nothingNewEveryNoteInThis": "Nothing new: every note in this file is already here",
+    "notes.screen.couldntReadThisFileAsAntigem": "Couldn't read this file as IDM notes",
     "onboarding.gemmyIntro.psstTapIt": "psst… tap it!",
     "onboarding.gemmyIntro.meetGemmy": "Meet Gemmy 👋",
     "onboarding.gemmyIntro.aLittleBuddyThatFloatsOver": "A little buddy that floats over the app. Drag it around or fling it, tap or double-tap it, long-press it for its menu. It thinks while your agent works and cheers when it's done.",
@@ -11249,7 +11256,8 @@
       "other": "{count} results"
     },
     "settings.dialog.appTextSize": "App text size",
-    "settings.dialog.chatTextSize": "Chat text size"
+    "settings.dialog.chatTextSize": "Chat text size",
+    "settings.dialog.thisSavesOnlyTheLinuxSide": "This saves only the Linux side: installed packages and your home folder (projects, agents' chats and settings, Teams). It doesn't save the app's own data: Notes (export them in Notes), Private Space (it has its own backup), app settings and on-device chats."
   },
   "notes": {
     "settings.language.aiOff": "Segmented button: the agent picks its reply language",

@@ -95,6 +95,18 @@ private fun pluginHint(agent: AgentKind, kinds: List<String>): String? {
     }
 }
 
+/** One curated Skills Hub entry: a verified skill folder in a public repository, added with one tap. */
+private data class CatalogSkill(val id: String, val name: String, val description: String, val path: String)
+
+private val SKILLS_HUB_CATALOG = listOf(
+    CatalogSkill("frontend-design", "Frontend Design", "Distinctive UI design, typography and layout direction.", "skills/frontend-design"),
+    CatalogSkill("webapp-testing", "Webapp Testing", "Test local web apps with Playwright: flows, screenshots and logs.", "skills/webapp-testing"),
+    CatalogSkill("pdf", "PDF", "Read, create, merge, split and fill PDF files.", "skills/pdf"),
+    CatalogSkill("docx", "Word Documents", "Create and edit Word documents and templates.", "skills/docx"),
+    CatalogSkill("xlsx", "Spreadsheets", "Create and edit spreadsheets and CSV files.", "skills/xlsx"),
+    CatalogSkill("mcp-builder", "MCP Builder", "Build MCP servers for external APIs and services.", "skills/mcp-builder")
+)
+
 /**
  * The skills of one agent's own skills folder: add skills from a GitHub repository (pick which ones), update the
  * ones that came from GitHub, remove any. The same for every agent; only the folder differs (the bridge knows it).
@@ -118,6 +130,7 @@ fun AgentSkillsPanel(agent: AgentKind, accent: Color, onChanged: () -> Unit = {}
     var aiSetup by remember { mutableStateOf<Pair<String, String?>?>(null) }
     val picked = remember { mutableStateMapOf<String, Boolean>() } // repository path → add it
     var installing by remember { mutableStateOf(false) }
+    var installingCatalog by remember { mutableStateOf<String?>(null) }
 
     suspend fun reload() {
         loading = true
@@ -165,6 +178,49 @@ fun AgentSkillsPanel(agent: AgentKind, accent: Color, onChanged: () -> Unit = {}
                     if (!why.startsWith("Use owner/repo") && !why.startsWith("Invalid")) aiSetup = text to why
                 }
             inspecting = false
+        }
+    }
+
+    fun addCatalogSkill(entry: CatalogSkill) {
+        if (installing || installingCatalog != null) return
+        installingCatalog = entry.id
+        scope.launch {
+            AgentSkillsClient.install(agent, "anthropics/skills", listOf(entry.path), replace = false)
+                .onSuccess {
+                    toast(L.settings.agentSkills.addedSkills(1) + L.settings.agentSkills.startANewChatToUseThem)
+                    reload()
+                    onChanged()
+                }
+                .onFailure { toast(it.message ?: L.settings.agentSkills.couldNotAddTheSkills, ok = false) }
+            installingCatalog = null
+        }
+    }
+
+    // ---- Skills Hub: curated one-tap catalog
+    ClaudeCard {
+        PanelTitle(L.settings.agentSkills.skillsHub)
+        PanelHint(L.settings.agentSkills.skillsHubHint)
+        SKILLS_HUB_CATALOG.forEach { entry ->
+            val installed = skills?.any { it.id == entry.id } == true
+            HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                    Text(entry.name, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                    Text(entry.description, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
+                    Text("anthropics/skills · ${entry.path}", fontSize = 10.5.sp, fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
+                }
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    onClick = { addCatalogSkill(entry) },
+                    enabled = !installed && !installing && installingCatalog == null,
+                    colors = ButtonDefaults.buttonColors(containerColor = accent)
+                ) {
+                    if (installingCatalog == entry.id) {
+                        CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
+                    } else Text(if (installed) L.common.installed else L.common.add)
+                }
+            }
         }
     }
 

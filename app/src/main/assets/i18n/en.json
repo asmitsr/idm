@@ -5391,6 +5391,8 @@
     "settings.agentSkills.itHasNoSkillsNoFolder": "it has no skills (no folder with a SKILL.md)",
     "settings.agentSkills.couldNotReadTheRepository": "Could not read the repository",
     "settings.agentSkills.addSkillsFromGithub": "Add skills from GitHub",
+    "settings.agentSkills.skillsHub": "Skills Hub",
+    "settings.agentSkills.skillsHubHint": "One-tap skills from the official Anthropic skills repository (anthropics/skills). A skill downloads only when you add it.",
     "settings.agentSkills.ownerRepoOrGithubComLink": "owner/repo or github.com link",
     "settings.agentSkills.find": "Find",
     "settings.agentSkills.lookingForSkillsInTheRepository": "Looking for skills in the repository…",

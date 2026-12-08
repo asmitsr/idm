@@ -89,12 +89,16 @@ func installTarget() (string, error) {
 
 func (m *Manager) installDir() string { return filepath.Join(m.HomeDir, ".opencode", "bin") }
 
+// Metadata calls fail fast instead of hanging on a dead DNS: http.DefaultClient has no timeout (the Claude
+// installer already uses a 30s client for the same calls).
+var metaClient = &http.Client{Timeout: 30 * time.Second}
+
 func getJSON(ctx context.Context, u string, out interface{}) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
 		return err
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := metaClient.Do(req)
 	if err != nil {
 		return err
 	}

@@ -519,8 +519,12 @@ class MainActivity : ComponentActivity() {
                             }
                         }
 
+                        // TalkBack only: without it the native views stay as they are (no extra work when the overview opens)
+                        val talkBackOn = ai.antigem.ui.components.rememberTalkBackOn()
                         CompositionLocalProvider(
-                            ai.antigem.ui.components.LocalAppFocusCoordinator provides focusCoordinator
+                            ai.antigem.ui.components.LocalAppFocusCoordinator provides focusCoordinator,
+                            // the page overview covers the pages: their native views (terminal, editor, WebView) leave TalkBack too
+                            ai.antigem.ui.components.LocalCoveredForTalkBack provides (showPageOverview && talkBackOn)
                         ) {
                             Box(modifier = Modifier.fillMaxSize()) {
                                 // Persistent Chat Screen (Never destroyed on toggle)
@@ -534,8 +538,8 @@ class MainActivity : ComponentActivity() {
                                         }
                                         // its drawing, for its picture in the page overview (without the floating pills over it)
                                         .pageSnapshotSource(AppViewMode.CHAT, pageOverviewInUse)
-                                        // hidden: out of TalkBack's and the keyboard's reach (draws the same)
-                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.CHAT)
+                                        // hidden or under the page overview: out of TalkBack's and the keyboard's reach (draws the same)
+                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.CHAT && !showPageOverview)
                                 ) {
                                     ChatScreen(
                                         viewModel = chatViewModel,
@@ -574,8 +578,8 @@ class MainActivity : ComponentActivity() {
                                         }
                                         // its drawing, for its picture in the page overview (without the floating pills over it)
                                         .pageSnapshotSource(AppViewMode.IDE, pageOverviewInUse)
-                                        // hidden: out of TalkBack's and the keyboard's reach (draws the same)
-                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.IDE)
+                                        // hidden or under the page overview: out of TalkBack's and the keyboard's reach (draws the same)
+                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.IDE && !showPageOverview)
                                 ) {
                                     IdeScreen(
                                         viewModel = chatViewModel,
@@ -609,8 +613,8 @@ class MainActivity : ComponentActivity() {
                                         }
                                         // its drawing, for its picture in the page overview (without the floating pills over it)
                                         .pageSnapshotSource(AppViewMode.TERMINAL, pageOverviewInUse)
-                                        // hidden: out of TalkBack's and the keyboard's reach (draws the same)
-                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.TERMINAL)
+                                        // hidden or under the page overview: out of TalkBack's and the keyboard's reach (draws the same)
+                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.TERMINAL && !showPageOverview)
                                 ) {
                                     if (currentViewMode == AppViewMode.TERMINAL || (hasEverOpenedTerminal && terminalSessions.isNotEmpty())) {
                                         ai.antigem.ui.components.LocalTerminalContent(
@@ -640,8 +644,8 @@ class MainActivity : ComponentActivity() {
                                         }
                                         // its drawing, for its picture in the page overview (without the floating pills over it)
                                         .pageSnapshotSource(AppViewMode.BROWSER, pageOverviewInUse)
-                                        // hidden: out of TalkBack's and the keyboard's reach (draws the same)
-                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.BROWSER)
+                                        // hidden or under the page overview: out of TalkBack's and the keyboard's reach (draws the same)
+                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.BROWSER && !showPageOverview)
                                 ) {
                                     BrowserScreen(
                                         isVisible = currentViewMode == AppViewMode.BROWSER,
@@ -663,8 +667,8 @@ class MainActivity : ComponentActivity() {
                                         }
                                         // its drawing, for its picture in the page overview (without the floating pills over it)
                                         .pageSnapshotSource(AppViewMode.NOTES, pageOverviewInUse)
-                                        // hidden: out of TalkBack's and the keyboard's reach (draws the same)
-                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.NOTES)
+                                        // hidden or under the page overview: out of TalkBack's and the keyboard's reach (draws the same)
+                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.NOTES && !showPageOverview)
                                 ) {
                                     ai.antigem.ui.notes.NotesScreen(
                                         isVisible = currentViewMode == AppViewMode.NOTES,
@@ -688,8 +692,8 @@ class MainActivity : ComponentActivity() {
                                         }
                                         // its drawing, for its picture in the page overview (without the floating pills over it)
                                         .pageSnapshotSource(AppViewMode.FILES, pageOverviewInUse)
-                                        // hidden: out of TalkBack's and the keyboard's reach (draws the same)
-                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.FILES)
+                                        // hidden or under the page overview: out of TalkBack's and the keyboard's reach (draws the same)
+                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.FILES && !showPageOverview)
                                 ) {
                                     if (hasEverOpenedFiles) {
                                         ai.antigem.ui.files.FileExplorer(
@@ -746,8 +750,8 @@ class MainActivity : ComponentActivity() {
                                         }
                                         // its drawing, for its picture in the page overview (without the floating pills over it)
                                         .pageSnapshotSource(AppViewMode.RUN, pageOverviewInUse)
-                                        // hidden: out of TalkBack's and the keyboard's reach (draws the same)
-                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.RUN)
+                                        // hidden or under the page overview: out of TalkBack's and the keyboard's reach (draws the same)
+                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.RUN && !showPageOverview)
                                 ) {
                                     if (hasEverOpenedRun) {
                                         ai.antigem.ui.run.RunScreen(
@@ -833,7 +837,7 @@ class MainActivity : ComponentActivity() {
                                             translationX = if (isVisible) 0f else 20000f
                                         }
                                         .pageSnapshotSource(AppViewMode.NETWORK, pageOverviewInUse)
-                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.NETWORK)
+                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.NETWORK && !showPageOverview)
                                 ) {
                                     if (hasEverOpenedNetwork) {
                                         ai.antigem.ui.netcap.NetworkScreen(
@@ -874,7 +878,7 @@ class MainActivity : ComponentActivity() {
                                             translationX = if (isVisible) 0f else 20000f
                                         }
                                         .pageSnapshotSource(AppViewMode.TEAMS, pageOverviewInUse)
-                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.TEAMS)
+                                        .hiddenWhileOffscreen(currentViewMode == AppViewMode.TEAMS && !showPageOverview)
                                 ) {
                                     if (hasEverOpenedTeams) {
                                         ai.antigem.ui.teams.TeamsScreen(
@@ -895,7 +899,8 @@ class MainActivity : ComponentActivity() {
                                 // Private Space (passwords, keys, private notes): composed only while it is the page shown, so nothing of
                                 // it exists off screen, and never pictured for the page overview (PageSnapshots skips it)
                                 if (currentViewMode == AppViewMode.PRIVATE_SPACE) {
-                                    Box(modifier = Modifier.fillMaxSize()) {
+                                    // under the page overview: out of TalkBack's and the keyboard's reach
+                                    Box(modifier = Modifier.fillMaxSize().hiddenWhileOffscreen(!showPageOverview)) {
                                         ai.antigem.ui.privatespace.PrivateSpaceScreen(
                                             onClose = {
                                                 currentViewMode =

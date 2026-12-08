@@ -10,9 +10,11 @@ import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -165,10 +167,11 @@ fun rememberTalkBackOn(): Boolean {
 /**
  * At least 48 × 48dp while [talkBackOn]; nothing changes otherwise. Put it BEFORE size() / height() in the chain
  * (size() then gives way to it). Icons keep their size; a button's press highlight or a key's background grows with
- * it. Pass the result of one [rememberTalkBackOn] per screen, not one per button.
+ * it. Pass the result of one [rememberTalkBackOn] per screen, not one per button. [minSize]: for content drawn with a
+ * scaled LocalDensity (the floating switcher's size setting), pass 48dp divided by that scale so it is 48dp on screen.
  */
-fun Modifier.a11yMinTouchTarget(talkBackOn: Boolean): Modifier =
-    if (talkBackOn) this.sizeIn(minWidth = 48.dp, minHeight = 48.dp) else this
+fun Modifier.a11yMinTouchTarget(talkBackOn: Boolean, minSize: Dp = 48.dp): Modifier =
+    if (talkBackOn) this.sizeIn(minWidth = minSize, minHeight = minSize) else this
 
 /**
  * A bottom sheet's state that opens at full height while TalkBack is on (half-open sheets need a two-finger drag under
@@ -196,15 +199,23 @@ fun rememberSheetStateFullUnderTalkBack(): SheetState {
 }
 
 /**
+ * True while the pages are covered by something drawn over all of them (the page overview): MainActivity provides it
+ * around the pages. [HideFromTalkBackWhile] hides its view then too; other native views read it themselves (the
+ * browser's WebView).
+ */
+val LocalCoveredForTalkBack = compositionLocalOf { false }
+
+/**
  * A native View shown through AndroidView (the terminal, the code editor): Compose's semantics don't reach inside it, so
- * while [hidden] (a drawer or panel drawn over it, or its screen hidden) it is taken out of TalkBack's reach here,
- * with everything inside it. Nothing is drawn differently.
+ * while [hidden] (a drawer or panel drawn over it, or its screen hidden) or [LocalCoveredForTalkBack] it is taken out
+ * of TalkBack's reach here, with everything inside it. Nothing is drawn differently.
  */
 @Composable
 fun HideFromTalkBackWhile(view: android.view.View?, hidden: Boolean) {
-    DisposableEffect(view, hidden) {
+    val hide = hidden || LocalCoveredForTalkBack.current
+    DisposableEffect(view, hide) {
         view?.importantForAccessibility =
-            if (hidden) android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+            if (hide) android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
             else android.view.View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
         onDispose { }
     }

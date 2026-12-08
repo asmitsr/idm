@@ -653,6 +653,7 @@ fun BrowserScreen(
                 .imePadding()
         ) {
             // Persistent WebViews in fixed full-screen overlay architecture
+            val coveredForTalkBack = ai.antigem.ui.components.LocalCoveredForTalkBack.current
             tabs.forEach { tab ->
                 key(tab.id) {
                     val isActive = tab.id == activeTabId
@@ -700,9 +701,10 @@ fun BrowserScreen(
                                     container.addView(wv)
                                 }
                                 tab.webView = wv
-                                // the page inside a WebView isn't in Compose's tree: hide a background tab's from TalkBack here
+                                // the page inside a WebView isn't in Compose's tree: hide a background tab's (or one under
+                                // the page overview) from TalkBack here
                                 container.importantForAccessibility =
-                                    if (tabOnScreen && !isAddressFocused) android.view.View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                                    if (tabOnScreen && !isAddressFocused && !coveredForTalkBack) android.view.View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
                                     else android.view.View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
                                 wv.setBackgroundColor(android.graphics.Color.WHITE)
                                 @Suppress("DEPRECATION")

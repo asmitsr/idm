@@ -58,7 +58,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.platform.ViewConfiguration
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
@@ -145,6 +147,9 @@ fun FloatingSwitcherWidget(
     val density = remember(baseDensity, scale) {
         Density(baseDensity.density * scale.coerceIn(0.5f, 2f), baseDensity.fontScale)
     }
+    // TalkBack only: every button at least 48dp on screen, whatever the chosen size (its dp are scaled, see above)
+    val talkBackOn = rememberTalkBackOn()
+    val a11yTarget = (48f / scale.coerceIn(0.5f, 2f)).dp
     val haptic = LocalHapticFeedback.current
 
     var isExpanded by remember { mutableStateOf(false) }
@@ -346,6 +351,7 @@ fun FloatingSwitcherWidget(
         val collapseButton: @Composable () -> Unit = {
             Box(
                 modifier = Modifier
+                    .a11yMinTouchTarget(talkBackOn, a11yTarget)
                     .size(32.dp)
                     .clip(CircleShape)
                     .combinedClickable(
@@ -375,6 +381,7 @@ fun FloatingSwitcherWidget(
                 else L.components.floatingSwitcherWidget.lockThePillsPosition
                 Box(
                     modifier = Modifier
+                        .a11yMinTouchTarget(talkBackOn, a11yTarget)
                         .size(32.dp)
                         .clip(CircleShape)
                         .combinedClickable(
@@ -446,7 +453,8 @@ fun FloatingSwitcherWidget(
                         lastInteractionTimestamp = System.currentTimeMillis()
                         navigateTo(id)
                     },
-                    onLongClick = toggleOrientation
+                    onLongClick = toggleOrientation,
+                    modifier = Modifier.a11yMinTouchTarget(talkBackOn, a11yTarget)
                 )
             }
         }
@@ -566,9 +574,13 @@ fun FloatingSwitcherWidget(
                         // 44dp = same footprint as the expanded panel's arrow cell, so the pill doesn't shift on toggle.
                         Row(
                             modifier = Modifier
+                                .a11yMinTouchTarget(talkBackOn, a11yTarget)
                                 .clip(RoundedCornerShape(24.dp))
                                 .indication(pillInteractionSource, ripple())
-                                .semantics {
+                                // TalkBack: one button with the icon's name (unmerged, the name sat on the icon, read
+                                // as an image, and the action on a nameless node around it)
+                                .semantics(mergeDescendants = true) {
+                                    role = Role.Button
                                     onClick(label = if (tapOpensOverview) L.components.floatingSwitcherWidget.openPageOverview else L.components.floatingSwitcherWidget.expandSwitcher) {
                                         if (tapOpensOverview) onOpenOverview() else expand()
                                         true
@@ -658,13 +670,14 @@ private fun FloatingSwitcherItemButton(
     contentDescription: String,
     isSelected: Boolean,
     onClick: () -> Unit,
-    onLongClick: () -> Unit
+    onLongClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Surface(
         shape = CircleShape,
         color = if (isSelected) ClaudeTerracotta.copy(alpha = 0.20f) else Color.Transparent,
         border = if (isSelected) BorderStroke(1.dp, ClaudeTerracotta.copy(alpha = 0.5f)) else null,
-        modifier = Modifier
+        modifier = modifier
             .size(36.dp)
             .clip(CircleShape)
             // TalkBack: the page shown now reads "Selected"

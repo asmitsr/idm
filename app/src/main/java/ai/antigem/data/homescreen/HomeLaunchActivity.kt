@@ -1,6 +1,6 @@
 package ai.antigem.data.homescreen
 
-import android.app.Activity
+import ai.antigem.SafeActivity
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
@@ -22,7 +22,7 @@ import ai.antigem.ui.miniapps.MiniAppsActivity
  * hands the link on and closes at once: the voice call, Jarvis, the floating chat, the terminal window, the mini apps
  * and background scripts open on their own; everything else opens in the app ([HomeRouter]).
  */
-class HomeLaunchActivity : Activity() {
+class HomeLaunchActivity : SafeActivity() {
 
     @Suppress("DEPRECATION")
     override fun onCreate(savedInstanceState: Bundle?) {

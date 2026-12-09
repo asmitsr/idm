@@ -1,7 +1,6 @@
 package ai.antigem
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.collectAsState
@@ -13,7 +12,7 @@ import ai.antigem.theme.GeminiTheme
 import ai.antigem.theme.isSystemInDarkThemeRobust
 import ai.antigem.ui.components.LocalTerminalDialog
 
-class TerminalActivity : ComponentActivity() {
+class TerminalActivity : SafeComponentActivity() {
 
     private val authPreferences: AuthPreferences by lazy { AuthPreferences(applicationContext) }
 

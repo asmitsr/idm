@@ -4,13 +4,13 @@ import android.content.Context
 import android.content.Intent
 import android.net.VpnService
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import ai.antigem.SafeComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Shows Android's "Connection request" (VPN permission) dialog and reports the answer. */
-class NetcapConsentActivity : ComponentActivity() {
+class NetcapConsentActivity : SafeComponentActivity() {
     private val launcher = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         done(res.resultCode == RESULT_OK)
     }

@@ -3,7 +3,6 @@ package ai.antigem
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Box
@@ -41,7 +40,7 @@ import kotlinx.coroutines.launch
  * Settings → Network Interceptor), like the terminal's. It is also where Android's picture-in-picture window comes from
  * when IDM may not draw over other apps: closing that small window then closes only this, never the main app.
  */
-class InterceptorActivity : ComponentActivity(), NetPipHost {
+class InterceptorActivity : SafeComponentActivity(), NetPipHost {
 
     private val authPreferences: AuthPreferences by lazy { AuthPreferences(applicationContext) }
     private val inPip = mutableStateOf(false)

@@ -1,6 +1,6 @@
 package ai.antigem.data.jarvis
 
-import android.app.Activity
+import ai.antigem.SafeActivity
 import android.os.Bundle
 import android.util.Log
 
@@ -9,7 +9,7 @@ import android.util.Log
  * (that is what lets its microphone service start with the app in the background), then it closes at once. See
  * [JarvisLauncher].
  */
-class JarvisTalkActivity : Activity() {
+class JarvisTalkActivity : SafeActivity() {
     private var handled = false
 
     @Suppress("DEPRECATION")

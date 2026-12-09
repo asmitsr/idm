@@ -395,6 +395,86 @@ class AgyChatBackend(
         _agyLoginIssue.value = null
     }
 
+    @Volatile
+    private var lastShownVerificationKey: String? = null
+
+    private fun maybeShowLiveVerificationDialog(
+        conversationId: String,
+        update: exa.language_server_pb.AgentStateUpdate,
+        historyChunk: Boolean,
+        isLiveActive: Boolean
+    ) {
+        val allowShow = if (historyChunk) _optimisticSend.value?.conversationId == conversationId else isLiveActive
+        if (!allowShow && !historyChunk) return
+        val err = findLatestValidationError(update) ?: return
+        val key = err.error_id.ifBlank { "$conversationId:${err.full_error.hashCode()}" }
+        if (!allowShow) {
+            lastShownVerificationKey = key
+            return
+        }
+        if (key == lastShownVerificationKey) return
+        val issue = parseValidationRequiredIssue(err.full_error) ?: return
+        lastShownVerificationKey = key
+        _agyLoginIssue.value = issue
+    }
+
+    private fun findLatestValidationError(update: exa.language_server_pb.AgentStateUpdate): exa.language_server_pb.CortexErrorDetails? {
+        val traj = update.main_trajectory_update ?: return null
+        val lastErr = traj.last_step_error
+        if (lastErr != null && lastErr.full_error.contains("VALIDATION_REQUIRED")) return lastErr
+        val steps = traj.steps_update?.steps ?: return null
+        for (i in steps.lastIndex downTo 0) {
+            val st = steps[i]
+            val err = st.error_message?.error ?: st.error ?: continue
+            if (err.full_error.isEmpty()) continue
+            return if (err.full_error.contains("VALIDATION_REQUIRED")) err else null
+        }
+        return null
+    }
+
+    private fun parseValidationRequiredIssue(fullError: String): AgyLoginIssue? {
+        val valIdx = fullError.indexOf("VALIDATION_REQUIRED")
+        if (valIdx < 0) return null
+        val errKeyIdx = fullError.lastIndexOf("\"error\"", valIdx)
+        if (errKeyIdx < 0) return null
+        val jsonStart = fullError.lastIndexOf('{', errKeyIdx)
+        if (jsonStart < 0) return null
+        return try {
+            val root = org.json.JSONTokener(fullError.substring(jsonStart)).nextValue() as? org.json.JSONObject ?: return null
+            val errorObj = root.optJSONObject("error") ?: return null
+            val details = errorObj.optJSONArray("details") ?: return null
+            var validationUrl: String? = null
+            var validationMsg: String? = null
+            var helpUrl: String? = null
+            for (i in 0 until details.length()) {
+                val item = details.optJSONObject(i) ?: continue
+                if (item.optString("reason") == "VALIDATION_REQUIRED") {
+                    val meta = item.optJSONObject("metadata")
+                    validationUrl = meta?.optString("validation_url")?.takeIf { it.startsWith("https://") }
+                    validationMsg = meta?.optString("validation_error_message")?.takeIf { it.isNotBlank() }
+                    if (validationUrl != null) break
+                }
+                if (helpUrl == null) {
+                    val links = item.optJSONArray("links") ?: continue
+                    for (j in 0 until links.length()) {
+                        val url = links.optJSONObject(j)?.optString("url") ?: continue
+                        if (url.startsWith("https://accounts.google.com/")) {
+                            helpUrl = url
+                            break
+                        }
+                    }
+                }
+            }
+            val url = validationUrl ?: helpUrl ?: return null
+            val msg = validationMsg
+                ?: errorObj.optString("message").takeIf { it.isNotBlank() }
+                ?: L.agent.agyChatBackend.yourAccountNeedsVerificationBeforeYou
+            AgyLoginIssue(message = msg, verificationUrl = url)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     private var loginPollJob: Job? = null
     private var lastAuthCheckTimeMs = 0L
 
@@ -1450,6 +1530,12 @@ class AgyChatBackend(
                                         if (trajectoryEngine.isRunning) c.sawRunning = true
                                         // (or idle with the sent message already there: it ran while this chat was not open)
                                         else if (c.sawRunning || (trajectoryEngine.fullyIdle && _optimisticSend.value?.conversationId != conversationId)) _compacting.value = null
+                                    }
+                                    if (update != null) {
+                                        val isLiveActive = _isStreaming.value || isPromptInFlight ||
+                                            _optimisticSend.value?.conversationId == conversationId ||
+                                            _streamRun.value?.let { it.conversationId == conversationId && it.loopRunning } == true
+                                        maybeShowLiveVerificationDialog(conversationId, update, historyChunk, isLiveActive)
                                     }
 
 

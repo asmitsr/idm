@@ -97,6 +97,9 @@
 -keepclassmembers class * implements android.os.Parcelable {
     public static final ** CREATOR;
 }
+-keep class androidx.viewpager.widget.ViewPager$SavedState {
+    public static final ** CREATOR;
+}
 
 # Home-screen widgets: Glance tells widget types apart by their GlanceAppWidget class name, and starts a widget
 # button's ActionCallback by its class name. v2.0.5-beta.10 merged ChatsWidget, ActionsWidget and ScriptsWidget into

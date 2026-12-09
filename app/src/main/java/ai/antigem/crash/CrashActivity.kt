@@ -4,7 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.widget.Toast
-import androidx.activity.ComponentActivity
+import ai.antigem.SafeComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.animation.AnimatedVisibility
@@ -62,7 +62,7 @@ import ai.antigem.i18n.L
  * Shown (in the `:crash` process) after the app crashed: a dizzy little character, the error, and buttons to report
  * it as a GitHub issue, copy or share the report, or restart the app. The report comes from [CrashHandler].
  */
-class CrashActivity : ComponentActivity() {
+class CrashActivity : SafeComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()

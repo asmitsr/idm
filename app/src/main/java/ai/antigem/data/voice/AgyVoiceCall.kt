@@ -70,7 +70,8 @@ object AgyVoiceCall {
     private const val MIC_RATE = 16_000
     private const val MIC_CHUNK_SAMPLES = 640 // 40 ms per frame, as the Antigravity app sends
     private const val VOICE_RATE = 24_000
-    private const val PLAY_SLICE_BYTES = 960 // 20 ms: talking over the voice cuts it within a slice
+    private const val PLAY_RATE = VOICE_RATE * 2 // 48 kHz: matches voip_rx on Qualcomm/OEM HALs
+    private const val PLAY_SLICE_BYTES = 1920 // 20 ms at 48 kHz: talking over the voice cuts it within a slice
     private const val PROTOCOL = "jetski-voice-proto"
     private const val MAX_LINK_RETRIES = 3
     /** Lines kept in the call log (a failure adds its details: stack trace, the hub's own voice log). */
@@ -495,7 +496,7 @@ object AgyVoiceCall {
         when {
             m.voice_audio != null -> {
                 s.voiceStarted = true
-                s.player.enqueue(m.voice_audio.toByteArray())
+                s.player.enqueueVoice24k(m.voice_audio.toByteArray())
             }
             m.clear_audio != null -> {
                 if (_state.value.agentSpeaking) note(s, L.voice.agyVoiceCall.theVoiceStoppedYouTalkedOver)
@@ -831,18 +832,19 @@ object AgyVoiceCall {
 
     // ------------------------------------------------------------------------------------------------ playback
 
-    /** Plays the 24 kHz voice as it arrives; [clear] drops what is queued (the user talked over the voice). */
+    /** Plays the 24 kHz voice (upsampled 2x to 48 kHz for voip_rx) as it arrives; [clear] drops what is queued. */
     private class Player(private val onLevel: (Float, Boolean) -> Unit) {
         private val queue = LinkedBlockingQueue<ByteArray>()
         @Volatile private var running = false
         @Volatile private var generation = 0
         @Volatile private var framesWritten = 0L
+        @Volatile private var lastVoiceSample = 0
         private var track: AudioTrack? = null
         private var thread: Thread? = null
 
         fun start() {
             if (running) return
-            val minBuf = AudioTrack.getMinBufferSize(VOICE_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            val minBuf = AudioTrack.getMinBufferSize(PLAY_RATE, AudioFormat.CHANNEL_OUT_MONO, AudioFormat.ENCODING_PCM_16BIT)
             val t = try {
                 AudioTrack.Builder()
                     .setAudioAttributes(
@@ -853,13 +855,13 @@ object AgyVoiceCall {
                     )
                     .setAudioFormat(
                         AudioFormat.Builder()
-                            .setSampleRate(VOICE_RATE)
+                            .setSampleRate(PLAY_RATE)
                             .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                             .setChannelMask(AudioFormat.CHANNEL_OUT_MONO)
                             .build()
                     )
                     .setTransferMode(AudioTrack.MODE_STREAM)
-                    .setBufferSizeInBytes(max(minBuf, VOICE_RATE * 2 / 5))
+                    .setBufferSizeInBytes(max(minBuf, PLAY_RATE * 2 / 5))
                     .build()
             } catch (e: Exception) {
                 Log.w(TAG, "AudioTrack: ${e.message}")
@@ -875,8 +877,29 @@ object AgyVoiceCall {
             if (running) queue.offer(pcm)
         }
 
+        fun enqueueVoice24k(pcm24k: ByteArray) {
+            if (!running) return
+            val samples = pcm24k.size / 2
+            if (samples == 0) return
+            val out = ByteArray(samples * 4)
+            var prev = lastVoiceSample
+            for (i in 0 until samples) {
+                val s = ((pcm24k[2 * i + 1].toInt() shl 8) or (pcm24k[2 * i].toInt() and 0xff)).toShort().toInt()
+                val mid = (prev + s) shr 1
+                val o = i * 4
+                out[o] = (mid and 0xff).toByte()
+                out[o + 1] = ((mid shr 8) and 0xff).toByte()
+                out[o + 2] = (s and 0xff).toByte()
+                out[o + 3] = ((s shr 8) and 0xff).toByte()
+                prev = s
+            }
+            lastVoiceSample = prev
+            queue.offer(out)
+        }
+
         fun clear() {
             generation++
+            lastVoiceSample = 0
             queue.clear()
             val t = track ?: return
             runCatching {
@@ -935,6 +958,7 @@ object AgyVoiceCall {
         fun release() {
             running = false
             generation++
+            lastVoiceSample = 0
             queue.clear()
             thread?.interrupt()
             track?.let { t ->
@@ -1026,19 +1050,19 @@ object AgyVoiceCall {
 
     // ------------------------------------------------------------------------------------------------ sounds
 
-    /** Short call sounds, made here as 24 kHz PCM so they go through the call's own audio. */
+    /** Short call sounds, made here as 48 kHz PCM so they go through the call's own audio. */
     private object Chimes {
         val connected: ByteArray by lazy { tones(listOf(523.25 to 90, 0.0 to 30, 783.99 to 150), 0.16) }
         val end: ByteArray by lazy { tones(listOf(659.25 to 90, 0.0 to 30, 440.0 to 170), 0.16) }
         val pulse: ByteArray by lazy { tones(listOf(320.0 to 110), 0.07) }
 
         private fun tones(parts: List<Pair<Double, Int>>, volume: Double): ByteArray {
-            val total = parts.sumOf { it.second } * VOICE_RATE / 1000
+            val total = parts.sumOf { it.second } * PLAY_RATE / 1000
             val out = ByteArray(total * 2)
             var pos = 0
             for ((freq, ms) in parts) {
-                val n = ms * VOICE_RATE / 1000
-                val fade = min(n / 4, VOICE_RATE * 12 / 1000)
+                val n = ms * PLAY_RATE / 1000
+                val fade = min(n / 4, PLAY_RATE * 12 / 1000)
                 for (i in 0 until n) {
                     val env = when {
                         freq == 0.0 -> 0.0
@@ -1046,7 +1070,7 @@ object AgyVoiceCall {
                         i > n - fade -> (n - i).toDouble() / fade
                         else -> 1.0
                     }
-                    val v = (sin(2 * PI * freq * i / VOICE_RATE) * env * volume * 32767).toInt()
+                    val v = (sin(2 * PI * freq * i / PLAY_RATE) * env * volume * 32767).toInt()
                     out[2 * pos] = (v and 0xff).toByte()
                     out[2 * pos + 1] = ((v shr 8) and 0xff).toByte()
                     pos++

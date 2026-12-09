@@ -38,6 +38,10 @@ Requires JDK 21 and Go (see `go.mod`). Debug APK:
 ./scripts/build_all_apks.sh debug
 ```
 
+**Your own package name, app name or icon:** the package name must be exactly 10 characters, the length of
+`com.termux`, or the Linux terminal and the agents break. What to change and why:
+[docs/change-package-name-and-icon.md](docs/change-package-name-and-icon.md).
+
 ## Credits & license
 
 Based on [AntiGem](https://github.com/antigem/antigem) by SantoshKurmi, used under the GPL-3.0 license. This project is also licensed under GPL-3.0 — see [LICENSE](LICENSE).

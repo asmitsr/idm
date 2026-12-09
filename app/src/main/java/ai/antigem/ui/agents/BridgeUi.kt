@@ -99,7 +99,7 @@ fun BridgeVersionDialog() {
 
 /**
  * Asks to update agy when the installed one is older than [BridgeInfo.AGY_MIN_VERSION]: shown in an Antigravity chat a
- * few seconds after the hub answers. Update opens Account & CLI ([onOpenUpdate], its Check for updates); "No" is
+ * few seconds after the hub answers. Update starts the update (as Check for updates does) and opens Account & CLI ([onOpenUpdate]), which shows it running; "No" is
  * remembered for this minimum version; Back hides it until the app is opened again (a tap outside does nothing). Costs nothing until
  * then: the version is asked once, only when not known yet.
  */
@@ -136,6 +136,8 @@ fun AgyUpdateDialog(hubOnline: Boolean, onOpenUpdate: () -> Unit) {
         confirmButton = {
             Button(onClick = {
                 BridgeInfo.snoozeAgyUpdate()
+                // the update starts right away (Account & CLI's Check for updates); that page then shows it running
+                if (BridgeInfo.job.value?.running != true) BridgeInfo.updateAgy(context)
                 onOpenUpdate()
             }) { Text(L.common.update) }
         },

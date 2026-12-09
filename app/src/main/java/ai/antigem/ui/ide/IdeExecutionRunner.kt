@@ -282,7 +282,7 @@ fun IdeExecutionRunnerSheet(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .background(ai.antigem.theme.AppColors.terminalBg)
+                    .background(ai.antigem.theme.ThemeTerminal.bg)
                     .padding(horizontal = 4.dp, vertical = 2.dp)
             ) {
                 key(sessionKey) {

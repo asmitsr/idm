@@ -6087,6 +6087,8 @@
     "settings.dialog.unlimited": "Unlimited",
     "settings.dialog.wallpaperInTheTerminal": "Wallpaper in the terminal",
     "settings.dialog.theThemesWallpaperOrYourPicture": "The theme's wallpaper or your picture behind the terminal, faded more than in the chat so text stays readable",
+    "settings.dialog.terminalUseAppTheme": "Use app theme",
+    "settings.dialog.terminalUseAppThemeHint": "The theme's colors and wallpaper in the terminal. Off: Termux's own black look",
     "settings.dialog.floatingSessionPill": "Floating Session Pill",
     "settings.dialog.drawerSwipeArea": "Drawer Swipe Area",
     "settings.dialog.withGestureNavigationASwipeFrom": "With gesture navigation, a swipe from the left edge is Back. Android lets an app keep only part of the edge (200dp) for itself: in that part, marked by a small line on the edge, the swipe always opens the sessions drawer.",

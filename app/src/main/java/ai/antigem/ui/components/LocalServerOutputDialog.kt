@@ -86,7 +86,7 @@ fun LocalServerOutputDialog(
 
     val dialogBg = ai.antigem.theme.AppColors.editorBg
     val dialogBorder = BorderStroke(1.dp, ai.antigem.theme.AppColors.editorBorder)
-    val consoleBg = ai.antigem.theme.AppColors.terminalBg
+    val consoleBg = ai.antigem.theme.ThemeTerminal.bg
     val textPrimary = ai.antigem.theme.AppColors.editorText
 
     Dialog(
@@ -355,7 +355,7 @@ fun LocalServerOutputDialog(
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 10.sp,
                                 lineHeight = 13.sp,
-                                color = ai.antigem.theme.AppColors.onTerminal(ai.antigem.theme.AppColors.editorText)
+                                color = ai.antigem.theme.ThemeTerminal.on(ai.antigem.theme.AppColors.editorText)
                             )
                         }
                     } else {
@@ -370,7 +370,7 @@ fun LocalServerOutputDialog(
                                 text = L.components.localServerOutput.noBridgeProcessRunningTapRestart,
                                 fontFamily = FontFamily.Monospace,
                                 fontSize = 12.sp,
-                                color = ai.antigem.theme.AppColors.onTerminal(ai.antigem.theme.AppColors.editorMuted, 0.6f),
+                                color = ai.antigem.theme.ThemeTerminal.on(ai.antigem.theme.AppColors.editorMuted, 0.6f),
                                 lineHeight = 18.sp
                             )
                         }

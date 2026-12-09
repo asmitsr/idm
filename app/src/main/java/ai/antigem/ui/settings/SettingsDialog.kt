@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -4956,12 +4957,43 @@ private fun TerminalSubScreen(
                     )
                 }
 
-                // The theme's wallpaper (or the user's picture) behind the terminal's text
+                // The app theme's colors in the terminal, or (off, the default) Termux's own black look
+                val terminalAppTheme = ai.antigem.theme.ThemeTerminal.useAppTheme
+                Row(
+                    modifier = Modifier.searchableSetting(
+                        SettingsSection.TERMINAL, L.settings.dialog.terminalUseAppTheme, hint = L.settings.dialog.terminalUseAppThemeHint,
+                        keywords = "colors colours black termux original background palette"
+                    ).fillMaxWidth().toggleRowSemantics(terminalAppTheme, { ai.antigem.theme.ThemeTerminal.changeUseAppTheme(it) }),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(L.settings.dialog.terminalUseAppTheme, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(
+                            text = L.settings.dialog.terminalUseAppThemeHint,
+                            fontSize = 11.5.sp,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                        )
+                    }
+                    Switch(
+                        checked = terminalAppTheme,
+                        modifier = Modifier.mergedIntoRow(),
+                        onCheckedChange = { ai.antigem.theme.ThemeTerminal.changeUseAppTheme(it) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = Color.White,
+                            checkedTrackColor = ClaudeTerracotta
+                        )
+                    )
+                }
+
+                // The theme's wallpaper (or the user's picture) behind the terminal's text: only with the app theme
                 Row(
                     modifier = Modifier.searchableSetting(
                         SettingsSection.TERMINAL, L.settings.dialog.wallpaperInTheTerminal, hint = L.settings.dialog.theThemesWallpaperOrYourPicture,
                         keywords = "background picture image"
-                    ).fillMaxWidth().toggleRowSemantics(ai.antigem.theme.ChatWallpaper.inTerminal, { ai.antigem.theme.ChatWallpaper.changeInTerminal(it) }),
+                    ).fillMaxWidth().graphicsLayer { alpha = if (terminalAppTheme) 1f else 0.45f }
+                        .toggleRowSemantics(ai.antigem.theme.ChatWallpaper.inTerminal, { ai.antigem.theme.ChatWallpaper.changeInTerminal(it) }, enabled = terminalAppTheme),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -4976,6 +5008,7 @@ private fun TerminalSubScreen(
                     }
                     Switch(
                         checked = ai.antigem.theme.ChatWallpaper.inTerminal,
+                        enabled = terminalAppTheme,
                         modifier = Modifier.mergedIntoRow(),
                         onCheckedChange = { ai.antigem.theme.ChatWallpaper.changeInTerminal(it) },
                         colors = SwitchDefaults.colors(

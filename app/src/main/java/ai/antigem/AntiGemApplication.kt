@@ -102,6 +102,8 @@ class AntiGemApplication : Application(), coil.ImageLoaderFactory, androidx.work
         ai.antigem.theme.ThemeManager.init(this)
         // the chat wallpaper choice (the user's picture, if any, loads in the background)
         ai.antigem.theme.ChatWallpaper.init(this)
+        // the terminal: the app theme's colors or Termux's own black look (Settings → Terminal)
+        ai.antigem.theme.ThemeTerminal.init(this)
         // picture pets (pet packs): the list loads in the background; power state for their still frames
         ai.antigem.ui.components.pet.pack.PetPacks.init(this)
         ai.antigem.ui.components.pet.pack.PetStore.init(this)

@@ -1969,7 +1969,7 @@ object JarvisController {
                 AgentKind.CODEX -> vm.codexBackend.loadMessages(id)
                 AgentKind.LOCAL -> vm.localBackend.loadMessages(id)
                 AgentKind.DSH -> vm.dshBackend.loadMessages(id)
-                AgentKind.GEMINI -> vm.geminiBackend.loadMessages(id)
+                AgentKind.GEMINI -> vm.geminiBackend.loadMessages(id).getOrDefault(emptyList())
                 AgentKind.AGY -> {
                     val steps = hub.getCascadeTrajectorySteps(id).getOrNull().orEmpty()
                     ai.antigem.domain.chat.TrajectoryEngine().ingestStepsDirect(steps, id)

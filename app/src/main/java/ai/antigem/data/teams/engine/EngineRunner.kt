@@ -8,6 +8,8 @@ import ai.antigem.data.agent.claude.ClaudeChatBackend
 import ai.antigem.data.agent.claude.CrewSpawnFrame
 import ai.antigem.data.agent.codex.CodexBridgeClient
 import ai.antigem.data.agent.codex.CodexChatBackend
+import ai.antigem.data.agent.codex.CodexState
+import ai.antigem.data.agent.codex.codexProviderOf
 import ai.antigem.data.agent.dsh.DshBridgeClient
 import ai.antigem.data.agent.dsh.DshChatBackend
 import ai.antigem.data.agent.dsh.DshMcpServer
@@ -78,7 +80,9 @@ class EngineRunner(private val app: Application, private val scope: CoroutineSco
         AgentKind.CODEX -> {
             val b = newCodex()
             if (b.state.value.isBlocking) b.refreshStatus()
-            if (b.state.value.isBlocking) { b.stop(); error("Codex is not available: ${b.state.value.label}") }
+            // signed out of ChatGPT: a custom provider's model ("@provider/model") still works, as in Codex chats
+            val custom = codexProviderOf(s.model.ifBlank { vm.codexPrefs.model.value }).isNotEmpty()
+            if (b.state.value.isBlocking && !(b.state.value == CodexState.SIGNED_OUT && custom)) { b.stop(); error("Codex is not available: ${b.state.value.label}") }
             b.teamSetup = codexSetup(s)
             val id = runCatching { b.createChatNow(s.folder, s.model.ifBlank { null }) }.getOrElse { b.stop(); throw it }
             s.effort.takeIf { it.isNotBlank() }?.let { b.selectEffort(it) }

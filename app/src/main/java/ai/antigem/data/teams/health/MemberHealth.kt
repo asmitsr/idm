@@ -1,5 +1,7 @@
 package ai.antigem.data.teams.health
 
+import ai.antigem.data.agent.codex.CodexState
+import ai.antigem.data.agent.codex.codexProviderOf
 import ai.antigem.data.teams.Member
 import ai.antigem.domain.model.AgentKind
 import ai.antigem.domain.model.AiModel
@@ -38,13 +40,25 @@ object MemberHealth {
                 if (st.isBlocking) return Status(false, st.label, if (st == ai.antigem.data.agent.claude.ClaudeStatus.NOT_INSTALLED) Fix.INSTALL else Fix.OPEN_TROUBLESHOOT)
                 if (st == ai.antigem.data.agent.claude.ClaudeStatus.SIGNED_OUT) return Status(false, "Signed out of Claude", Fix.SIGN_IN)
             }
-            AgentKind.CODEX -> vm.codexBackend.state.value.let { if (it.isBlocking) return Status(false, "Codex: ${it.label}", fixOf(it.label)) }
+            // signed out of ChatGPT is checked below, once the model is known (a custom provider's model still works)
+            AgentKind.CODEX -> vm.codexBackend.state.value.let { if (it.isBlocking && it != CodexState.SIGNED_OUT) return Status(false, "Codex: ${it.label}", fixOf(it.label)) }
             AgentKind.OPENCODE -> vm.openCodeBackend.state.value.let { if (it.isBlocking) return Status(false, "OpenCode: ${it.label}", fixOf(it.label)) }
             AgentKind.DSH -> vm.dshBackend.state.value.let { if (it.isBlocking) return Status(false, "DeepSeek Harness: ${it.label}", fixOf(it.label)) }
             AgentKind.AGY -> if (!vm.systemConnectionState.value.isHubOnline) return Status(false, "Antigravity is not reachable", Fix.OPEN_TROUBLESHOOT)
             AgentKind.GEMINI -> {}
             AgentKind.LOCAL -> {}
         }
+        val st = pickModel(vm, m, agent, work)
+        // signed out of ChatGPT: only a custom provider's model ("@provider/model") can answer, as in Codex chats
+        // (no model chosen = Codex's default model)
+        if (agent == AgentKind.CODEX && st.ok && vm.codexBackend.state.value == CodexState.SIGNED_OUT &&
+            codexProviderOf(st.model.ifBlank { vm.codexPrefs.model.value }).isEmpty()
+        ) return Status(false, "Codex: ${CodexState.SIGNED_OUT.label}", Fix.SIGN_IN)
+        return st
+    }
+
+    /** The model the member will really run on (a backup when its own is gone), or why there is none. */
+    private fun pickModel(vm: ChatViewModel, m: Member, agent: AgentKind, work: Boolean): Status {
         val choice = if (work) m.workChoice else m.talk
         val models = modelsOf(vm, agent)
         // the list is not loaded yet: trust the member's choice (the agent itself reports a wrong one)

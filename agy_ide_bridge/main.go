@@ -28,6 +28,7 @@ import (
 	"gemini-server/pkg/codex"
 	"gemini-server/pkg/config"
 	"gemini-server/pkg/dsh"
+	"gemini-server/pkg/gemini"
 	"gemini-server/pkg/handlers"
 	"gemini-server/pkg/hub"
 	"gemini-server/pkg/localllm"
@@ -53,6 +54,7 @@ Flags:
   --opencode-bin <path>     Custom path to the OpenCode CLI (default: opencode on PATH or ~/.opencode/bin)
   --codex-bin <path>        Custom path to the Codex CLI (default: codex on PATH or ~/.local/bin)
   --dsh-bin <path>          Custom DeepSeek Harness dsh executable (default: the app-installed one in ~/.local/share/dsh)
+  --gemini-bin <path>       Custom Gemini CLI executable (default: the app-installed one in ~/.local/share/gemini-cli)
   -t, --token <token>       12-character security token for API & AGY CSRF obfuscation
                             (without it: the one saved in ~/.antigem_bridge/csrf_token.txt, or a new one)
   --show-token              Print the full token in the banner even when the output is not a terminal
@@ -68,6 +70,7 @@ Flags:
   --no-opencode             Disable OpenCode (no /api/opencode endpoints, never runs the opencode CLI)
   --no-codex                Disable Codex (no /api/codex endpoints, never runs the codex CLI)
   --no-dsh                  Disable DeepSeek Harness (no /api/dsh endpoints, never runs dsh)
+  --no-gemini               Disable Gemini CLI (no /api/gemini endpoints, never runs gemini)
   -d, --dir <path>          Custom workspace directory
   -h, --help                Show help documentation`)
 }
@@ -168,6 +171,8 @@ func main() {
 	var noCodex bool
 	var customDshBin string
 	var noDsh bool
+	var customGeminiBin string
+	var noGemini bool
 	var forceStart bool
 	var skipHub bool
 	var cliToken string
@@ -240,6 +245,15 @@ func main() {
 			}
 		case arg == "--no-dsh":
 			noDsh = true
+		case strings.HasPrefix(arg, "--gemini-bin="):
+			customGeminiBin = strings.TrimPrefix(arg, "--gemini-bin=")
+		case arg == "--gemini-bin":
+			if i+1 < len(os.Args) {
+				customGeminiBin = os.Args[i+1]
+				i++
+			}
+		case arg == "--no-gemini":
+			noGemini = true
 		case strings.HasPrefix(arg, "--port="):
 			cfg.Port = strings.TrimPrefix(arg, "--port=")
 		case arg == "-p" || arg == "--port":
@@ -384,7 +398,7 @@ func main() {
 	if runLogFile != nil {
 		h.RunLogPath = runLogFile.Path
 	}
-	for name, off := range map[string]bool{"antigravity": skipHub, "claude": noClaude, "opencode": noOpenCode, "codex": noCodex, "dsh": noDsh} {
+	for name, off := range map[string]bool{"antigravity": skipHub, "claude": noClaude, "opencode": noOpenCode, "codex": noCodex, "dsh": noDsh, "gemini": noGemini} {
 		if off {
 			h.AgentsOff = append(h.AgentsOff, name)
 		}
@@ -442,6 +456,20 @@ func main() {
 	} else {
 		dshMgr = dsh.NewManager(cfg.HomeDir, cfg.WorkspaceDir, customDshBin)
 		mux.Handle("/api/dsh/", dshMgr)
+	}
+
+	// Gemini CLI: installed by the bridge with npm into ~/.local/share/gemini-cli, driven over ACP
+	// (`gemini --acp`, JSON-RPC on stdio); off with --no-gemini
+	var geminiMgr *gemini.Manager
+	if noGemini {
+		mux.HandleFunc("/api/gemini/", func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(`{"success":false,"disabled":true,"error":"Gemini CLI is turned off in the app"}`))
+		})
+	} else {
+		geminiMgr = gemini.NewManager(cfg.HomeDir, cfg.WorkspaceDir, customGeminiBin)
+		mux.Handle("/api/gemini/", geminiMgr)
 	}
 
 	// What every Claude / OpenCode / Codex / DeepSeek Harness chat waits for and how its turns end, sent to the app over /ws as it
@@ -882,6 +910,9 @@ func main() {
 	}
 	if dshMgr != nil {
 		dshMgr.StopAll()
+	}
+	if geminiMgr != nil {
+		geminiMgr.StopAll()
 	}
 	agyWeb.Close()
 	if hubMgr != nil {

@@ -42,6 +42,7 @@ object MemberHealth {
             AgentKind.OPENCODE -> vm.openCodeBackend.state.value.let { if (it.isBlocking) return Status(false, "OpenCode: ${it.label}", fixOf(it.label)) }
             AgentKind.DSH -> vm.dshBackend.state.value.let { if (it.isBlocking) return Status(false, "DeepSeek Harness: ${it.label}", fixOf(it.label)) }
             AgentKind.AGY -> if (!vm.systemConnectionState.value.isHubOnline) return Status(false, "Antigravity is not reachable", Fix.OPEN_TROUBLESHOOT)
+            AgentKind.GEMINI -> {}
             AgentKind.LOCAL -> {}
         }
         val choice = if (work) m.workChoice else m.talk
@@ -60,6 +61,7 @@ object MemberHealth {
         AgentKind.CODEX -> vm.codexBackend.availableModels.value
         AgentKind.DSH -> vm.dshBackend.availableModels.value
         AgentKind.AGY -> vm.agyBackend.enabledModels.value
+        AgentKind.GEMINI -> vm.geminiBackend.availableModels.value
         AgentKind.LOCAL -> emptyList()
     }
 
@@ -93,6 +95,7 @@ object MemberHealth {
         AgentKind.OPENCODE -> "OpenCode"
         AgentKind.AGY -> "Antigravity"
         AgentKind.DSH -> "DeepSeek Harness"
+        AgentKind.GEMINI -> "Gemini CLI"
         AgentKind.LOCAL -> "On-device"
     }
 

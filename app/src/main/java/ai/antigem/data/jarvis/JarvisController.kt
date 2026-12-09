@@ -584,6 +584,7 @@ object JarvisController {
         AgentKind.CODEX -> "Codex"
         AgentKind.LOCAL -> "On-device"
         AgentKind.DSH -> "DeepSeek Harness"
+        AgentKind.GEMINI -> "Gemini CLI"
         null -> L.jarvis.controller.theAgent
     }
 
@@ -1595,6 +1596,7 @@ object JarvisController {
                 AgentKind.CODEX -> sendCodex(prompt)
                 AgentKind.DSH -> sendDsh(prompt)
                 // (not offered as Jarvis' agent)
+                AgentKind.GEMINI -> sendAgy(prompt)
                 AgentKind.LOCAL -> sendAgy(prompt)
             }
         } catch (e: Exception) {
@@ -1825,6 +1827,7 @@ object JarvisController {
             "AGY has no separate effort: each thinking level is its own model. Pick that model with model / jarvis_set_model (see jarvis_list_models)."))
         AgentKind.OPENCODE -> Result.failure(IllegalArgumentException(
             "OpenCode chats have no effort setting in the app. Pick the model with model / jarvis_set_model."))
+        AgentKind.GEMINI -> Result.failure(IllegalArgumentException("Gemini CLI chats have no effort setting."))
         AgentKind.LOCAL -> Result.failure(IllegalArgumentException("On-device chats have no effort setting."))
         AgentKind.DSH -> {
             val b = vm.dshBackend
@@ -1882,7 +1885,7 @@ object JarvisController {
                 if (chosen.isNotEmpty() && chosen !in levels) return "This chat's model supports these efforts: ${levels.joinToString()} (or default)."
                 b.selectEffort(chosen)
             }
-            AgentKind.AGY, AgentKind.OPENCODE, AgentKind.LOCAL -> return effortLevelsFor(kind, null).exceptionOrNull()?.message
+            AgentKind.AGY, AgentKind.OPENCODE, AgentKind.LOCAL, AgentKind.GEMINI -> return effortLevelsFor(kind, null).exceptionOrNull()?.message
         }
         return null
     }
@@ -1915,6 +1918,7 @@ object JarvisController {
                 JarvisTasks.codexBackendOf(id) != null -> JarvisTasks.codexBackendOf(id)!!.selectModel(modelId)
                 else -> vm.codexBackend.switchModelOf(id, modelId).getOrThrow()
             }
+            AgentKind.GEMINI -> if (vm.currentConversation.value?.id == id) vm.geminiBackend.selectModel(modelId) else Unit
             AgentKind.LOCAL -> if (vm.currentConversation.value?.id == id) vm.localBackend.selectModel(modelId) else Unit
             AgentKind.DSH -> when {
                 id == JarvisPreferences.currentChatId.value && JarvisPreferences.currentChatAgent.value == AgentKind.DSH.name -> jarvisDsh.selectModel(modelId)
@@ -1946,6 +1950,7 @@ object JarvisController {
             AgentKind.CODEX -> vm.codexBackend.interrupt(id).fold({ "Stopped." }, { "Could not stop: ${it.message}" })
             AgentKind.LOCAL -> { if (vm.currentConversation.value?.id == id) vm.localBackend.stopStreaming(); "Stopped." }
             AgentKind.DSH -> vm.dshBackend.interrupt(id).fold({ "Stopped." }, { "Could not stop: ${it.message}" })
+            AgentKind.GEMINI -> { if (vm.currentConversation.value?.id == id) vm.geminiBackend.stopStreaming(); "Stopped." }
         }
     }
 
@@ -1964,6 +1969,7 @@ object JarvisController {
                 AgentKind.CODEX -> vm.codexBackend.loadMessages(id)
                 AgentKind.LOCAL -> vm.localBackend.loadMessages(id)
                 AgentKind.DSH -> vm.dshBackend.loadMessages(id)
+                AgentKind.GEMINI -> vm.geminiBackend.loadMessages(id)
                 AgentKind.AGY -> {
                     val steps = hub.getCascadeTrajectorySteps(id).getOrNull().orEmpty()
                     ai.antigem.domain.chat.TrajectoryEngine().ingestStepsDirect(steps, id)

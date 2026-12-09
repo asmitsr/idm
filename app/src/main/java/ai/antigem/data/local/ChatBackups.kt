@@ -17,7 +17,9 @@ object ChatBackups {
         CLAUDE("claude", AgentKind.CLAUDE, listOf(".claude", ".claude.json", ".antigem/claude-rewinds", ".antigem/claude-attachments")),
         CODEX("codex", AgentKind.CODEX, listOf(".codex")),
         OPENCODE("opencode", AgentKind.OPENCODE, listOf(".local/share/opencode", ".config/opencode", ".antigem_bridge/opencode")),
-        DSH("dsh", AgentKind.DSH, listOf(".dsh", ".local/share/dsh/config.json", ".local/share/dsh/meta.json"));
+        DSH("dsh", AgentKind.DSH, listOf(".dsh", ".local/share/dsh/config.json", ".local/share/dsh/meta.json")),
+        // chats only: config.json next to it holds the API key and stays out of backups
+        GEMINI("gemini", AgentKind.GEMINI, listOf(".local/share/gemini-cli/chats.json"));
 
         /** The agent's main folder: without it, there is nothing of the agent to back up. */
         val mainPath: String get() = paths.first()
@@ -29,6 +31,7 @@ object ChatBackups {
                 CODEX -> L.common.codex
                 OPENCODE -> "OpenCode"
                 DSH -> L.common.deepseekHarness
+                GEMINI -> L.common.geminiCli
             }
     }
 

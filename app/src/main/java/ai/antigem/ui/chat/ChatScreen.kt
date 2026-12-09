@@ -413,8 +413,10 @@ fun ChatScreen(
     val isLocalChat = currentConv?.agent == ai.antigem.domain.model.AgentKind.LOCAL
     /** A DeepSeek Harness chat (inside the content lambdas use ai.antigem.ui.dsh.isDshChatOnScreen(): capture limit). */
     val isDshChat = currentConv?.agent == ai.antigem.domain.model.AgentKind.DSH
+    /** A Gemini CLI chat. */
+    val isGeminiChat = currentConv?.agent == ai.antigem.domain.model.AgentKind.GEMINI
     /** The chat on screen is Antigravity's (its hub, bridge banners and sign-in apply). */
-    val isAgyChat = !isClaudeChat && !isOpenCodeChat && !isCodexChat && !isLocalChat && !isDshChat
+    val isAgyChat = !isClaudeChat && !isOpenCodeChat && !isCodexChat && !isLocalChat && !isDshChat && !isGeminiChat
     val openCodeBackend = viewModel.openCodeBackend
     val openCodePending by openCodeBackend.pendingPermissions.collectAsState()
     val openCodeState by openCodeBackend.state.collectAsState()
@@ -451,6 +453,9 @@ fun ChatScreen(
     val dshState by viewModel.dshBackend.state.collectAsState()
     val dshStatus by viewModel.dshBackend.status.collectAsState()
     val dshModelsError by viewModel.dshBackend.modelsError.collectAsState()
+    val geminiPending by viewModel.geminiBackend.pendingPermissions.collectAsState()
+    val geminiState by viewModel.geminiBackend.state.collectAsState()
+    val geminiStatus by viewModel.geminiBackend.status.collectAsState()
     // a fresh Jarvis text chat has the agent picker too; switching starts it again with that agent, still a Jarvis chat
     val jarvisManagers by ai.antigem.data.jarvis.JarvisManagers.managers.collectAsState()
     val isJarvisTextChat = currentConv?.id?.let { it in jarvisManagers.keys } == true
@@ -935,7 +940,20 @@ fun ChatScreen(
             onRetry = { viewModel.dshBackend.retryConnections() }
         )
     } else null
-    val agentEntries = listOfNotNull(agyEntry, claudeEntry, openCodeEntry, codexEntry, dshEntry)
+    val geminiEntry = if (ai.antigem.domain.model.AgentKind.GEMINI in enabledAgents) {
+        ai.antigem.ui.agents.geminiStatusEntry(
+            state = geminiState,
+            status = geminiStatus,
+            serverRestarting = serverRestarting,
+            onSetup = {
+                requestedSettingsSection = ai.antigem.ui.settings.SettingsSection.GEMINI
+                showSettingsDialog = true
+            },
+            onRestartServer = restartLocalServer,
+            onRetry = { viewModel.geminiBackend.retryConnections() }
+        )
+    } else null
+    val agentEntries = listOfNotNull(agyEntry, claudeEntry, openCodeEntry, codexEntry, dshEntry, geminiEntry)
 
     // Codex's "/" commands that open a screen of the app instead of going to Codex
     val handleCodexCommand: (ai.antigem.data.agent.codex.CodexChatBackend.AppCommand) -> Unit = { cmd ->
@@ -1187,7 +1205,7 @@ fun ChatScreen(
     val openCodeSlashCommands by openCodeBackend.slashCommands.collectAsState()
     // each agent's own list (what it really loads: the user's, the plugins' and the project's skills, its commands)
     val dshSlashCommands by viewModel.dshBackend.slashCommands.collectAsState()
-    val effectiveSlashCommands = if (isClaudeChat) claudeSlashCommands else if (isCodexChat) codexSlashCommands else if (isOpenCodeChat) openCodeSlashCommands else if (isLocalChat) emptyList() else if (isDshChat) dshSlashCommands else allSlashCommands
+    val effectiveSlashCommands = if (isClaudeChat) claudeSlashCommands else if (isCodexChat) codexSlashCommands else if (isOpenCodeChat) openCodeSlashCommands else if (isLocalChat || isGeminiChat) emptyList() else if (isDshChat) dshSlashCommands else allSlashCommands
 
     // the "/" menu follows the open chat's project
     LaunchedEffect(currentConv?.id, currentConv?.workspaceUri, currentConv?.agent) {
@@ -1195,7 +1213,7 @@ fun ChatScreen(
             isClaudeChat -> claudeBackend.refreshInfoForChat()
             isCodexChat -> codexBackend.refreshSkills(force = false)
             isOpenCodeChat -> openCodeBackend.refreshSlashCommands()
-            isLocalChat || isDshChat -> {}
+            isLocalChat || isDshChat || isGeminiChat -> {}
             // Antigravity's list is the chat's own (read again only when the chat, its folder or model changed)
             systemConnectionState.isHubOnline -> ai.antigem.data.remote.SlashCommandsCache.getCommands(agyHubUrl)
         }
@@ -1581,7 +1599,7 @@ fun ChatScreen(
     // The Claude Code-style working row: under the reply for as long as the agent works, but not while it waits for
     // the user (an approval or a question)
     val waitingForUser = (isClaudeChat && claudePending.isNotEmpty()) || (isOpenCodeChat && openCodePending.isNotEmpty()) || (isCodexChat && codexPending.isNotEmpty()) ||
-        (isDshChat && dshPending.isNotEmpty()) ||
+        (isDshChat && dshPending.isNotEmpty()) || (isGeminiChat && geminiPending.isNotEmpty()) ||
         lastToolCalls.any { it.status == "PENDING_APPROVAL" || it.status == "AWAITING_CHOICE" }
     val showWorkingRow = (isRunningOrStreaming || holdingTail) && !waitingForUser && !footerShown
 
@@ -1626,6 +1644,11 @@ fun ChatScreen(
                 else -> L.chat.screen.chooseModel
             },
             family = ai.antigem.domain.model.ModelFamily.OTHER
+        )
+    } else if (isGeminiChat) {
+        enabledModels.find { it.id == selectedModelId } ?: AiModel(
+            id = selectedModelId.ifBlank { "default" },
+            displayName = selectedModelId.ifBlank { L.agent.geminiChatBackend.defaultModel }
         )
     } else AiModel.findInList(enabledModels, selectedModelId, preferredModelName)
     val currentQuota = quotas.find { it.modelId == selectedModelId }
@@ -3432,7 +3455,9 @@ fun ChatScreen(
                 val dshPendingNow = viewModel.dshBackend.pendingApprovals.collectAsState().value
                 val dshOnScreen = ai.antigem.ui.dsh.isDshChatOnScreen()
                 val approvalItems = remember(pendingApprovals, claudePending, openCodePending, codexPending, isClaudeChat, isOpenCodeChat, isCodexChat, dshPendingNow, dshOnScreen) {
-                    if (dshOnScreen) {
+                    if (isGeminiChat) {
+                        emptyList()
+                    } else if (dshOnScreen) {
                         ai.antigem.ui.dsh.dshApprovalItems(dshPendingNow, viewModel.dshBackend, messages)
                     } else if (isCodexChat) {
                         ai.antigem.ui.codex.codexApprovalItems(codexPending, viewModel.codexBackend, messages)
@@ -3483,6 +3508,9 @@ fun ChatScreen(
                     )
                 }
 
+                if (isGeminiChat) {
+                    ai.antigem.ui.gemini.GeminiApprovalPanel(viewModel.geminiBackend)
+                }
                 val pendingQuestion = remember(messages, isClaudeChat, isOpenCodeChat, isCodexChat) {
                     ai.antigem.ui.agents.findPendingQuestion(
                         currentConv?.agent ?: ai.antigem.domain.model.AgentKind.AGY,
@@ -3552,6 +3580,12 @@ fun ChatScreen(
                     }
                     if (ai.antigem.ui.dsh.isDshChatOnScreen()) {
                         ai.antigem.ui.dsh.DshControlsStripOnScreen()
+                    }
+                    if (isGeminiChat) {
+                        ai.antigem.ui.gemini.GeminiSetupCard(viewModel.geminiBackend) {
+                            requestedSettingsSection = ai.antigem.ui.settings.SettingsSection.GEMINI
+                            showSettingsDialog = true
+                        }
                     }
                     // Antigravity chat: permission preset, thinking level, context window
                     if (isAgyChat && !isReadOnlyChat) {
@@ -4004,6 +4038,7 @@ fun ChatScreen(
             codex = viewModel.codexBackend,
             initialCodexPage = codexSettingsPage,
             dsh = viewModel.dshBackend,
+            gemini = viewModel.geminiBackend,
             initialDshPage = ai.antigem.ui.dsh.DshScreen.settingsPage,
             initialSection = requestedSettingsSection
                 ?: if (openOpenCodeSettings) ai.antigem.ui.settings.SettingsSection.OPENCODE

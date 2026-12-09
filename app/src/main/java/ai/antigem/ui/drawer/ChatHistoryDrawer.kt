@@ -876,6 +876,7 @@ fun ChatHistoryDrawer(
                                 ai.antigem.domain.model.AgentKind.CODEX -> L.common.codex
                                 ai.antigem.domain.model.AgentKind.LOCAL -> L.common.onDevice
                                 ai.antigem.domain.model.AgentKind.DSH -> L.common.deepseekHarness
+                                ai.antigem.domain.model.AgentKind.GEMINI -> L.common.geminiCli
                             }
                             add(agent to label)
                         }
@@ -1724,6 +1725,7 @@ private fun ChatHistoryItemRow(
                         ai.antigem.domain.model.AgentKind.CODEX -> ai.antigem.ui.components.CodexAccent
                         ai.antigem.domain.model.AgentKind.LOCAL -> ai.antigem.ui.components.LocalAccent
                         ai.antigem.domain.model.AgentKind.DSH -> ai.antigem.ui.components.DshAccent
+                        ai.antigem.domain.model.AgentKind.GEMINI -> ai.antigem.ui.components.GeminiAccent
                         else -> MaterialTheme.colorScheme.onSurface
                     },
                     modifier = Modifier.size(15.dp)

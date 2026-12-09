@@ -294,6 +294,46 @@ fun dshStatusEntry(
     }
 }
 
+
+fun geminiStatusEntry(
+    state: ai.antigem.data.agent.gemini.GeminiState,
+    status: ai.antigem.data.agent.gemini.GeminiStatus?,
+    serverRestarting: Boolean,
+    onSetup: () -> Unit,
+    onRestartServer: () -> Unit,
+    onRetry: () -> Unit
+): AgentStatusEntry {
+    val color = when (state) {
+        ai.antigem.data.agent.gemini.GeminiState.READY -> SystemStatus.READY.dotColor
+        ai.antigem.data.agent.gemini.GeminiState.CHECKING -> SystemStatus.STARTING.dotColor
+        ai.antigem.data.agent.gemini.GeminiState.DISABLED -> SystemStatus.OFFLINE.dotColor
+        else -> ClaudeStatus.ERROR.dotColor
+    }
+    if (serverRestarting) {
+        return AgentStatusEntry(AgentKind.GEMINI, L.common.restarting, SystemStatus.STARTING.dotColor, L.agents.agentStatusUi.theLocalServerIsRestarting, pending = true)
+    }
+    val label = when (state) {
+        ai.antigem.data.agent.gemini.GeminiState.READY -> L.gemini.settings.ready(status?.version.orEmpty())
+        ai.antigem.data.agent.gemini.GeminiState.NOT_INSTALLED -> L.gemini.settings.notInstalled
+        ai.antigem.data.agent.gemini.GeminiState.NO_KEY -> L.gemini.settings.noKey
+        ai.antigem.data.agent.gemini.GeminiState.DISABLED -> L.gemini.settings.disabled
+        ai.antigem.data.agent.gemini.GeminiState.UNAVAILABLE -> L.gemini.settings.unavailable
+        ai.antigem.data.agent.gemini.GeminiState.CHECKING -> L.gemini.settings.checking
+    }
+    val action = when (state) {
+        ai.antigem.data.agent.gemini.GeminiState.NOT_INSTALLED -> AgentStatusAction(L.common.install, onSetup)
+        ai.antigem.data.agent.gemini.GeminiState.NO_KEY -> AgentStatusAction(L.gemini.settings.apiKey, onSetup)
+        ai.antigem.data.agent.gemini.GeminiState.DISABLED -> AgentStatusAction(L.common.restart, onRestartServer)
+        ai.antigem.data.agent.gemini.GeminiState.UNAVAILABLE -> AgentStatusAction(L.common.retry, onRetry)
+        else -> null
+    }
+    return AgentStatusEntry(
+        AgentKind.GEMINI, label, color, null, action,
+        pending = state == ai.antigem.data.agent.gemini.GeminiState.CHECKING,
+        isReady = state == ai.antigem.data.agent.gemini.GeminiState.READY
+    )
+}
+
 fun claudePlanLabel(raw: String): String = when (raw.lowercase()) {
     "pro" -> L.agents.agentStatusUi.pro
     "max" -> L.agents.agentStatusUi.max
@@ -354,6 +394,7 @@ fun AgentMark(agent: AgentKind, modifier: Modifier = Modifier, size: Dp = 32.dp,
                 AgentKind.CODEX -> Text(">_", color = accent, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.36f).sp, maxLines = 1)
                 AgentKind.LOCAL -> Icon(androidx.compose.material.icons.Icons.Outlined.Memory, null, tint = accent, modifier = Modifier.size(size * 0.52f))
                 AgentKind.DSH -> Text("DS", color = accent, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.34f).sp, maxLines = 1)
+                AgentKind.GEMINI -> Text("GC", color = accent, fontWeight = FontWeight.Bold, fontSize = (size.value * 0.34f).sp, maxLines = 1)
             }
         }
         if (statusColor != null) {

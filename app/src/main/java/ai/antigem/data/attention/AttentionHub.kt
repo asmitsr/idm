@@ -138,6 +138,7 @@ object AttentionHub {
         AgentKind.OPENCODE -> "opencode"
         AgentKind.CODEX -> "codex"
         AgentKind.DSH -> "dsh"
+        AgentKind.GEMINI -> "gemini"
         else -> ""
     }
 

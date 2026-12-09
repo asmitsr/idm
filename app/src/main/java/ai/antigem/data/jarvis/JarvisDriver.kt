@@ -24,6 +24,7 @@ object JarvisDriver {
     private val openCode = ConcurrentHashMap<String, OpenCodeChatBackend>()
     private val codex = ConcurrentHashMap<String, ai.antigem.data.agent.codex.CodexChatBackend>()
     private val dsh = ConcurrentHashMap<String, ai.antigem.data.agent.dsh.DshChatBackend>()
+    private val gemini = ConcurrentHashMap<String, ai.antigem.data.agent.gemini.GeminiChatBackend>()
     private val hub by lazy { AgyHubClient() }
     private val vm get() = JarvisController.vm
 
@@ -40,6 +41,7 @@ object JarvisDriver {
             AgentKind.LOCAL -> vm.localBackend.isStreaming.value && onScreen(id)
             AgentKind.DSH -> dsh[id]?.isCurrentChatActivelyRunning?.value == true ||
                 vm.dshBackend.conversations.value.any { it.id == id && it.isRunning }
+            AgentKind.GEMINI -> vm.geminiBackend.conversations.value.any { it.id == id && it.isRunning }
             AgentKind.CLAUDE -> claude[id]?.isCurrentChatActivelyRunning?.value == true ||
                 vm.claudeBackend.conversations.value.any { it.id == id && it.isRunning }
             AgentKind.OPENCODE -> openCode[id]?.isCurrentChatActivelyRunning?.value == true ||
@@ -59,6 +61,7 @@ object JarvisDriver {
         when (agentOf(id)) {
             AgentKind.LOCAL -> Unit
             AgentKind.DSH -> dsh.getOrPut(id) { newDsh().also { it.selectConversation(id) } }
+            AgentKind.GEMINI -> gemini.getOrPut(id) { newGemini().also { it.selectConversation(id) } }
             AgentKind.CLAUDE -> claude.getOrPut(id) { newClaude().also { it.selectConversation(id) } }
             AgentKind.OPENCODE -> openCode.getOrPut(id) { newOpenCode().also { it.selectConversation(id) } }
             AgentKind.CODEX -> codex.getOrPut(id) { newCodex().also { it.selectConversation(id) } }
@@ -86,6 +89,7 @@ object JarvisDriver {
         openCode.remove(id)?.let { runCatching { it.stop() } }
         codex.remove(id)?.let { runCatching { it.stop() } }
         dsh.remove(id)?.let { runCatching { it.stop() } }
+        gemini.remove(id)?.let { runCatching { it.stop() } }
     }
 
     private fun newClaude() = ClaudeChatBackend(JarvisController.app, JarvisController.scopeForDrivers, ChatSessionStore(), vm.claudePrefs, ClaudeBridgeClient())
@@ -98,6 +102,11 @@ object JarvisDriver {
     private fun newCodex() = ai.antigem.data.agent.codex.CodexChatBackend(
         JarvisController.app, JarvisController.scopeForDrivers, ChatSessionStore(), vm.codexPrefs,
         ai.antigem.data.agent.codex.CodexBridgeClient(), rememberChoices = false
+    ).also { it.start() }
+
+    private fun newGemini() = ai.antigem.data.agent.gemini.GeminiChatBackend(
+        JarvisController.app, JarvisController.scopeForDrivers, ChatSessionStore(), vm.geminiPrefs,
+        ai.antigem.data.agent.gemini.GeminiBridgeClient()
     ).also { it.start() }
 
     private fun newDsh() = ai.antigem.data.agent.dsh.DshChatBackend(
@@ -114,6 +123,12 @@ object JarvisDriver {
         val screenFree = onScreen(id) && vm.currentConversation.value?.agent == agent && vm.attachments.value.isEmpty()
         when (agent) {
             AgentKind.LOCAL -> if (screenFree) vm.localBackend.sendMessage(text) else error("Open the on-device chat first: it only runs while it is on screen.")
+            AgentKind.GEMINI -> if (screenFree) vm.geminiBackend.sendMessage(text) else {
+                val fresh = !gemini.containsKey(id)
+                val b = gemini.getOrPut(id) { newGemini().also { it.selectConversation(id) } }
+                if (fresh) delay(900) else if (b.currentConversation.value?.id != id) { b.selectConversation(id); delay(900) }
+                b.sendMessage(text)
+            }
             AgentKind.DSH -> if (screenFree) vm.dshBackend.sendMessage(text) else {
                 val fresh = !dsh.containsKey(id)
                 val b = dsh.getOrPut(id) { newDsh().also { it.selectConversation(id) } }
@@ -151,6 +166,7 @@ object JarvisDriver {
         when (agentOf(id)) {
             AgentKind.LOCAL -> if (onScreen(id)) vm.localBackend.stopStreaming()
             AgentKind.DSH -> (dsh[id] ?: vm.dshBackend).interrupt(id)
+            AgentKind.GEMINI -> (gemini[id] ?: vm.geminiBackend).stopStreaming()
             AgentKind.CLAUDE -> {
                 if (onScreen(id) && vm.currentConversation.value?.agent == AgentKind.CLAUDE) vm.claudeBackend.stopStreaming()
                 claude[id]?.stopStreaming()
@@ -170,6 +186,7 @@ object JarvisDriver {
     fun liveMessages(id: String): List<ChatMessage>? = when (agentOf(id)) {
         AgentKind.LOCAL -> if (onScreen(id) && vm.currentConversation.value?.agent == AgentKind.LOCAL) vm.localBackend.messages.value else null
         AgentKind.DSH -> if (onScreen(id) && vm.currentConversation.value?.agent == AgentKind.DSH) vm.dshBackend.messages.value else dsh[id]?.messages?.value
+        AgentKind.GEMINI -> if (onScreen(id) && vm.currentConversation.value?.agent == AgentKind.GEMINI) vm.geminiBackend.messages.value else gemini[id]?.messages?.value
         AgentKind.CLAUDE -> if (onScreen(id) && vm.currentConversation.value?.agent == AgentKind.CLAUDE) vm.claudeBackend.messages.value else claude[id]?.messages?.value
         AgentKind.OPENCODE -> if (onScreen(id) && vm.currentConversation.value?.agent == AgentKind.OPENCODE) vm.openCodeBackend.messages.value else openCode[id]?.messages?.value
         AgentKind.CODEX -> if (onScreen(id) && vm.currentConversation.value?.agent == AgentKind.CODEX) vm.codexBackend.messages.value else codex[id]?.messages?.value

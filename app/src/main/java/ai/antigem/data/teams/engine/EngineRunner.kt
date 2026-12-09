@@ -116,6 +116,8 @@ class EngineRunner(private val app: Application, private val scope: CoroutineSco
             vm.agyBackend.rememberChatModel(id, chosen)
             AgySession(vm, hub, id, enum)
         }
+        AgentKind.GEMINI -> error("Gemini CLI chats can't be team members yet")
+        AgentKind.GEMINI -> error("Gemini CLI chats can't be team members yet")
         AgentKind.LOCAL -> error("On-device chats can't be team members")
     }
 

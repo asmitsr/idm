@@ -94,6 +94,11 @@ private val AGENT_OPTIONS get() = listOf(
         L.agents.setupUi.deepseeksCodingAgentAnyProviderOr
     ),
     AgentOption(
+        AgentKind.GEMINI,
+        L.common.geminiCli,
+        L.agents.setupUi.googlesGeminiCliOnThisDevice
+    ),
+    AgentOption(
         AgentKind.LOCAL,
         L.common.onDevice,
         L.agents.setupUi.chatWithAModelThatRuns

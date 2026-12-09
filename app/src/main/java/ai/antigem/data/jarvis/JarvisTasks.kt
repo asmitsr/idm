@@ -185,6 +185,7 @@ object JarvisTasks {
         val hiddenNote = listOfNotNull(brief?.takeIf { it.isNotBlank() }, ai.antigem.data.context.GlobalContext.taskBody()).joinToString("\n\n")
         val prompt = (if (hiddenNote.isNotBlank()) PromptExpansion.hidden(hiddenNote) else "") + PromptExpansion.expand(text)
         val id = when (agent) {
+            AgentKind.GEMINI -> error("Jarvis can't run tasks in Gemini CLI chats yet.")
             AgentKind.LOCAL -> error("Jarvis can't run tasks in the on-device chat.")
             AgentKind.DSH -> {
                 val b = newDshBackend()
@@ -323,6 +324,7 @@ object JarvisTasks {
         // the user's every-message entries allowed for Jarvis go along with each follow-up
         val outgoing = ai.antigem.data.context.GlobalContext.taskFollowUp(PromptExpansion.expand(text))
         when (t.agent) {
+            AgentKind.GEMINI -> return "Jarvis can't run tasks in Gemini CLI chats yet."
             AgentKind.LOCAL -> return "Jarvis can't run tasks in the on-device chat."
             AgentKind.DSH -> {
                 if (vm.currentConversation.value?.id == t.id) {
@@ -376,6 +378,7 @@ object JarvisTasks {
     suspend fun stop(id: String, quiet: Boolean = false): String {
         val t = find(id) ?: return "No task with that id."
         when (t.agent) {
+            AgentKind.GEMINI -> vm.geminiBackend.stopStreaming()
             AgentKind.LOCAL -> {}
             AgentKind.DSH -> (dshBackends[t.id] ?: vm.dshBackend).interrupt(t.id).onFailure { return "Could not stop: ${it.message}" }
             AgentKind.CLAUDE -> {
@@ -417,6 +420,7 @@ object JarvisTasks {
     /** The task's last reply text, whole (its thinking and tool markers out, an error as one closing line). */
     suspend fun fullReply(t: Task): String {
         val msgs = when (t.agent) {
+            AgentKind.GEMINI -> runCatching { JarvisController.readChat(t.id) }.getOrDefault(emptyList())
             AgentKind.LOCAL -> emptyList()
             AgentKind.DSH -> dshBackends[t.id]?.messages?.value?.takeIf { it.isNotEmpty() } ?: runCatching { JarvisController.readChat(t.id) }.getOrDefault(emptyList())
             AgentKind.CLAUDE -> claudeBackends[t.id]?.messages?.value?.takeIf { it.isNotEmpty() } ?: runCatching { JarvisController.readChat(t.id) }.getOrDefault(emptyList())
@@ -518,6 +522,7 @@ object JarvisTasks {
     }
 
     private fun isRunningNow(t: Task): Boolean = when (t.agent) {
+        AgentKind.GEMINI -> vm.geminiBackend.conversations.value.any { it.id == t.id && it.isRunning }
         AgentKind.LOCAL -> false
         AgentKind.DSH -> dshBackends[t.id]?.isCurrentChatActivelyRunning?.value == true ||
             (vm.currentConversation.value?.id == t.id && vm.dshBackend.isCurrentChatActivelyRunning.value) ||
@@ -563,6 +568,7 @@ object JarvisTasks {
         var error: String? = null
         val sig: String
         when (t.agent) {
+            AgentKind.GEMINI -> { running = vm.geminiBackend.conversations.value.any { it.id == t.id && it.isRunning }; sig = "" }
             AgentKind.LOCAL -> { running = false; sig = "" }
             AgentKind.DSH -> {
                 val b = ensureDshBackend(t.id)

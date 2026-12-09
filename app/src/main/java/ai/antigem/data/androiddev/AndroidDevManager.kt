@@ -159,7 +159,10 @@ object AndroidDevManager {
         /** APKs the test builds made, by framework key. */
         val testApks: Map<String, String> = emptyMap(),
         val pluginInstalled: Boolean = false,
-        val pluginVersion: String? = null
+        val pluginVersion: String? = null,
+        /** The last workspace project APK built here (debug-signed), and the project it came from. */
+        val projectApk: String? = null,
+        val projectApkProject: String? = null
     ) {
         val filesReady: Boolean get() = filesVersion != null
         val busy: Boolean get() = task != null
@@ -462,10 +465,96 @@ object AndroidDevManager {
     }
 
     /**
+     * One-tap APK for the open workspace project: detects an Android Gradle project (settings.gradle + an app
+     * module with the Android application plugin), builds it with `adev ./gradlew assembleDebug` (the debug build
+     * is signed with the project's debug key), and remembers the newest APK for Install / Share. Release signing
+     * is deliberately not faked here: it needs the user's own keystore configured in the project.
+     */
+    fun buildProjectApk(projectPath: String) = runTask("project-apk") {
+        val path = projectPath.trim()
+        if (path.isBlank()) {
+            report(L.androiddev.manager.openAnAndroidProjectFirst, isError = true)
+            return@runTask
+        }
+        if (!_state.value.ready(Framework.KOTLIN)) {
+            report(L.androiddev.manager.installTheAndroidToolsFirst, isError = true)
+            return@runTask
+        }
+        _state.update { it.copy(progress = L.androiddev.manager.buildingTheProjectApk) }
+        appendLog("$ adev ./gradlew assembleDebug --console=plain   ($path)")
+        val apk = ChrootSetup.install()?.let { buildProjectApkInChroot(it, path) } ?: buildProjectApkLocal(path)
+        if (apk != null) {
+            _state.update { it.copy(projectApk = apk, projectApkProject = path) }
+            report(L.androiddev.manager.debugSignedApkBuilt(apk))
+        }
+    }
+
+    private fun isAndroidGradleProject(dir: File): Boolean {
+        val settings = listOf("settings.gradle.kts", "settings.gradle").any { File(dir, it).isFile }
+        val appGradle = listOf("app/build.gradle.kts", "app/build.gradle")
+            .map { File(dir, it) }.firstOrNull { it.isFile } ?: return false
+        val text = runCatching { appGradle.readText() }.getOrDefault("")
+        return settings && (text.contains("com.android.application") || text.contains("android {") ||
+            Regex("applicationId\\s*=?\\s*[\"']").containsMatchIn(text))
+    }
+
+    private suspend fun buildProjectApkLocal(path: String): String? {
+        val dir = File(path)
+        if (!dir.isDirectory || !isAndroidGradleProject(dir)) {
+            report(L.androiddev.manager.notAnAndroidGradleProject, isError = true)
+            return null
+        }
+        val command = "echo \$\$ > '${pidFile.absolutePath}'; exec adev ./gradlew assembleDebug --console=plain < /dev/null"
+        val result = LocalEnvironmentManager.executeCommand(
+            command, appContext, workingDir = path, timeoutSeconds = 3600,
+            onOutputLine = { line -> if (line.isNotBlank()) appendLog(line.trimEnd()) }
+        )
+        if (result.exitCode != 0) {
+            report(L.androiddev.manager.theApkBuildFailed(result.exitCode), isError = true)
+            return null
+        }
+        val apk = File(dir, "app/build/outputs/apk/debug").walkTopDown()
+            .filter { it.isFile && it.extension.equals("apk", ignoreCase = true) }
+            .maxByOrNull { it.lastModified() }
+        if (apk == null) report(L.androiddev.manager.theBuildMadeNoApk, isError = true)
+        return apk?.absolutePath
+    }
+
+    private suspend fun buildProjectApkInChroot(install: ChrootInstall, path: String): String? {
+        val q = ChrootSetup.quote(path)
+        val script = "cd $q || exit 2\n" +
+            "{ [ -f settings.gradle.kts ] || [ -f settings.gradle ]; } || exit 3\n" +
+            "grep -Eq 'com\\.android\\.application|android[[:space:]]*\\{|applicationId' app/build.gradle.kts app/build.gradle 2>/dev/null || exit 3\n" +
+            "adev ./gradlew assembleDebug --console=plain || exit \$?\n" +
+            "apk=\$(find app/build/outputs/apk/debug -name '*.apk' -type f -printf '%T@ %p\\n' 2>/dev/null | sort -nr | head -n 1 | cut -d' ' -f2-)\n" +
+            "[ -n \"\$apk\" ] || exit 4\n" +
+            "printf 'IDM_APK=%s/%s\\n' \"\$PWD\" \"\$apk\""
+        val r = ChrootSetup.asUser(appContext, install, script, timeoutMs = 3_600_000L) { line ->
+            if (line.isNotBlank() && !line.startsWith("IDM_APK=")) appendLog(line.trimEnd())
+        }
+        if (!r.ok) {
+            report(
+                if (r.exitCode == 3) L.androiddev.manager.notAnAndroidGradleProject
+                else L.androiddev.manager.theApkBuildFailed(r.exitCode),
+                isError = true
+            )
+            return null
+        }
+        val apk = r.out.lastOrNull { it.startsWith("IDM_APK=") }?.removePrefix("IDM_APK=")
+        if (apk.isNullOrBlank()) report(L.androiddev.manager.theBuildMadeNoApk, isError = true)
+        return apk?.takeIf { it.isNotBlank() }
+    }
+
+    /** Shares a built APK through Android's share sheet (a chroot APK is copied out first, like [installApk]). */
+    fun shareApk(path: String) = openApk(path, share = true)
+
+    /**
      * Opens Android's package installer for a built APK; first asks for "install unknown apps" when not allowed yet.
      * An APK in the Ubuntu chroot is copied out into the app's cache first (the app cannot read the chroot).
      */
-    fun installApk(path: String) {
+    fun installApk(path: String) = openApk(path, share = false)
+
+    private fun openApk(path: String, share: Boolean) {
         val chroot = ChrootSetup.install()
         if (chroot != null) {
             scope.launch {
@@ -475,14 +564,14 @@ object AndroidDevManager {
                     report(L.androiddev.manager.couldNotCopyTheApkOut(r.message()), isError = true)
                     return@launch
                 }
-                withContext(Dispatchers.Main) { openInstaller(dest.absolutePath) }
+                withContext(Dispatchers.Main) { openInstaller(dest.absolutePath, share) }
             }
             return
         }
-        openInstaller(path)
+        openInstaller(path, share)
     }
 
-    private fun openInstaller(path: String) {
+    private fun openInstaller(path: String, share: Boolean = false) {
         val ctx = appContext
         runCatching {
             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O && !ctx.packageManager.canRequestPackageInstalls()) {
@@ -494,10 +583,19 @@ object AndroidDevManager {
                 return
             }
             val uri = androidx.core.content.FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", File(path))
-            ctx.startActivity(
+            val intent = if (share) {
+                android.content.Intent(android.content.Intent.ACTION_SEND)
+                    .setType("application/vnd.android.package-archive")
+                    .putExtra(android.content.Intent.EXTRA_STREAM, uri)
+                    .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } else {
                 android.content.Intent(android.content.Intent.ACTION_VIEW)
                     .setDataAndType(uri, "application/vnd.android.package-archive")
-                    .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                    .addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            ctx.startActivity(
+                (if (share) android.content.Intent.createChooser(intent, File(path).name) else intent)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
             )
         }.onFailure { report(L.androiddev.manager.couldNotOpenTheInstallerMessage(it.message), isError = true) }
     }

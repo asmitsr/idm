@@ -31,6 +31,7 @@ import ai.antigem.data.adb.AdbConnectManager
 import ai.antigem.data.androiddev.AndroidDevManager
 import ai.antigem.data.androiddev.AndroidDevManager.Component
 import ai.antigem.data.androiddev.AndroidDevManager.Framework
+import ai.antigem.data.daemon.IdeDaemonManager
 import ai.antigem.theme.QuotaGreen
 import ai.antigem.ui.components.bouncyVerticalScroll
 import ai.antigem.ui.components.mergedIntoRow
@@ -150,6 +151,33 @@ fun AndroidDevScreen(
                 if (state.task?.startsWith("test-") == true || state.logTask?.startsWith("test-") == true) {
                     TaskOutput(state, state.task ?: state.logTask!!)
                 }
+            }
+        }
+
+        // The open workspace project, built as a debug-signed APK in one tap
+        SearchableSetting(SettingsSection.ANDROID_DEV, L.settings.androidDev.buildMyApp, hint = L.settings.androidDev.buildMyAppHint, keywords = "apk build project gradle signed debug share") {
+            DevInfoCard(L.settings.androidDev.buildMyApp, cardBg, cardBorder) {
+                Hint(L.settings.androidDev.buildMyAppHint)
+                val project by IdeDaemonManager.activeProject.collectAsState()
+                val path = project?.path.orEmpty()
+                if (path.isBlank()) {
+                    Hint(L.settings.androidDev.openAnAndroidProjectFirst)
+                } else {
+                    Mono(project?.name?.takeIf { it.isNotBlank() } ?: path)
+                    if (!state.ready(Framework.KOTLIN)) Hint(L.settings.androidDev.installItFirst)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(enabled = !busy && state.ready(Framework.KOTLIN), onClick = { AndroidDevManager.buildProjectApk(path) }) {
+                            Text(if (state.task == "project-apk") L.settings.androidDev.building else L.settings.androidDev.buildApk)
+                        }
+                        val apk = state.projectApk?.takeIf { state.projectApkProject == path }
+                        if (apk != null) {
+                            OutlinedButton(enabled = !busy, onClick = { AndroidDevManager.installApk(apk) }) { Text(L.common.install) }
+                            OutlinedButton(enabled = !busy, onClick = { AndroidDevManager.shareApk(apk) }) { Text(L.common.share) }
+                        }
+                    }
+                    state.projectApk?.takeIf { state.projectApkProject == path }?.let { Mono(it) }
+                }
+                TaskOutput(state, "project-apk")
             }
         }
 

@@ -106,6 +106,29 @@ object FirstSetup {
         _done.value = true
     }
 
+    /**
+     * Developer options: the setup opens again on its first page, its answers starting as the app is now
+     * ([agents], [gemmy], the Terminal icon), so going through it unchanged keeps everything.
+     */
+    fun replay(agents: Set<AgentKind>, gemmy: Boolean, terminalIcon: Boolean, terminalStyle: String) {
+        val p = prefs ?: return
+        p.edit()
+            .putStringSet(KEY_AGENTS, agents.map { it.name }.toSet())
+            .putBoolean(KEY_GEMMY, gemmy)
+            .putBoolean(KEY_TERMINAL_ICON, terminalIcon)
+            .putString(KEY_TERMINAL_STYLE, terminalStyle)
+            .remove(KEY_STEP)
+            .putBoolean(KEY_DONE, false)
+            .commit()
+        _done.value = false
+    }
+
+    /** Developer options: the menu button's tip shows again. */
+    fun showMenuTipAgain() {
+        prefs?.edit()?.putBoolean(KEY_MENU_TIP, true)?.apply()
+        _menuTip.value = true
+    }
+
     fun dismissMenuTip() {
         if (!_menuTip.value) return
         _menuTip.value = false

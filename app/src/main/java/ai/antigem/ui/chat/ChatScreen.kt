@@ -351,7 +351,7 @@ private fun BoxScope.ChatJumpButton(
                 .size(38.dp)
                 .graphicsLayer { alpha = buttonAlpha }
                 .clip(CircleShape)
-                .clickable(role = Role.Button) { onJump() },
+                .clickable(role = Role.Button) { onJump(showUpArrow) },
             shape = CircleShape,
             color = MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp).copy(alpha = config.defaultOpacity),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
@@ -361,8 +361,8 @@ private fun BoxScope.ChatJumpButton(
                 modifier = Modifier.fillMaxSize()
             ) {
                 Icon(
-                    imageVector = Icons.Default.ArrowDownward,
-                    contentDescription = L.chat.screen.jumpToBottom,
+                    imageVector = if (showUpArrow) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
+                    contentDescription = if (showUpArrow) L.chat.screen.jumpToTop else L.chat.screen.jumpToBottom,
                     tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
                     modifier = Modifier.size(20.dp)
                 )
@@ -1474,6 +1474,11 @@ fun ChatScreen(
     }
     val isAtBottom by isAtBottomState
 
+    // The rows, the list and "at bottom" as they are right now, for the link handler made once below
+    val linkRows by rememberUpdatedState(feedItems)
+    val linkListState by rememberUpdatedState(listState)
+    val linkAtBottomState by rememberUpdatedState(isAtBottomState)
+
     // The rows' messages as they are right now, for an action that runs on a tap (editing a prompt): read when tapped,
     // so that action is made once and doesn't change on every update
     val latestRowMessages by rememberUpdatedState(rowMessages)
@@ -1488,6 +1493,13 @@ fun ChatScreen(
         }.collect { readingOlder.value = it }
     }
 
+    val isAtTop by remember(listState) {
+        derivedStateOf {
+            listState.firstVisibleItemIndex == 0 && listState.firstVisibleItemScrollOffset == 0
+        }
+    }
+    var scrollDirection by remember { mutableStateOf(ScrollDirection.DOWN) }
+    var showScrollButton by remember { mutableStateOf(false) }
     var shouldAutoScroll by remember(convKey) { mutableStateOf(true) }
     var isUserDragging by remember { mutableStateOf(false) }
 
@@ -1572,6 +1584,7 @@ fun ChatScreen(
             Triple(listState.isScrollInProgress, listState.firstVisibleItemIndex, listState.firstVisibleItemScrollOffset)
         }.collect { (isScrolling, currentIndex, currentOffset) ->
             if (isScrolling && !isKeyboardAnimating) {
+                showScrollButton = true
                 val newDir = if (currentIndex < prevIdx || (currentIndex == prevIdx && currentOffset < prevOff)) {
                     ScrollDirection.UP
                 } else if (currentIndex > prevIdx || (currentIndex == prevIdx && currentOffset > prevOff)) {
@@ -1580,6 +1593,9 @@ fun ChatScreen(
 
                 // ONLY disable auto-scroll if the USER is actively dragging/swiping upwards; with TalkBack on, any upward
                 // scroll is the user's (TalkBack moves the list without a drag; following the tail only scrolls down)
+                if (newDir != null && newDir != scrollDirection) {
+                    scrollDirection = newDir
+                }
                 if ((isUserDragging || talkBackScrolls) && newDir == ScrollDirection.UP) {
                     shouldAutoScroll = false
                 }
@@ -1595,6 +1611,16 @@ fun ChatScreen(
         snapshotFlow { isAtBottomState.value }.collect { atBottom ->
             if (atBottom) {
                 shouldAutoScroll = true
+            }
+        }
+    }
+
+    // Hide scroll button after scroll stops (a new scroll cancels the wait)
+    LaunchedEffect(listState) {
+        snapshotFlow { listState.isScrollInProgress }.collectLatest { scrolling ->
+            if (!scrolling && showScrollButton) {
+                delay(4000)
+                showScrollButton = false
             }
         }
     }

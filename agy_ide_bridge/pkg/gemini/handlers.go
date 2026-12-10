@@ -276,6 +276,9 @@ func (m *Manager) prompt(ctx context.Context, chatID, text string) error {
 			return true
 		})
 	}
+	if err == nil && answer == "" && thought.Len() == 0 && len(tools) == 0 {
+		err = errors.New("Gemini CLI returned an empty reply (check the API key, model and quota in Settings)")
+	}
 	m.publishDone(chatID, stopReason, err)
 	return err
 }

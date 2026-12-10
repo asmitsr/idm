@@ -541,11 +541,24 @@ func (m *Manager) start() (*process, error) {
 	}
 	_ = json.Unmarshal(info, &init)
 	p.canLoad = init.AgentCapabilities.LoadSession
-	// With an API key in the environment the CLI authenticates itself; ACP authenticate is only
-	// tried when the CLI advertises a method and no key is set (its own cached sign-in).
-	if cfg.APIKey == "" && len(init.AuthMethods) > 0 {
-		if _, err := m.call(ctx, p, "authenticate", map[string]interface{}{"methodId": init.AuthMethods[0].ID}); err != nil {
+	// ACP authenticate must run up front: with a key set, pick the advertised API-key method
+	// (a stale cached sign-in otherwise outranks GEMINI_API_KEY and turns fail silently);
+	// without a key, try the first advertised method (its own cached sign-in).
+	if len(init.AuthMethods) > 0 {
+		methodID := init.AuthMethods[0].ID
+		if cfg.APIKey != "" {
+			for _, am := range init.AuthMethods {
+				if strings.Contains(strings.ToLower(am.ID+" "+am.Name), "api") {
+					methodID = am.ID
+					break
+				}
+			}
+		}
+		if _, err := m.call(ctx, p, "authenticate", map[string]interface{}{"methodId": methodID}); err != nil {
 			m.addLog("authenticate: " + err.Error())
+			if cfg.APIKey != "" {
+				return nil, fmt.Errorf("Gemini CLI authentication failed (check the API key in Settings): %w", err)
+			}
 		}
 	}
 	m.addLog("Gemini CLI ready")

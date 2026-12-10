@@ -24,12 +24,13 @@ import ai.antigem.ui.browser.PluginRepo
 import ai.antigem.ui.browser.PluginRepositories
 import ai.antigem.ui.browser.PluginVersions
 import ai.antigem.ui.browser.RepoPlugin
+import ai.antigem.ui.browser.RepoPluginDetails
 import kotlinx.coroutines.launch
 import ai.antigem.i18n.L
 import ai.antigem.ui.settings.search.searchableSetting
 
 /**
- * Settings → Custom AntiGem Plugins → Repositories: GitHub repositories of plugin folders, their plugins with
+ * Settings → Custom IDM Plugins → Repositories: GitHub repositories of plugin folders, their plugins with
  * install/update status, and the guide for hosting one. [runOperation]'s result is shown as a notice.
  */
 @Composable
@@ -39,22 +40,25 @@ fun PluginRepositoriesTab(busy: Boolean, runOperation: (suspend () -> String?) -
     var input by remember { mutableStateOf("") }
     var addError by remember { mutableStateOf<String?>(null) }
     var guide by remember { mutableStateOf<String?>(null) }
-    // A new install whose default folder name is taken waits here for another name
-    var pending by remember { mutableStateOf<Pair<PluginRepo, RepoPlugin>?>(null) }
+    // A new install whose default folder name is taken waits here for another name (with what the user approved)
+    var pending by remember { mutableStateOf<Triple<PluginRepo, RepoPlugin, RepoPluginDetails>?>(null) }
     var folder by remember { mutableStateOf("") }
+    // The plugin whose details dialog is open; askFirst: opened by Install/Update rather than View
+    var details by remember { mutableStateOf<Triple<PluginRepo, RepoPlugin, Boolean>?>(null) }
 
-    fun install(repo: PluginRepo, plugin: RepoPlugin, name: String) = runOperation {
-        val installed = PluginRepositories.install(repo, plugin, name, updateId = null)
+    fun install(repo: PluginRepo, plugin: RepoPlugin, name: String, shown: RepoPluginDetails) = runOperation {
+        val installed = PluginRepositories.install(repo, plugin, name, updateId = null, shown = shown)
         L.settings.pluginRepositoriesTab.installedFoldernameLabelFromLabel2(installed.folderName, PluginVersions.label(installed.version), repo.label)
     }
-    fun installOrUpdate(repo: PluginRepo, plugin: RepoPlugin) {
+    // runs after the user saw and approved the plugin's details ([shown]) in PluginDetailsDialog
+    fun installOrUpdate(repo: PluginRepo, plugin: RepoPlugin, shown: RepoPluginDetails) {
         val installed = PluginRepositories.installedFor(repo, plugin)
         if (installed != null) runOperation {
-            val updated = PluginRepositories.install(repo, plugin, installed.folderName, installed.id)
+            val updated = PluginRepositories.install(repo, plugin, installed.folderName, installed.id, shown = shown)
             "Updated ${updated.folderName}: ${PluginVersions.label(installed.version)} → ${PluginVersions.label(updated.version)}"
         } else {
             val name = plugin.path.substringAfterLast('/').replace(Regex("[^A-Za-z0-9._-]"), "-").trimStart('.', '-', '_').take(64).ifBlank { "plugin" }
-            if (folderTaken(name)) { pending = repo to plugin; folder = freeFolder(name) } else install(repo, plugin, name)
+            if (folderTaken(name)) { pending = Triple(repo, plugin, shown); folder = freeFolder(name) } else install(repo, plugin, name, shown)
         }
     }
 
@@ -104,14 +108,20 @@ fun PluginRepositoriesTab(busy: Boolean, runOperation: (suspend () -> String?) -
                     }
                     PluginRepositories.errors[repo.label]?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall, modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }) }
                     if (listing != null && listing.plugins.isEmpty()) Text(L.settings.pluginRepositoriesTab.thisRepositoryListsNoPlugins, style = MaterialTheme.typography.bodySmall)
-                    listing?.plugins?.forEach { plugin -> RepoPluginRow(repo, plugin, busy) { installOrUpdate(repo, plugin) } }
+                    listing?.plugins?.forEach { plugin ->
+                        RepoPluginRow(repo, plugin, busy, onView = { details = Triple(repo, plugin, false) }, onInstall = { details = Triple(repo, plugin, true) })
+                    }
                 }
             }
         }
     }
 
     guide?.let { MarkdownViewerDialog(L.settings.pluginRepositoriesTab.pluginRepositoryGuide, it, "antigem-plugin-repository.md") { guide = null } }
-    pending?.let { (repo, plugin) ->
+    details?.let { (repo, plugin, askFirst) ->
+        PluginDetailsDialog(repo, plugin, PluginRepositories.installedFor(repo, plugin), askFirst, busy,
+            onInstall = { shown -> details = null; installOrUpdate(repo, plugin, shown) }, onDismiss = { details = null })
+    }
+    pending?.let { (repo, plugin, shown) ->
         val taken = folderTaken(folder)
         AlertDialog(
             onDismissRequest = { pending = null }, title = { Text(L.settings.pluginRepositoriesTab.installName(plugin.name)) },
@@ -120,37 +130,45 @@ fun PluginRepositoriesTab(busy: Boolean, runOperation: (suspend () -> String?) -
                 OutlinedTextField(value = folder, onValueChange = { folder = it }, label = { Text(L.settings.pluginRepositoriesTab.folderName) }, singleLine = true,
                     isError = taken, supportingText = if (taken) {{ Text(L.settings.pluginRepositoriesTab.aPluginAlreadyUsesThisFolder) }} else null)
             } },
-            confirmButton = { TextButton(enabled = folder.isNotBlank() && !taken, onClick = { val name = folder.trim(); pending = null; install(repo, plugin, name) }) { Text(L.common.install) } },
+            confirmButton = { TextButton(enabled = folder.isNotBlank() && !taken, onClick = { val name = folder.trim(); pending = null; install(repo, plugin, name, shown) }) { Text(L.common.install) } },
             dismissButton = { TextButton(onClick = { pending = null }) { Text(L.common.cancel) } }
         )
     }
 }
 
+/** One plugin of a repository: who made it, its install state, and View / Install (both open [PluginDetailsDialog]). */
 @Composable
-private fun RepoPluginRow(repo: PluginRepo, plugin: RepoPlugin, busy: Boolean, onInstall: () -> Unit) {
+private fun RepoPluginRow(repo: PluginRepo, plugin: RepoPlugin, busy: Boolean, onView: () -> Unit, onInstall: () -> Unit) {
     val installed = PluginRepositories.installedFor(repo, plugin)
     val comparison = installed?.let { PluginVersions.compare(plugin.version, it.version) }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        PluginIcon(plugin.iconUrl, 36.dp)
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-            Text("${plugin.name} · ${PluginVersions.label(plugin.version)}", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            // a community plugin: made by someone else, reviewed and listed by this repository, installed from theirs
-            if (plugin.owner.isNotBlank()) Text(L.settings.pluginRepositoriesTab.communityByOwnerFromRepo(plugin.owner, plugin.upstream),
-                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (plugin.description.isNotBlank()) Text(plugin.description, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (installed != null) Text(when {
-                comparison == null -> L.settings.pluginRepositoriesTab.installedLabelAsFoldername(PluginVersions.label(installed.version), installed.folderName)
-                comparison > 0 -> L.settings.pluginRepositoriesTab.updateAvailableLabelLabel2(PluginVersions.label(installed.version), PluginVersions.label(plugin.version))
-                comparison == 0 -> L.settings.pluginRepositoriesTab.installedUpToDate
-                else -> L.settings.pluginRepositoriesTab.installedLabelIsNewerThanThis(PluginVersions.label(installed.version))
-            }, style = MaterialTheme.typography.labelSmall, color = if (comparison != null && comparison > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+    Column {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            PluginIcon(plugin.iconUrl, 36.dp)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Text("${plugin.name} · ${PluginVersions.label(plugin.version)}", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                // a community plugin: made by someone else, reviewed and listed by this repository, installed from theirs
+                if (plugin.owner.isNotBlank()) Text(L.settings.pluginRepositoriesTab.communityByOwnerFromRepo(plugin.owner, plugin.upstream),
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                else if (plugin.author.isNotBlank()) Text(L.settings.pluginRepositoriesTab.byAuthor(plugin.author),
+                    style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (plugin.description.isNotBlank()) Text(plugin.description, style = MaterialTheme.typography.bodySmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (installed != null) Text(when {
+                    comparison == null -> L.settings.pluginRepositoriesTab.installedLabelAsFoldername(PluginVersions.label(installed.version), installed.folderName)
+                    comparison > 0 -> L.settings.pluginRepositoriesTab.updateAvailableLabelLabel2(PluginVersions.label(installed.version), PluginVersions.label(plugin.version))
+                    comparison == 0 -> L.settings.pluginRepositoriesTab.installedUpToDate
+                    else -> L.settings.pluginRepositoriesTab.installedLabelIsNewerThanThis(PluginVersions.label(installed.version))
+                }, style = MaterialTheme.typography.labelSmall, color = if (comparison != null && comparison > 0) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
-        Spacer(Modifier.width(6.dp))
-        when {
-            installed == null -> Button(enabled = !busy, onClick = onInstall, contentPadding = PaddingValues(horizontal = 14.dp)) { Text(L.common.install) }
-            comparison != null && comparison > 0 -> Button(enabled = !busy, onClick = onInstall, contentPadding = PaddingValues(horizontal = 14.dp)) { Text(L.common.update) }
-            else -> TextButton(enabled = !busy, onClick = onInstall) { Text(L.common.reinstall) }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+            TextButton(onClick = onView) { Text(L.settings.pluginRepositoriesTab.view) }
+            Spacer(Modifier.width(6.dp))
+            when {
+                installed == null -> Button(enabled = !busy, onClick = onInstall, contentPadding = PaddingValues(horizontal = 14.dp)) { Text(L.common.install) }
+                comparison != null && comparison > 0 -> Button(enabled = !busy, onClick = onInstall, contentPadding = PaddingValues(horizontal = 14.dp)) { Text(L.common.update) }
+                else -> TextButton(enabled = !busy, onClick = onInstall) { Text(L.common.reinstall) }
+            }
         }
     }
 }

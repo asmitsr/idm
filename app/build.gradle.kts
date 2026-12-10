@@ -561,9 +561,11 @@ tasks.named("preBuild") {
 
 
 // Bundle built-in extensions. The app-owned runtime lives in src/main/assets/browser-runtime.
+// google-flow is no longer shipped: phones that already have it keep their copy (copyAssets never deletes), new
+// installs don't get it. Its source stays in extensions/ for the runtime tests.
 val bundleBrowserExtensions by tasks.registering(Sync::class) {
     from(rootProject.file("extensions")) {
-        exclude("**/test/**", "**/node_modules/**", "**/.storage/**", "**/.antigem-state/**")
+        exclude("**/test/**", "**/node_modules/**", "**/.storage/**", "**/.antigem-state/**", "google-flow/**")
     }
     into(layout.buildDirectory.dir("generated/browserExtensionAssets/browser-extensions"))
 }

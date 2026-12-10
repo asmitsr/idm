@@ -24,6 +24,7 @@ import (
 //	POST /rename {id, folder}
 //	GET  /export?id=          → plugin ZIP
 //	POST /repo/list {repo}    → listing
+//	POST /repo/details {repo, path} → who made it, where from, permissions, tools and skills (details.go)
 //	POST /repo/install {repo, path, folder, update_id, as_new} → {plugin, replaced}
 //	GET  /repo/progress?folder= → {active, phase, bytes_done, bytes_total, files_done, files_total} of that running install
 //	GET  /drafts               → {projects}   (developer MCP drafts in ~/extension-projects)
@@ -164,6 +165,27 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, http.StatusOK, listing)
+	case "/repo/details":
+		var req struct{ Repo, Path string }
+		if !decode(w, r, &req) {
+			return
+		}
+		repo, err := ParseRepo(req.Repo)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		p := strings.Trim(req.Path, "/")
+		if !validPath(p) {
+			fail(w, fmt.Errorf("invalid plugin path %q", req.Path))
+			return
+		}
+		details, err := m.repoDetails(repo, p)
+		if err != nil {
+			fail(w, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, details)
 	case "/commit", "/restore":
 		var req struct{ Folder string }
 		if !decode(w, r, &req) {

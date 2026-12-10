@@ -508,11 +508,15 @@ class BrowserExtensionManager private constructor() {
         activate(PluginBridge.install(context, uri, folderName.trim(), updateId, asNew).plugin, previous)
     } }
 
-    /** Installs or updates folder [path] of a GitHub repository ([repo] as owner/repo[@ref]); the bridge downloads only that folder. */
-    suspend fun installFromRepo(repo: String, path: String, folderName: String, updateId: String?, asNew: Boolean = false): BrowserExtension = withContext(Dispatchers.IO) { extensionMutex.withLock {
+    /**
+     * Installs or updates folder [path] of a GitHub repository ([repo] as owner/repo[@ref]); the bridge downloads only that folder.
+     * [shown] is what the user already approved in the plugin's details dialog: the confirmation after the download is
+     * then skipped, unless the downloaded plugin asks for more than that.
+     */
+    suspend fun installFromRepo(repo: String, path: String, folderName: String, updateId: String?, asNew: Boolean = false, shown: RepoPluginDetails? = null): BrowserExtension = withContext(Dispatchers.IO) { extensionMutex.withLock {
         ensureHost()
         val previous = updateId?.let { id -> extensions.firstOrNull { it.id == id } ?: error("Extension not found") }
-        activate(PluginBridge.repoInstall(repo, path, folderName.trim(), updateId, asNew).plugin, previous)
+        activate(PluginBridge.repoInstall(repo, path, folderName.trim(), updateId, asNew).plugin, previous, shown)
     } }
 
     /** Installs a developer-MCP draft ([projectId]) or a local ZIP ([zipPath]) through the bridge, then loads it. */
@@ -532,12 +536,26 @@ class BrowserExtensionManager private constructor() {
         }.filter { it.isNotBlank() }.distinct().take(12)
     }.getOrDefault(emptyList())
 
+    /** The manifest's host_permissions (its manifest, when its folder is on this phone). */
+    private fun hostPermissions(p: BrowserExtension): List<String> = runCatching {
+        val hosts = JSONObject(File(p.dirPath, "manifest.json").readText()).optJSONArray("host_permissions") ?: return@runCatching emptyList<String>()
+        (0 until hosts.length()).map { hosts.optString(it) }.filter { it.isNotBlank() }
+    }.getOrDefault(emptyList())
+
+    /** The placed plugin is the one the user approved in its details dialog and asks for nothing more than it showed. */
+    private fun approvedInDialog(installed: BrowserExtension, shown: RepoPluginDetails?): Boolean {
+        if (shown == null || shown.id != installed.id || shown.version != installed.version) return false
+        return shown.permissions.containsAll(installed.permissions) && shown.hostPermissions.containsAll(hostPermissions(installed)) &&
+            shown.sites.containsAll(contentScriptSites(installed))
+    }
+
     /** Loads a plugin the bridge just placed; if it fails to start, the bridge puts the previous files back. */
-    private suspend fun activate(installed: BrowserExtension, previous: BrowserExtension?): BrowserExtension {
+    private suspend fun activate(installed: BrowserExtension, previous: BrowserExtension?, shown: RepoPluginDetails? = null): BrowserExtension {
         // every install and update (Settings, a repository, an agent through the developer MCP) says what the plugin
-        // gets and needs the user's OK before it loads: a plugin runs with AntiGem's full access. No: files put back.
+        // gets and needs the user's OK before it loads: a plugin runs with IDM's full access. No: files put back.
+        // A repository install the user already approved in the details dialog (same plugin, nothing more) isn't asked twice.
         val ctx = appContext
-        if (ctx != null) {
+        if (ctx != null && !approvedInDialog(installed, shown)) {
             val perms = installed.permissions.joinToString(", ").ifBlank { L.browser.extensionManager.nothingExtra }
             val message = buildString {
                 append(L.browser.extensionManager.nameVersionRunsCodeWithAntigems(installed.name, installed.version, perms))

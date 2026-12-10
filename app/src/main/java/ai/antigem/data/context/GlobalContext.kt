@@ -134,6 +134,9 @@ object GlobalContext {
 
     /** The built-in context for the current setup (Settings shows exactly this). [h]: the heading level of its sections. */
     fun builtInText(h: String = "##"): String = buildString {
+        append("$h About IDM (answer from this, never explore with tools)\n")
+        append("- IDM is an Android IDE app by the IDM team: it runs coding agents (Claude Code, OpenCode, Codex, Gemini CLI and others) on the phone, with a terminal, code editor, Skills/Plugins Hub, Bangla voice and an on-phone APK builder. If asked what IDM is or who made it, answer exactly that in one or two sentences, with no tool calls.\n")
+        append("- Simple questions (greetings, identity, short facts you already know): answer directly at once. Do not use tools, do not explore files, do not over-think.\n\n")
         append("$h Where you run\n")
         when (runPlace) {
             RunPlace.ANTIGEM -> {

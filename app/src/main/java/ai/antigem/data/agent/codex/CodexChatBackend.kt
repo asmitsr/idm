@@ -102,7 +102,9 @@ class CodexChatBackend(
     /** Model and effort picked in this backend become the defaults for new chats (false for Jarvis' own chats). */
     private val rememberChoices: Boolean = true,
     /** Codex's questions are answered empty at once (a chat nobody looks at: Jarvis asks through jarvis_ask instead). */
-    private val skipQuestions: Boolean = false
+    private val skipQuestions: Boolean = false,
+    /** Big tool outputs of a loaded history come as previews, read whole when their card is opened (the chat screen's chats only). */
+    private val toolPreviews: Boolean = false
 ) : AgentChatBackend {
 
     override val kind = AgentKind.CODEX
@@ -227,7 +229,73 @@ class CodexChatBackend(
     private val olderNotLoaded: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     /** Whether the chat [id] has older turns than the ones loaded (read by the prompt list when it opens). */
-    fun hasOlderHistory(id: String): Boolean = id in olderNotLoaded
+    override fun hasOlderHistory(id: String): Boolean = id in olderNotLoaded
+
+    /** About how many chars of a chat's newest turns are loaded (absent: [PAGE_CHARS]); [loadOlder] raises it. */
+    private val charsWanted = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    @Volatile private var loadingOlder = false
+
+    override fun trimToNewest() {
+        val id = wantedId ?: return
+        if (loadingOlder || transcript.isTurnActive || _messages.value.size <= TRIM_MESSAGES) return
+        loadingOlder = true
+        backendScope.launch(worker) {
+            try {
+                if (attachedId != id || transcript.isTurnActive) return@launch
+                charsWanted.remove(id)
+                reload(id)
+            } finally {
+                loadingOlder = false
+            }
+        }
+    }
+
+    /** Cards whose full item is being read (each once at a time). */
+    private val detailsLoading: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    override fun requestToolDetail(toolCall: ToolCall) {
+        if (!toolPreviews || !toolCall.detailPending) return
+        val id = wantedId ?: return
+        if (!detailsLoading.add(toolCall.id)) return
+        backendScope.launch(worker) {
+            try {
+                if (attachedId != id) return@launch
+                val (turnId, itemId) = transcript.itemOf(toolCall.id) ?: return@launch
+                // the turn's items in full (Codex's own call; no preview), up to the one opened
+                var cursor: String? = null
+                var pages = 0
+                do {
+                    val page = client.rpc("thread/items/list", buildJsonObject {
+                        put("threadId", id); put("turnId", turnId); put("limit", 50)
+                        cursor?.let { put("cursor", it) }
+                    }).getOrNull()?.obj() ?: return@launch
+                    val full = page.a("data").orEmpty().mapNotNull { it.obj()?.o("item") }.firstOrNull { it.str("id") == itemId }
+                    if (full != null) {
+                        if (attachedId == id && transcript.applyFullItem(turnId, full)) emitNow()
+                        return@launch
+                    }
+                    cursor = page.str("nextCursor")
+                } while (cursor != null && ++pages < 20)
+            } finally {
+                detailsLoading.remove(toolCall.id)
+            }
+        }
+    }
+
+    override fun loadOlder() {
+        val id = wantedId ?: return
+        if (id !in olderNotLoaded || loadingOlder) return
+        loadingOlder = true
+        backendScope.launch(worker) {
+            try {
+                if (attachedId != id) return@launch
+                charsWanted[id] = (charsWanted[id] ?: PAGE_CHARS) + PAGE_CHARS
+                reload(id)
+            } finally {
+                loadingOlder = false
+            }
+        }
+    }
     /**
      * The chat the screen asked for last, set at once on the caller's thread. The worker catches up later: a slower load
      * of a chat opened before must not show its result (or end the loading state) for the chat opened after it.
@@ -750,6 +818,8 @@ class CodexChatBackend(
         if (conv.modelId.isNotBlank()) { _selectedModelId.value = conv.modelId; syncEfforts() }
         _planMode.value = false
         wantedId = id
+        // opened again: its newest turns only, as on a first open
+        charsWanted.remove(id)
         _conversationError.value = null
         _isLoadingConversation.value = true
         _pendingApprovals.value = emptyList()
@@ -794,14 +864,23 @@ class CodexChatBackend(
         var cursor: String? = null
         var pages = 0
         var merge = false
+        // a long chat opens on its newest whole turns, about PAGE_CHARS of them (at least one); the screen asks for older
+        // ones (loadOlder) as it is scrolled up. Turns are asked a few at first, then twice as many each time.
+        val wanted = charsWanted[id] ?: PAGE_CHARS
+        var size = 0
+        var step = FIRST_TURNS
         do {
-            val page = client.rpc("thread/turns/list", buildJsonObject {
-                put("threadId", id); put("limit", 30); put("itemsView", "full"); put("sortDirection", "desc")
+            // (not after a reply: the card of the turn just shown stays whole)
+            val (pageJson, chars) = client.rpcSized("thread/turns/list", buildJsonObject {
+                put("threadId", id); put("limit", step); put("itemsView", "full"); put("sortDirection", "desc")
                 cursor?.let { put("cursor", it) }
-            }).getOrElse { e ->
+            }, preview = toolPreviews && !latestOnly).getOrElse { e ->
                 if (attachedId == id) _conversationError.value = L.agent.codexChatBackend.couldNotLoadThisChatMessage(e.message)
                 return
-            }.obj()
+            }
+            val page = pageJson.obj()
+            size += chars
+            step = (step * 2).coerceAtMost(TURN_PAGE)
             val pageTurns = page.a("data").orEmpty().mapNotNull { it.obj() }
             turns.addAll(pageTurns)
             cursor = page.str("nextCursor")
@@ -810,7 +889,8 @@ class CodexChatBackend(
                 merge = true
                 break
             }
-        } while (cursor != null && ++pages < 4)
+            pages++
+        } while (cursor != null && size < wanted)
         if (attachedId != id) return
         val active = read.o("status").str("type") == "active"
         // a turn started while this was loading: the snapshot is older than what is on screen, its end reloads again
@@ -824,6 +904,7 @@ class CodexChatBackend(
             // the loop stopped at its page limit with pages left: older turns were not read
             if (cursor != null) olderNotLoaded.add(id) else olderNotLoaded.remove(id)
         }
+        ai.antigem.ui.chat.ChatPerf.mark("history applied", "turns=${turns.size} pages=$pages merge=$merge", id)
         meta?.let { transcript.applyMeta(it) }
         if (restoreChoices) {
             // the picker shows what the chat last ran on: its newest turn's model and effort (the thread's own setting
@@ -1873,7 +1954,7 @@ class CodexChatBackend(
         val question = mine.firstOrNull { it.isQuestion }?.let { q ->
             CodexTranscript.Question(q.key, q.turnId, q.params.a("questions").orEmpty().mapNotNull { it.obj() })
         }
-        _messages.value = transcript.toChatMessages(id, awaiting, question)
+        _messages.value = ai.antigem.ui.chat.ChatPerf.emit { transcript.toChatMessages(id, awaiting, question) }
         _pendingApprovals.value = mine.filter { !it.isQuestion }
         _isStreaming.value = transcript.isTurnActive
         _lastPlan.value = if (transcript.isTurnActive) null else transcript.lastPlan
@@ -1900,6 +1981,13 @@ class CodexChatBackend(
     private fun workspacePath(conv: Conversation): String? = conv.workspaceUri.removePrefix("file://").takeIf { it.startsWith("/") }
 
     companion object {
+        /** About how many chars of whole turns a chat opens with, and how many more each [loadOlder] adds. */
+        private const val PAGE_CHARS = 400_000
+        /** Turns asked in the first `thread/turns/list` call of a load (then twice as many each call, up to [TURN_PAGE]). */
+        private const val FIRST_TURNS = 3
+        private const val TURN_PAGE = 30
+        /** Messages of the open chat above which [trimToNewest] goes back to its newest turns. */
+        private const val TRIM_MESSAGES = 80
         private const val TAG = "CodexBackend"
         /** Live copies kept of chats replying while not on screen. */
         private const val MAX_SHADOWS = 12

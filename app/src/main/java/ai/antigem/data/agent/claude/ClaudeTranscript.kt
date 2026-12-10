@@ -78,6 +78,8 @@ class ClaudeTranscript {
     private class SummaryTurn(val id: String, val text: String) : Turn()
 
     private class AssistantTurn(val id: String) : Turn() {
+        /** When this transcript made the reply (its time when no row of it carries one). */
+        val madeAt = System.currentTimeMillis()
         val parts = mutableListOf<Part>()
         val partByKey = HashMap<String, Part>()
         val blockCounts = HashMap<String, Int>()
@@ -124,6 +126,8 @@ class ClaudeTranscript {
         /** A Read: the number of its first line, and " (lines a-b)" when only a part of the file was read. */
         var firstLine: Int? = null
         var lineRange: String = ""
+        /** [output] was made from a preview of the result (big outputs come cut in a history page): opening the card reads it whole. */
+        var detailPending = false
         /** How the background task this call started ended (from its task notification). */
         var backgroundResult: String? = null
         /** A Write that made a new file (its result says type "create"). */
@@ -279,6 +283,32 @@ class ClaudeTranscript {
 
     /** Applies one transcript entry from `/history`. */
     fun applyHistory(entry: JsonObject) {
+        // the bridge cut this line's big tool results to previews (see applyFullResult)
+        previewLine = entry["antigem_full_size"] != null
+        try {
+            applyEntry(entry)
+        } finally {
+            previewLine = false
+        }
+    }
+
+    /** The history line being applied carries previews of its tool results. */
+    private var previewLine = false
+
+    /**
+     * [entry] is a tool result line in full, read when a card whose result came as a preview was opened: its tools'
+     * outputs are made again from it, as when the line was first read. Nothing else of the chat moves.
+     */
+    fun applyFullResult(entry: JsonObject) {
+        entry["uuid"]?.jsonPrimitive?.contentOrNull?.let { seenUuids.remove(it) }
+        val keepLast = lastEventUuid
+        val keepSkill = skillResult
+        applyEntry(entry)
+        lastEventUuid = keepLast
+        skillResult = keepSkill
+    }
+
+    private fun applyEntry(entry: JsonObject) {
         when (entry["type"]?.jsonPrimitive?.contentOrNull) {
             "assistant" -> onAssistant(decode(entry) ?: return)
             "user" -> onUser(decode(entry) ?: return, live = false)
@@ -727,6 +757,7 @@ class ClaudeTranscript {
         // a call your mode or settings simply allowed says nothing new on every card: only the other answers show
         permission?.takeUnless { isRoutinePermission(it) }?.let { tool.permission = permissionText(it) }
         tool.output = toolOutput(tool, text, structured)
+        tool.detailPending = previewLine
         if (tool.name == "Read" && !isError && tool.images.isEmpty()) readLines(tool, structured as? JsonObject)
         // the output is made: keep only the small fields the card still shows (a Write's whole file, an Edit's old and
         // new text are not kept for the rest of the chat)
@@ -845,7 +876,8 @@ class ClaudeTranscript {
                 role = MessageRole.USER,
                 content = turn.text,
                 attachments = turn.attachments,
-                stepIndex = turn.stepIndex,
+                // (no stepIndex: Claude's counter starts at the loaded page, so it would change with every page size and
+                // the same message would never look the same again; nothing reads it for Claude)
                 createdAt = turn.createdAt
             )
             is AssistantTurn -> assistantMessage(turn)
@@ -918,7 +950,9 @@ class ClaudeTranscript {
             toolCalls = toolCalls,
             isStreaming = turn.isStreaming,
             tokenUsage = if (turn.isStreaming) null else usage,
-            modelId = turn.model
+            modelId = turn.model,
+            // the reply's own time (its first row), the same on every load: not the moment the message object was made
+            createdAt = turn.firstAt ?: turn.madeAt
         )
     }
 
@@ -952,7 +986,7 @@ class ClaudeTranscript {
             output = shownOutput,
             exitCode = exitCode,
             durationMs = durationMs,
-            stepIndex = stepIndex,
+            // (no stepIndex, as for the prompts: an opened card is remembered by its tool id, which never changes)
             interactionType = "claude",
             questionnaire = if (name == "AskUserQuestion") questionnaireFrom(obj) else null,
             images = images,
@@ -960,7 +994,8 @@ class ClaudeTranscript {
             linkedConversationId = linkedConversationId,
             permission = permission,
             filePath = toolPath(name, obj),
-            firstLine = firstLine
+            firstLine = firstLine,
+            detailPending = detailPending
         )
     }
 

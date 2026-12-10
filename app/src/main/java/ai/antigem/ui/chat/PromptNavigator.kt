@@ -174,6 +174,8 @@ private fun entriesOf(rows: List<ChatFeedItem>): List<PromptEntry> {
 
 /** Codex and OpenCode load the newest part of a long chat: whether the chat on screen has older prompts not loaded. */
 private fun olderPromptsNotLoaded(): Boolean {
+    // the screen has no rows yet for the chat's older messages (they come as the list is scrolled up)
+    if (FeedWindow.current?.hasAbove == true) return true
     val vm = ChatViewModelHolder.peek() ?: return false
     val conv = vm.currentConversation.value ?: return false
     return when (conv.agent) {

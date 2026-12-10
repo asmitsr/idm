@@ -330,6 +330,58 @@ func (m *Manager) History(id string, maxBytes int64, cut *string) ([]json.RawMes
 type historyPlan struct {
 	path  string
 	lines []historySpan
+	// prompts: indexes in lines of the user prompts (a turn starts at each), for paging (see tail)
+	prompts []int
+	// hasMore: tail left older entries out
+	hasMore bool
+}
+
+// tail keeps the newest whole turns of the plan whose lines take up to maxBytes (at least the newest turn), from the
+// entries before the line at file offset beforeOff (beforeOff < 0: from the end). Entries before the first prompt
+// belong to the oldest page. A page always starts at a prompt.
+func (p *historyPlan) tail(maxBytes, beforeOff int64) {
+	end := len(p.lines)
+	if beforeOff >= 0 {
+		end = 0
+		for end < len(p.lines) && p.lines[end].off < beforeOff {
+			end++
+		}
+	}
+	start := 0
+	turnEnd := end
+	var size int64
+	taken := false
+	for k := len(p.prompts) - 1; k >= 0; k-- {
+		at := p.prompts[k]
+		if at >= end {
+			continue
+		}
+		var turn int64
+		for _, l := range p.lines[at:turnEnd] {
+			turn += l.n
+		}
+		if taken && size+turn > maxBytes {
+			break
+		}
+		start, size, taken, turnEnd = at, size+turn, true, at
+		if size >= maxBytes {
+			break
+		}
+	}
+	// the first prompt reached: what comes before it (the chat's start) comes with it
+	if !taken || (len(p.prompts) > 0 && start == p.prompts[0]) {
+		start = 0
+	}
+	p.hasMore = start > 0
+	p.lines = p.lines[start:end]
+}
+
+// firstOff is the file offset of the first line in the plan (-1: none): the cursor for the next older page.
+func (p *historyPlan) firstOff() int64 {
+	if len(p.lines) == 0 {
+		return -1
+	}
+	return p.lines[0].off
 }
 
 type historySpan struct{ off, n int64 }
@@ -341,6 +393,7 @@ type historyHead struct {
 	ParentUUID  *string `json:"parentUuid"`
 	LogicalUUID *string `json:"logicalParentUuid"`
 	IsSidechain bool    `json:"isSidechain"`
+	IsMeta      bool    `json:"isMeta"`
 }
 
 // planHistory finds the main-chain entries of a session (see History).
@@ -366,6 +419,7 @@ func (m *Manager) planHistory(id string, maxBytes int64, cut *string) (*historyP
 		wanted     bool
 		parent     string
 		toolResult bool
+		prompt     bool
 	}
 	byUUID := map[string]entry{}
 	var order []string
@@ -394,6 +448,8 @@ func (m *Manager) planHistory(id string, maxBytes int64, cut *string) (*historyP
 		if wanted {
 			e.span = historySpan{off: off, n: int64(len(b))}
 			e.toolResult = l.Type == "user" && bytes.Contains(b, []byte(`"tool_result"`))
+			// a turn starts at a prompt: a user line that is not a tool result and not one of Claude's meta lines
+			e.prompt = l.Type == "user" && !e.toolResult && !l.IsMeta
 		}
 		if _, dup := byUUID[l.UUID]; !dup {
 			order = append(order, l.UUID)
@@ -436,6 +492,9 @@ func (m *Manager) planHistory(id string, maxBytes int64, cut *string) (*historyP
 	plan := &historyPlan{path: path}
 	for _, id := range chainIDs {
 		if e := byUUID[id]; e.wanted {
+			if e.prompt {
+				plan.prompts = append(plan.prompts, len(plan.lines))
+			}
 			plan.lines = append(plan.lines, e.span)
 		}
 		for _, sib := range siblingResults[id] {

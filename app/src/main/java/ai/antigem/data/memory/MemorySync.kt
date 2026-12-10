@@ -116,7 +116,8 @@ object MemorySync {
     }
 
     private suspend fun messagesOf(c: Conversation): List<ChatMessage> {
-        if (vm.currentConversation.value?.id == c.id) vm.messages.value.takeIf { it.isNotEmpty() }?.let { return it }
+        // the chat on screen, when all of it is loaded (a long chat opens on its newest part: then read whole below)
+        if (vm.currentConversation.value?.id == c.id && !vm.hasOlderMessages(c.id)) vm.messages.value.takeIf { it.isNotEmpty() }?.let { return it }
         return runCatching {
             when (c.agent) {
                 AgentKind.CLAUDE -> vm.loadClaudeMessages(c.id)

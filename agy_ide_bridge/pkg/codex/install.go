@@ -23,12 +23,15 @@ import (
 
 // Installing Codex from the app:
 //   - native Termux: the Termux package (`pkg install codex`), a normal Android build kept up to date by Termux;
-//   - Linux (the phone's rooted Ubuntu chroot, a server): Codex's own installer (chatgpt.com/codex/install.sh). It
-//     installs the whole package (codex, its ripgrep, its bwrap sandbox, the exec server) into
-//     ~/.codex/packages/standalone with ~/.local/bin/codex linked to it, checked against the release's sha256. A copy
-//     installed that way is updated with `codex update`;
-//   - when the installer cannot run, and elsewhere (proot Ubuntu): the static Linux binary from the latest GitHub
-//     release, checked against the release's sha256, into ~/.local/bin/codex.
+//   - Linux (the phone's rooted Ubuntu chroot, a server) and macOS: Codex's own installer
+//     (chatgpt.com/codex/install.sh). It installs the whole package (codex, its ripgrep, its bwrap sandbox, the exec
+//     server, the code-mode host) into ~/.codex/packages/standalone with ~/.local/bin/codex linked to it (on macOS
+//     ~/.local/bin/codex-code-mode-host too), checked against the release's sha256. A copy installed that way is
+//     updated with `codex update`;
+//   - when the installer cannot run, and elsewhere (proot Ubuntu): the binary from the latest GitHub release, checked
+//     against the release's sha256, into ~/.local/bin/codex, with the release's code-mode host next to it as
+//     ~/.local/bin/codex-code-mode-host (Codex runs every shell command through it and looks for it there; without it
+//     a chat's commands fail with "failed to spawn code-mode host").
 
 const latestReleaseURL = "https://api.github.com/repos/openai/codex/releases/latest"
 
@@ -73,7 +76,7 @@ func (m *Manager) install(ctx context.Context, j *installJob, update bool) error
 					m.afterInstall(j)
 					return nil
 				}
-				if runtime.GOOS != "linux" {
+				if !officialInstallerOS() {
 					return err
 				}
 				// the installer installs the latest version as well
@@ -81,7 +84,8 @@ func (m *Manager) install(ctx context.Context, j *installJob, update bool) error
 			}
 		}
 	}
-	if runtime.GOOS == "linux" {
+	// a plain ~/.local/bin/codex from an earlier GitHub install (no code-mode host) is replaced by the package here
+	if officialInstallerOS() {
 		err := m.installOfficial(ctx, j)
 		if err == nil {
 			m.afterInstall(j)
@@ -93,6 +97,11 @@ func (m *Manager) install(ctx context.Context, j *installJob, update bool) error
 		j.logf("Codex's installer did not work (%v): installing the binary from GitHub instead", err)
 	}
 	return m.installRelease(ctx, j, update)
+}
+
+// officialInstallerOS: Codex's installer supports Linux and macOS (the installer itself picks the build).
+func officialInstallerOS() bool {
+	return runtime.GOOS == "linux" || runtime.GOOS == "darwin"
 }
 
 // installOfficial runs Codex's own installer (downloaded first, so a cut download is never run half) without
@@ -245,6 +254,17 @@ func releaseTarget() (string, error) {
 	return "", fmt.Errorf("Codex has no Linux build for %s", runtime.GOARCH)
 }
 
+// releaseAsset is one file of a GitHub release.
+type releaseAsset struct {
+	Name   string `json:"name"`
+	URL    string `json:"browser_download_url"`
+	Digest string `json:"digest"`
+	Size   int64  `json:"size"`
+}
+
+// codeModeHostName is the helper Codex runs every shell command through; Codex looks for it next to its binary.
+const codeModeHostName = "codex-code-mode-host"
+
 func (m *Manager) installRelease(ctx context.Context, j *installJob, update bool) error {
 	target, err := releaseTarget()
 	if err != nil {
@@ -252,13 +272,8 @@ func (m *Manager) installRelease(ctx context.Context, j *installJob, update bool
 	}
 	j.logf("Platform: %s", target)
 	var rel struct {
-		TagName string `json:"tag_name"`
-		Assets  []struct {
-			Name   string `json:"name"`
-			URL    string `json:"browser_download_url"`
-			Digest string `json:"digest"`
-			Size   int64  `json:"size"`
-		} `json:"assets"`
+		TagName string         `json:"tag_name"`
+		Assets  []releaseAsset `json:"assets"`
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, latestReleaseURL, nil)
 	if err != nil {
@@ -276,10 +291,32 @@ func (m *Manager) installRelease(ctx context.Context, j *installJob, update bool
 	}
 	version := strings.TrimPrefix(rel.TagName, "rust-v")
 	j.logf("Latest version: %s", version)
+	findAsset := func(name string) *releaseAsset {
+		for i := range rel.Assets {
+			if rel.Assets[i].Name == name {
+				return &rel.Assets[i]
+			}
+		}
+		return nil
+	}
+	destDir := filepath.Join(m.HomeDir, ".local", "bin")
+	dest := filepath.Join(destDir, "codex")
+	hostDest := filepath.Join(destDir, codeModeHostName)
+	// a release without the host (an older one) installs codex alone, as before
+	hostAsset := findAsset(codeModeHostName + "-" + target + ".tar.gz")
 	if update {
 		if bin, err := m.ResolveBinary(); err == nil {
 			if cur := m.Version(bin); cur == version {
-				j.logf("Codex %s is already the latest version.", cur)
+				if hostAsset == nil || bin != dest || isExecutable(hostDest) {
+					j.logf("Codex %s is already the latest version.", cur)
+					return nil
+				}
+				// the latest codex, installed here earlier without its code-mode host: add the host only
+				j.logf("Codex %s is the latest version, but %s is missing", cur, hostDest)
+				if err := m.installHost(ctx, j, hostAsset, target, destDir, hostDest); err != nil {
+					return err
+				}
+				m.afterInstall(j)
 				return nil
 			} else if cur != "" {
 				j.logf("Installed: %s", cur)
@@ -287,17 +324,77 @@ func (m *Manager) installRelease(ctx context.Context, j *installJob, update bool
 		}
 	}
 	name := "codex-" + target + ".tar.gz"
-	var url, digest string
-	for _, a := range rel.Assets {
-		if a.Name == name {
-			url, digest = a.URL, a.Digest
-		}
-	}
-	if url == "" {
+	asset := findAsset(name)
+	if asset == nil {
 		return fmt.Errorf("the release has no %s", name)
 	}
-	j.logf("Downloading %s", url)
-	dlReq, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err := os.MkdirAll(destDir, 0755); err != nil {
+		return err
+	}
+	tmp := dest + ".new"
+	if err := m.downloadMember(ctx, j, asset, destDir, "codex-"+target, tmp); err != nil {
+		return err
+	}
+	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
+		// the new binary must start before it replaces the installed one (a desktop keeps a working Codex)
+		if v := m.Version(tmp); v == "" {
+			os.Remove(tmp)
+			return fmt.Errorf("the downloaded Codex does not start on this device (%s is unchanged)", dest)
+		}
+	}
+	// the host is fetched before codex is replaced, so a failed host download leaves the installed Codex as it was
+	hostTmp := hostDest + ".new"
+	if hostAsset != nil {
+		if err := m.downloadMember(ctx, j, hostAsset, destDir, codeModeHostName+"-"+target, hostTmp); err != nil {
+			os.Remove(tmp)
+			return fmt.Errorf("could not download Codex's code-mode host (%s is unchanged): %w", dest, err)
+		}
+	} else {
+		j.logf("The release has no %s-%s.tar.gz: installing codex alone", codeModeHostName, target)
+	}
+	// a running app-server keeps its (old, now unlinked) binary until it restarts
+	if err := os.Rename(tmp, dest); err != nil {
+		os.Remove(tmp)
+		os.Remove(hostTmp)
+		return err
+	}
+	if hostAsset != nil {
+		// replaces a link the installer left there as well
+		if err := os.Rename(hostTmp, hostDest); err != nil {
+			os.Remove(hostTmp)
+			return fmt.Errorf("installed %s, but not its code-mode host: %w", dest, err)
+		}
+		j.logf("Installed %s", hostDest)
+	}
+	m.verMu.Lock()
+	m.version = ""
+	m.verMu.Unlock()
+	if v := m.Version(dest); v == "" {
+		return fmt.Errorf("installed %s, but it does not start on this device", dest)
+	}
+	m.afterInstall(j)
+	return nil
+}
+
+// installHost downloads the release's code-mode host into [hostDest] (next to an installed codex).
+func (m *Manager) installHost(ctx context.Context, j *installJob, asset *releaseAsset, target, destDir, hostDest string) error {
+	tmp := hostDest + ".new"
+	if err := m.downloadMember(ctx, j, asset, destDir, codeModeHostName+"-"+target, tmp); err != nil {
+		return fmt.Errorf("could not download Codex's code-mode host: %w", err)
+	}
+	if err := os.Rename(tmp, hostDest); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	j.logf("Installed %s", hostDest)
+	return nil
+}
+
+// downloadMember downloads a release's .tar.gz into [destDir], checks it against the release's sha256 and writes its
+// file named [member] to [out] (mode 0755). [out] is removed when this fails.
+func (m *Manager) downloadMember(ctx context.Context, j *installJob, asset *releaseAsset, destDir, member, out string) error {
+	j.logf("Downloading %s", asset.URL)
+	dlReq, err := http.NewRequestWithContext(ctx, http.MethodGet, asset.URL, nil)
 	if err != nil {
 		return err
 	}
@@ -308,10 +405,6 @@ func (m *Manager) installRelease(ctx context.Context, j *installJob, update bool
 	defer dl.Body.Close()
 	if dl.StatusCode != http.StatusOK {
 		return fmt.Errorf("download: HTTP %d", dl.StatusCode)
-	}
-	destDir := filepath.Join(m.HomeDir, ".local", "bin")
-	if err := os.MkdirAll(destDir, 0755); err != nil {
-		return err
 	}
 	tgz, err := os.CreateTemp(destDir, ".codex-download-*.tgz")
 	if err != nil {
@@ -349,7 +442,7 @@ func (m *Manager) installRelease(ctx context.Context, j *installJob, update bool
 		}
 	}
 	j.logf("Downloaded %d MB", done>>20)
-	if want := strings.TrimPrefix(digest, "sha256:"); want != "" && want != digest {
+	if want := strings.TrimPrefix(asset.Digest, "sha256:"); want != "" && want != asset.Digest {
 		if got := hex.EncodeToString(h.Sum(nil)); got != want {
 			return errors.New("the download does not match the release's checksum")
 		}
@@ -364,9 +457,6 @@ func (m *Manager) installRelease(ctx context.Context, j *installJob, update bool
 		return err
 	}
 	tr := tar.NewReader(gz)
-	dest := filepath.Join(destDir, "codex")
-	tmp := dest + ".new"
-	found := false
 	for {
 		hdr, err := tr.Next()
 		if err == io.EOF {
@@ -375,18 +465,19 @@ func (m *Manager) installRelease(ctx context.Context, j *installJob, update bool
 		if err != nil {
 			return err
 		}
-		if filepath.Base(hdr.Name) != "codex-"+target {
+		if filepath.Base(hdr.Name) != member {
 			continue
 		}
-		f, err := os.OpenFile(tmp, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0755)
+		f, err := os.OpenFile(out, os.O_CREATE|os.O_TRUNC|os.O_WRONLY, 0755)
 		if err != nil {
 			return err
 		}
 		if _, err := io.Copy(f, tr); err != nil {
 			f.Close()
-			os.Remove(tmp)
+			os.Remove(out)
 			return err
 		}
+<<<<<<< /home/hatch/workspace/idm-port-8fe846fc/merged/agy_ide_bridge/pkg/codex/install.go
 		f.Close()
 		found = true
 		break
@@ -407,6 +498,49 @@ func (m *Manager) installRelease(ctx context.Context, j *installJob, update bool
 	}
 	m.afterInstall(j)
 	return nil
+||||||| /home/hatch/workspace/idm-port-8fe846fc/work/pre/agy_ide_bridge/pkg/codex/install.go
+		f.Close()
+		found = true
+		break
+	}
+	if !found {
+		return errors.New("the download has no codex binary")
+	}
+	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
+		// the new binary must start before it replaces the installed one (a desktop keeps a working Codex)
+		if v := m.Version(tmp); v == "" {
+			os.Remove(tmp)
+			return fmt.Errorf("the downloaded Codex does not start on this device (%s is unchanged)", dest)
+		}
+	}
+	// a running app-server keeps its (old, now unlinked) binary until it restarts
+	if err := os.Rename(tmp, dest); err != nil {
+		os.Remove(tmp)
+		return err
+	}
+	m.verMu.Lock()
+	m.version = ""
+	m.verMu.Unlock()
+	if v := m.Version(dest); v == "" {
+		return fmt.Errorf("installed %s, but it does not start on this device", dest)
+	}
+	m.afterInstall(j)
+	return nil
+=======
+		if err := f.Close(); err != nil {
+			os.Remove(out)
+			return err
+		}
+		return nil
+	}
+	return fmt.Errorf("the download has no %s", member)
+}
+
+// isExecutable: [path] is a file (or a link to one) that can be run.
+func isExecutable(path string) bool {
+	fi, err := os.Stat(path)
+	return err == nil && !fi.IsDir() && fi.Mode()&0111 != 0
+>>>>>>> /home/hatch/workspace/idm-port-8fe846fc/work/post/agy_ide_bridge/pkg/codex/install.go
 }
 
 // handleInstall: GET /api/codex/cli/job; POST /api/codex/cli/{install|update}.

@@ -53,7 +53,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         authPrefs = authPrefs,
         store = store,
         isNetworkConnectedProvider = { isNetworkConnected() },
-        onHubOnline = { loadMcpServers() }
+        onHubOnline = { loadMcpServers() },
+        // long tool outputs as previews (read whole when a card is opened), as for the other agents below
+        toolPreviews = true
     )
     private val mcpManager = ai.antigem.data.agent.agy.AgyMcpManager(viewModelScope, agyBackend.agyHubClient)
     private val pluginsManager = ai.antigem.data.agent.agy.AgyPluginsManager(viewModelScope, agyBackend.agyHubClient, store, mcpManager)
@@ -65,7 +67,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     val claudePrefs = ai.antigem.data.agent.claude.ClaudePreferences(application)
     private val claudeClient = ai.antigem.data.agent.claude.ClaudeBridgeClient()
-    val claudeBackend = ai.antigem.data.agent.claude.ClaudeChatBackend(application, viewModelScope, store, claudePrefs, claudeClient)
+    // the chat screen's Claude chats come with previews of big tool outputs (read whole when a card is opened)
+    val claudeBackend = ai.antigem.data.agent.claude.ClaudeChatBackend(application, viewModelScope, store, claudePrefs, claudeClient, toolPreviews = true)
     /** Claude account: sign-in state, plan usage, login / logout. */
     val claudeAccount = ai.antigem.data.agent.claude.ClaudeAccountManager(viewModelScope, claudeClient)
     /** Claude configuration: settings.json, permission rules, MCP, plugins, memory, CLI install. */
@@ -75,11 +78,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     /** OpenCode: one `opencode serve` on the bridge for all its chats (any provider, OpenAI-compatible ones included). */
     val openCodePrefs = ai.antigem.data.agent.opencode.OpenCodePreferences(application)
-    val openCodeBackend = ai.antigem.data.agent.opencode.OpenCodeChatBackend(application, viewModelScope, store, openCodePrefs)
+    val openCodeBackend = ai.antigem.data.agent.opencode.OpenCodeChatBackend(application, viewModelScope, store, openCodePrefs, toolPreviews = true)
 
     /** Codex: one `codex app-server` on the bridge for all its chats (OpenAI's Codex CLI, ChatGPT sign-in). */
     val codexPrefs = ai.antigem.data.agent.codex.CodexPreferences(application)
-    val codexBackend = ai.antigem.data.agent.codex.CodexChatBackend(application, viewModelScope, store, codexPrefs)
+    val codexBackend = ai.antigem.data.agent.codex.CodexChatBackend(application, viewModelScope, store, codexPrefs, toolPreviews = true)
     /** Dictation for Codex chats: the phone's own speech recognizer, in the device's language (Codex has none of its own). */
     val codexVoice = ai.antigem.data.jarvis.AndroidSpeechTranscriber(application) {
         ai.antigem.data.audio.DictationLanguage.languageTag(java.util.Locale.getDefault().toLanguageTag())
@@ -90,7 +93,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     /** DeepSeek Harness: one `dsh` on the bridge for all its chats (installed by the bridge; any provider, custom ones too). */
     val dshPrefs = ai.antigem.data.agent.dsh.DshPreferences(application)
-    val dshBackend = ai.antigem.data.agent.dsh.DshChatBackend(application, viewModelScope, store, dshPrefs)
+    val dshBackend = ai.antigem.data.agent.dsh.DshChatBackend(application, viewModelScope, store, dshPrefs, toolPreviews = true)
 
     /** Gemini CLI: one `gemini --acp` on the bridge for all its chats (installed by the bridge; API key). */
     val geminiPrefs = ai.antigem.data.agent.gemini.GeminiPreferences(application)
@@ -103,6 +106,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     init {
         ai.antigem.data.audio.DictationLanguage.init(application)
+        // chats opened before show their kept newest part at once while their agent loads them (see messages)
+        ChatTails.init(application)
+        // an opened card whose output came cut (a preview, an Antigravity step without its detail): the open chat's
+        // agent reads it whole
+        ai.antigem.domain.model.ToolDetailRequests.handler = { tc -> backendOf(store.currentConversation.value?.agent).requestToolDetail(tc) }
         // the open chat's agent, for the crash report (only when it changes)
         viewModelScope.launch {
             store.currentConversation.map { it?.agent?.name ?: "none" }.distinctUntilChanged()
@@ -304,7 +312,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }.stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
     val quotas = byAgent(agyBackend.quotas, claudeQuotas, noQuotas, codexQuotas, noQuotas, noQuotas, noQuotas)
     val quotaSummary = agyBackend.quotaSummary
-    val isLoadingConversation = byAgent(agyBackend.isLoadingConversation, claudeBackend.isLoadingConversation, openCodeBackend.isLoadingConversation, codexBackend.isLoadingConversation, localBackend.isLoadingConversation, dshBackend.isLoadingConversation, geminiBackend.isLoadingConversation)
+    /** The open chat's agent is loading it (its own flag; the screen reads [isLoadingConversation], made with the messages). */
+    private val agentLoading = byAgent(agyBackend.isLoadingConversation, claudeBackend.isLoadingConversation, openCodeBackend.isLoadingConversation, codexBackend.isLoadingConversation, localBackend.isLoadingConversation, dshBackend.isLoadingConversation, geminiBackend.isLoadingConversation)
     fun setModelEnabled(modelId: String, isEnabled: Boolean) = agyBackend.setModelEnabled(modelId, isEnabled)
     fun enableAllModels() = agyBackend.enableAllModels()
     val bridgeStatusMessage = agyBackend.bridgeStatusMessage
@@ -509,6 +518,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
     /** [agent]: the chat's agent when the caller knows it (a home-screen link: the chat list may not be loaded yet). */
     fun selectConversation(id: String, agent: AgentKind = agentOf(id)) {
+        ChatPerf.tap(id, agent.name)
         flushMemoryWait()
         when (agent) {
             AgentKind.CLAUDE -> {
@@ -695,6 +705,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         ai.antigem.data.memory.MemorySync.onChatDeleted(id)
         // its home-screen shortcut is greyed out, and it leaves the app icon's menu
         ai.antigem.data.homescreen.HomeShortcuts.onChatDeleted(getApplication(), id)
+        // its kept newest part (shown while a chat opened before loads) goes too, in memory and on disk
+        ChatTails.forget(id)
     }
     fun forkConversation(id: String) {
         flushMemoryWait()
@@ -1254,10 +1266,60 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Antigravity's chat state (shared store); Claude Code keeps its own, see [messages]. */
     private val _messages = store.messages
-    /** Messages of the chat on screen, from the agent that owns it. */
-    val messages: StateFlow<List<ChatMessage>> = byAgent(_messages, claudeBackend.messages, openCodeBackend.messages, codexBackend.messages, localBackend.messages, dshBackend.messages, geminiBackend.messages)
+    private val agentMessages = byAgent(_messages, claudeBackend.messages, openCodeBackend.messages, codexBackend.messages, localBackend.messages, dshBackend.messages, geminiBackend.messages)
+    /**
+     * Messages of the chat on screen, from the agent that owns it; while the agent loads a chat opened before, its kept
+     * newest part (see [ChatTails]).
+     */
+    /**
+     * What the chat screen shows, made in one step: its messages and whether it is still loading. Separately, the agent's
+     * "done loading" could reach the screen before its messages (two updates), and the chat flashed empty in between.
+     * (A plain class: every update is a new value, never compared message by message.)
+     */
+    class ScreenFeed(val messages: List<ChatMessage>, val loading: Boolean)
+
+    val screenFeed: StateFlow<ScreenFeed> =
+        combine(store.currentConversation, agentMessages, agentLoading, ChatTails.version) { conv, msgs, loading, _ ->
+            val out = ChatTails.pick(conv?.id, conv?.agent, msgs, loading)
+            val shownLoading = loading || ChatTails.awaitingAgent(conv?.id)
+            ScreenFeed(out, shownLoading)
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, ScreenFeed(agentMessages.value, agentLoading.value))
+
+    /** Messages of the chat on screen (see [screenFeed]). */
+    val messages: StateFlow<List<ChatMessage>> =
+        screenFeed.map { it.messages }.stateIn(viewModelScope, SharingStarted.Eagerly, screenFeed.value.messages)
+
+    /** The chat on screen is loading (see [screenFeed]). */
+    val isLoadingConversation: StateFlow<Boolean> =
+        screenFeed.map { it.loading }.stateIn(viewModelScope, SharingStarted.Eagerly, screenFeed.value.loading)
 
     // ==================== PROJECT CHECKPOINTS ====================
+
+    /**
+     * The open chat [id] has older messages its agent did not load (a long chat opens on its newest part), or shows
+     * only its kept newest part while its agent loads it: readers of the whole chat then read it themselves.
+     */
+    fun hasOlderMessages(id: String): Boolean = id.isNotBlank() && (ChatTails.isShowing(id) || backendOf(openAgentOf(id)).hasOlderHistory(id))
+
+    /**
+     * The chat screen's question: the open chat's agent holds older messages it can load now (its loader row on top).
+     * Not while the chat shows its kept tail: nothing can be loaded before the agent has the chat (a cut tail has the
+     * loader row from its row window anyway), and a short chat must not show one for that moment.
+     */
+    fun hasOlderToLoad(id: String): Boolean = id.isNotBlank() && !ChatTails.isShowing(id) && backendOf(openAgentOf(id)).hasOlderHistory(id)
+
+    /** Asks the open chat's agent for its older messages (see [hasOlderMessages]; not while it is still loading the chat). */
+    fun loadOlderMessages(id: String) {
+        if (id.isNotBlank() && !ChatTails.isShowing(id)) backendOf(openAgentOf(id)).loadOlder()
+    }
+
+    /** The open chat [id] goes back to its newest part when its agent holds much more (see AgentChatBackend.trimToNewest). */
+    fun trimOpenChat(id: String) {
+        if (id.isNotBlank() && store.currentConversation.value?.id == id) backendOf(openAgentOf(id)).trimToNewest()
+    }
+
+    /** The agent of chat [id], looked up in the open chat first (read by the chat screen on every update). */
+    private fun openAgentOf(id: String): AgentKind = store.currentConversation.value?.takeIf { it.id == id }?.agent ?: agentOf(id)
 
     private fun backendOf(agent: AgentKind?): ai.antigem.data.agent.AgentChatBackend = when (agent) {
         AgentKind.CLAUDE -> claudeBackend

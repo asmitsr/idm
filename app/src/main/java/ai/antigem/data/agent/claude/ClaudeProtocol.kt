@@ -382,6 +382,15 @@ data class ClaudeHistoryResponse(
     val state: BridgeSessionState = BridgeSessionState(),
     /** The custom model ("@provider/model") the chat last ran; blank for an official Claude model. */
     val model_ref: String = "",
+    val error: String? = null,
+    /** A page was asked for (tail_bytes): older entries were left out. A bridge without paging never says so. */
+    val has_more: Boolean = false
+)
+
+@Serializable
+data class ClaudeToolResultResponse(
+    val success: Boolean = false,
+    val entry: JsonObject? = null,
     val error: String? = null
 )
 

@@ -1255,7 +1255,8 @@ object JarvisMcp {
         val id = resolveId(args) ?: return error("No chat on screen. Give an id.")
         val c = vm.allConversations.value.find { it.id == id } ?: vm.currentConversation.value?.takeIf { it.id == id }
             ?: return error("No chat with that id.")
-        val msgs = if (vm.currentConversation.value?.id == id) vm.messages.value else JarvisController.readChat(id)
+        // (the chat on screen only when all of it is loaded: a long chat opens on its newest part)
+        val msgs = if (vm.currentConversation.value?.id == id && !vm.hasOlderMessages(id)) vm.messages.value else JarvisController.readChat(id)
         val pending = JarvisController.allPending().filter { it.chatId == id }
         return json(convJson(c).apply {
             put("message_count", msgs.size)
@@ -1268,7 +1269,7 @@ object JarvisMcp {
 
     private suspend fun readChat(args: JSONObject): JSONObject {
         val id = resolveId(args) ?: return error("No chat on screen. Give an id.")
-        var msgs = if (vm.currentConversation.value?.id == id) vm.messages.value else JarvisController.readChat(id)
+        var msgs = if (vm.currentConversation.value?.id == id && !vm.hasOlderMessages(id)) vm.messages.value else JarvisController.readChat(id)
         val role = args.optString("role", "all")
         if (role != "all") msgs = msgs.filter { roleName(it) == role }
         msgs = msgs.filter { it.content.isNotBlank() || it.toolCalls.isNotEmpty() }

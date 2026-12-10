@@ -421,10 +421,11 @@ type logEvent struct {
 }
 
 // ReadTranscript reads a chat's log once and returns, without what the app never shows:
-//   - tail > 0: the last tail turns (before beforeSeq when it is ≥ 0), for opening long chats page by page;
+//   - tail > 0: the last tail turns (before beforeSeq when it is ≥ 0), for opening long chats page by page; with
+//     maxBytes > 0 fewer when they would be bigger than that (the newest of them always comes);
 //   - afterSeq ≥ 0: the events after afterSeq (catching up after a reconnect);
 //   - otherwise every event.
-func (m *Manager) ReadTranscript(ctx context.Context, id string, tail int, beforeSeq, afterSeq int64) (*Transcript, error) {
+func (m *Manager) ReadTranscript(ctx context.Context, id string, tail, maxBytes int, beforeSeq, afterSeq int64) (*Transcript, error) {
 	dir := m.sessionDir(id)
 	if dir == "" {
 		return nil, errors.New("this chat does not exist in dsh")
@@ -490,6 +491,25 @@ func (m *Manager) ReadTranscript(ctx context.Context, id string, tail int, befor
 		}
 		if len(starts) > tail {
 			start = starts[len(starts)-tail]
+		}
+		if maxBytes > 0 && len(starts) > 0 {
+			// newest turn first: stop before the turn that would pass the budget (a page keeps at least one turn)
+			size := 0
+			for k := len(starts) - 1; k >= 0 && starts[k] >= start; k-- {
+				end := len(events)
+				if k+1 < len(starts) {
+					end = starts[k+1]
+				}
+				turn := 0
+				for _, e := range events[starts[k]:end] {
+					turn += len(e.raw)
+				}
+				if size > 0 && size+turn > maxBytes {
+					start = starts[k+1]
+					break
+				}
+				size += turn
+			}
 		}
 		// events before the first turn (permissions, working directory) belong to the oldest page
 		t.HasMore = start > 0

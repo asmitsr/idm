@@ -1,7 +1,9 @@
 package ai.antigem.data.agent.dsh
 
+import ai.antigem.ui.chat.ChatPerf
 import ai.antigem.data.agent.opencode.bool
 import ai.antigem.data.agent.opencode.long
+import ai.antigem.data.agent.opencode.o
 import ai.antigem.data.agent.opencode.obj
 import ai.antigem.data.agent.opencode.str
 import ai.antigem.data.preferences.AuthPreferences
@@ -586,18 +588,35 @@ class DshBridgeClient(private val bridge: AgyBridgeService = AgyBridgeService.in
         r.sessions
     }
 
-    /** The last [tail] turns ([beforeSeq]: older than that), events after [afterSeq], or (both 0/-1) the whole chat. */
-    suspend fun transcript(sessionId: String, tail: Int = 0, beforeSeq: Long = -1, afterSeq: Long = -1): Result<DshTranscriptPage> = runCatching {
+    /**
+     * The last [tail] turns ([beforeSeq]: older than that; [maxBytes] > 0: fewer when they are bigger than that, the
+     * newest always), events after [afterSeq], or (both 0/-1) the whole chat. A bridge without `max_bytes` ignores it.
+     */
+    suspend fun transcript(sessionId: String, tail: Int = 0, beforeSeq: Long = -1, afterSeq: Long = -1, maxBytes: Int = 0, previews: Boolean = false): Result<DshTranscriptPage> = runCatching {
         val q = StringBuilder("/transcript?session=").append(enc(sessionId))
         if (afterSeq >= 0) q.append("&after_seq=").append(afterSeq)
         else if (tail > 0) {
             q.append("&tail=").append(tail)
+            if (maxBytes > 0) q.append("&max_bytes=").append(maxBytes)
+            // big tool results cut (read whole with event() when a card is opened)
+            if (previews) q.append("&preview=1")
             if (beforeSeq >= 0) q.append("&before_seq=").append(beforeSeq)
         }
+        val perfStart = if (ChatPerf.on) System.nanoTime() else 0L
         val text = execute(get(q.toString()))
+        val perfFetched = if (ChatPerf.on) System.nanoTime() else 0L
         val r = withContext(Dispatchers.Default) { DshJson.decodeFromString<TranscriptResponse>(text) }
+        if (ChatPerf.on) ChatPerf.net("dsh transcript tail=$tail before=$beforeSeq after=$afterSeq", text.length.toLong(),
+            (perfFetched - perfStart) / 1_000_000, (System.nanoTime() - perfFetched) / 1_000_000)
         if (!r.success) error(r.error ?: "Could not read the chat")
         r.transcript ?: DshTranscriptPage(session = sessionId)
+    }
+
+    /** One event of a chat's log, whole (an opened card whose page carried a preview). */
+    suspend fun event(sessionId: String, seq: Long): Result<JsonObject> = runCatching {
+        val o = answer(execute(get("/event?session=" + enc(sessionId) + "&seq=" + seq)))
+        if (o.bool("success") != true) error(o.str("error") ?: "no such event")
+        o.o("event") ?: error("no such event")
     }
 
     /** Address of a picture sent in a chat (`sha256:<hex>` or the hex). */

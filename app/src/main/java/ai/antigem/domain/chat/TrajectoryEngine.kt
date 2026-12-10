@@ -39,10 +39,30 @@ import ai.antigem.i18n.L
  * 1. Completed historical turns (immutable, zero re-parsing on live updates).
  * 2. Active turn steps (sparse stepIndex map, O(1) cumulative replacement).
  */
-class TrajectoryEngine {
+class TrajectoryEngine(
+    /**
+     * Big outputs of finished tool steps become previews on their cards, read whole when a card is opened ([askFullStep]).
+     * Only the chat screen's engine: export, Jarvis, Teams and memory sync read chats with their own engine, whole.
+     */
+    private val toolPreviews: Boolean = false
+) {
 
     companion object {
         const val CLIENT_MSG_TAG_PREFIX = "client_msg:"
+
+        /** A tool output longer than [PREVIEW_MIN] chars is cut to its first [PREVIEW_HEAD] and last [PREVIEW_TAIL] (as the bridge does for the other agents). */
+        private const val PREVIEW_HEAD = 4 * 1024
+        private const val PREVIEW_TAIL = 1024
+        private const val PREVIEW_MIN = PREVIEW_HEAD + PREVIEW_TAIL + 1024
+
+        /** Full copies of opened steps kept (the oldest read is dropped first; its card reads it again when opened again). */
+        private const val FULL_STEPS_KEPT = 16
+
+        /** Step states whose output can't change any more (a running one is still being written). */
+        private val FINISHED_STEP = setOf(
+            CortexStepStatus.CORTEX_STEP_STATUS_DONE, CortexStepStatus.CORTEX_STEP_STATUS_ERROR,
+            CortexStepStatus.CORTEX_STEP_STATUS_CANCELED, CortexStepStatus.CORTEX_STEP_STATUS_INTERRUPTED
+        )
 
         /** A generic tool's result text names a shell command's exit code ("Command exited with code 3."). */
         private val GENERIC_EXIT_CODE = Regex("Command exited with code (-?\\d+)")
@@ -81,9 +101,10 @@ class TrajectoryEngine {
 
     /**
      * The pictures of each tool step, kept while the step is the same object: a chat is rebuilt often, and its
-     * screenshots need not be read (and stored) again each time.
+     * screenshots need not be read (and stored) again each time. The step is held weakly: a finished turn's steps (with
+     * their picture bytes and outputs) are not kept alive by this cache.
      */
-    private val toolImageCache = java.util.concurrent.ConcurrentHashMap<Int, Pair<Step, List<ChatAttachment>>>()
+    private val toolImageCache = java.util.concurrent.ConcurrentHashMap<Int, Pair<java.lang.ref.WeakReference<Step>, List<ChatAttachment>>>()
 
     /** Model enum name → display name for the usage pill under a reply (set by the AGY backend from its model list). */
     var modelDisplayName: (String) -> String = { it }
@@ -134,6 +155,8 @@ class TrajectoryEngine {
         private set
 
     private var activeTurnStartStep: Int = 0
+    /** Steps below this one are the part of a reply left out at a page's start (see ingestInitialFullSync); 0: none. */
+    private var hiddenBelow: Int = 0
     private var pendingUserTurn: ChatTurn.User? = null
 
     /** Last frame's `fully_idle`: nothing (model, subagents, background work) is running in the conversation. */
@@ -159,9 +182,12 @@ class TrajectoryEngine {
      * Steps the live stream sent without their detail: it asks for the hub's PROD_UI verbosity, which leaves out an
      * edit's diff, a viewed file's content and a picture's data. Their cards say so ([ToolCall.detailPending]), and only
      * a card the user opens reads its one step in full ([askFullStep], [applyFullStep]): opening a long chat reads
-     * nothing more, and only the steps looked at are kept.
+     * nothing more, and only the steps looked at are kept (the last [FULL_STEPS_KEPT]). With [toolPreviews], so are
+     * finished steps whose output was cut to a preview.
      */
     private val fullSteps = java.util.concurrent.ConcurrentHashMap<Int, Step>()
+    // the steps in fullSteps, oldest read first (the first one goes when more than FULL_STEPS_KEPT are kept)
+    private val fullStepOrder = java.util.concurrent.ConcurrentLinkedQueue<Int>()
     // the stream's copy of each such step as a fingerprint ([stepKey]): a full copy is used only for the very same step
     private val slimStepKeys = java.util.concurrent.ConcurrentHashMap<Int, String>()
     private val fullStepsAsked = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
@@ -188,7 +214,7 @@ class TrajectoryEngine {
     fun applyFullStep(stepIndex: Int, candidates: List<Step>): Boolean {
         val key = slimStepKeys[stepIndex] ?: return false
         val step = candidates.firstOrNull { !isSlimStep(it) && stepKey(it) == key }
-        if (step != null) fullSteps[stepIndex] = step else noDetailSteps[stepIndex] = key
+        if (step != null) keepFullStep(stepIndex, step) else noDetailSteps[stepIndex] = key
         // the running turn: its blocks of this step are made again when it is next read (see detailState)
         if (activeStepsMap.containsKey(stepIndex)) return true
         val target = completedTurns.indexOfLast { t -> t is ChatTurn.Assistant && t.blocks.any { it.stepIndex == stepIndex } }
@@ -202,6 +228,21 @@ class TrajectoryEngine {
         }
         completedTurns[target] = turn.copy(blocks = (turn.blocks.filterNot { it.stepIndex == stepIndex } + blocks).sortedBy { it.stepIndex })
         return true
+    }
+
+    /**
+     * Keeps a step's full copy; past [FULL_STEPS_KEPT] the one read longest ago goes (a card already shown from it keeps
+     * its text until its turn is made again; then it is a preview again and opening it reads the step again).
+     */
+    private fun keepFullStep(stepIndex: Int, step: Step) {
+        fullSteps[stepIndex] = step
+        fullStepOrder.remove(stepIndex)
+        fullStepOrder.add(stepIndex)
+        while (fullStepOrder.size > FULL_STEPS_KEPT) {
+            val old = fullStepOrder.poll() ?: break
+            fullSteps.remove(old)
+            fullStepsAsked.remove(old)
+        }
     }
 
     /** What is known of a step's detail: 0 the stream's copy only, 1 its full copy, 2 its full copy had nothing more. */
@@ -325,6 +366,7 @@ class TrajectoryEngine {
         checkpointDetails.clear()
         checkpointDetailsAsked.clear()
         fullSteps.clear()
+        fullStepOrder.clear()
         slimStepKeys.clear()
         fullStepsAsked.clear()
         noDetailSteps.clear()
@@ -338,6 +380,7 @@ class TrajectoryEngine {
         stepBlocksCache = java.util.IdentityHashMap()
         messageCache = java.util.IdentityHashMap()
         firstSeenAt.clear()
+        hiddenBelow = 0
         _turns.value = emptyList()
         _artifacts.value = emptyList()
     }
@@ -401,9 +444,10 @@ class TrajectoryEngine {
     }
 
     /**
-     * Ingests typed protobuf updates directly from Square Wire StreamAgentStateUpdates.
+     * Ingests typed protobuf updates directly from Square Wire StreamAgentStateUpdates. The turns are not built here:
+     * the caller makes the messages right after ([toChatMessages] builds them), so each frame builds them once.
      */
-    fun ingestAgentStateUpdate(update: AgentStateUpdate): List<ChatTurn> {
+    fun ingestAgentStateUpdate(update: AgentStateUpdate) {
         val convId = update.conversation_id.takeIf { it.isNotBlank() }
         val trajId = update.trajectory_id.takeIf { it.isNotBlank() }
         val status = update.status
@@ -562,9 +606,6 @@ class TrajectoryEngine {
             }
         }
 
-        val result = getTurns()
-        _turns.value = result
-        return result
     }
 
     /**
@@ -574,8 +615,8 @@ class TrajectoryEngine {
     fun ingestStepsDirect(steps: List<Step>, convId: String = ""): List<ChatMessage> {
         reset(convId, force = true)
         ingestInitialFullSync(
-            indices = steps.indices.toList(),
-            steps = steps,
+            pageIndices = steps.indices.toList(),
+            pageSteps = steps,
             cascadeRunning = false
         )
         finalizeActiveTurn()
@@ -585,7 +626,23 @@ class TrajectoryEngine {
     /**
      * Parses Chunk 0 (the complete historical trajectory) into completed turns.
      */
-    private fun ingestInitialFullSync(indices: List<Int>, steps: List<Step>, cascadeRunning: Boolean) {
+    private fun ingestInitialFullSync(pageIndices: List<Int>, pageSteps: List<Step>, cascadeRunning: Boolean) {
+        // A page of the chat's newest steps (the stream asks for the last ones only) usually starts inside a reply. That
+        // reply's steps before the page's first prompt are left out until older steps load: its message id is made from
+        // its prompt's step, so shown without its prompt it had another id, which changed when the older steps came (its
+        // rows changed keys, and the list could not keep its place). A page without any prompt (one reply longer than
+        // the page) keeps all of it. A history from the first step (export, Jarvis, a whole chat) is never cut.
+        hiddenBelow = 0
+        var indices = pageIndices
+        var steps = pageSteps
+        if ((pageIndices.firstOrNull() ?: 0) > 0) {
+            val firstPrompt = pageSteps.indexOfFirst { it.type == CortexStepType.CORTEX_STEP_TYPE_USER_INPUT || it.user_input != null }
+            if (firstPrompt > 0 && pageIndices.size == pageSteps.size) {
+                hiddenBelow = pageIndices[firstPrompt]
+                indices = pageIndices.drop(firstPrompt)
+                steps = pageSteps.drop(firstPrompt)
+            }
+        }
         val savedPending = pendingUserTurn
         completedTurns.clear()
         activeStepsMap.clear()
@@ -607,7 +664,7 @@ class TrajectoryEngine {
                     val prevUserStepIdx = if (lastUserStepArrayIndex >= 0) (indices.getOrNull(lastUserStepArrayIndex) ?: lastUserStepArrayIndex) else -1
                     val turnId = "${conversationId}_${prevUserStepIdx + 1}"
                     val tokenUsage = computeTokenUsage(currentTurnSteps)
-                    completedTurns.add(ChatTurn.Assistant(turnId = turnId, blocks = currentTurnBlocks.toList(), tokenUsage = tokenUsage, modelId = turnModel(currentTurnSteps)))
+                    completedTurns.add(ChatTurn.Assistant(turnId = turnId, blocks = currentTurnBlocks.toList(), tokenUsage = tokenUsage, modelId = turnModel(currentTurnSteps), createdAt = turnTime(currentTurnSteps)))
                     currentTurnBlocks = mutableListOf()
                     currentTurnSteps = mutableListOf()
                 }
@@ -638,7 +695,7 @@ class TrajectoryEngine {
             val lastUserStepIdx = if (lastUserStepArrayIndex >= 0) (indices.getOrNull(lastUserStepArrayIndex) ?: lastUserStepArrayIndex) else -1
             val turnId = "${conversationId}_${lastUserStepIdx + 1}"
             val tokenUsage = computeTokenUsage(currentTurnSteps)
-            completedTurns.add(ChatTurn.Assistant(turnId = turnId, blocks = currentTurnBlocks.toList(), isStreaming = false, tokenUsage = tokenUsage, modelId = turnModel(currentTurnSteps)))
+            completedTurns.add(ChatTurn.Assistant(turnId = turnId, blocks = currentTurnBlocks.toList(), isStreaming = false, tokenUsage = tokenUsage, modelId = turnModel(currentTurnSteps), createdAt = turnTime(currentTurnSteps)))
         }
     }
 
@@ -653,6 +710,8 @@ class TrajectoryEngine {
 
         for (i in steps.indices) {
             val stepIndex = indices.getOrNull(i) ?: (activeTurnStartStep + i)
+            // a step of the reply left out at the page's start (see ingestInitialFullSync): not shown until it loads whole
+            if (stepIndex < hiddenBelow) continue
             val step = steps[i]
 
             if (step.type == CortexStepType.CORTEX_STEP_TYPE_USER_INPUT || step.user_input != null) {
@@ -711,6 +770,9 @@ class TrajectoryEngine {
         )
         return true
     }
+
+    /** When a reply's first step was made (steps in order); null when none says. */
+    private fun turnTime(steps: Iterable<Step>): Long? = steps.firstNotNullOfOrNull { parseTimestampToMillis(it.metadata?.created_at) }
 
     /** The model that generated a turn: the last step that names one (the enum name, as in AiModel.id). */
     private fun turnModel(steps: Iterable<Step>): String? =
@@ -820,9 +882,9 @@ class TrajectoryEngine {
                 val existingTurn = completedTurns[existingIndex] as ChatTurn.Assistant
                 val mergedBlocks = (existingTurn.blocks.filterNot { eb -> blocks.any { it.stepIndex == eb.stepIndex } } + blocks)
                     .sortedBy { it.stepIndex }
-                completedTurns[existingIndex] = existingTurn.copy(blocks = mergedBlocks, isStreaming = false, tokenUsage = tokenUsage ?: existingTurn.tokenUsage, modelId = turnModel(activeStepsMap.values) ?: existingTurn.modelId)
+                completedTurns[existingIndex] = existingTurn.copy(blocks = mergedBlocks, isStreaming = false, tokenUsage = tokenUsage ?: existingTurn.tokenUsage, modelId = turnModel(activeStepsMap.values) ?: existingTurn.modelId, createdAt = existingTurn.createdAt ?: turnTime(activeStepsMap.toSortedMap().values))
             } else {
-                completedTurns.add(ChatTurn.Assistant(turnId = turnId, blocks = blocks.toList(), isStreaming = false, tokenUsage = tokenUsage, modelId = turnModel(activeStepsMap.values)))
+                completedTurns.add(ChatTurn.Assistant(turnId = turnId, blocks = blocks.toList(), isStreaming = false, tokenUsage = tokenUsage, modelId = turnModel(activeStepsMap.values), createdAt = turnTime(activeStepsMap.toSortedMap().values)))
             }
         }
 
@@ -967,7 +1029,8 @@ class TrajectoryEngine {
                 blocks = finalBlocks,
                 isStreaming = isRunning && !isWaitingInteraction,
                 tokenUsage = activeTokenUsage,
-                modelId = turnModel(activeStepsMap.values)
+                modelId = turnModel(activeStepsMap.values),
+                createdAt = turnTime(activeStepsMap.toSortedMap().values)
             )
             if (existingAssistantIdx >= 0) {
                 baseTurns.toMutableList().apply {
@@ -1179,7 +1242,9 @@ class TrajectoryEngine {
                 toolCalls = toolCalls,
                 isStreaming = streaming,
                 tokenUsage = if (!withUsage) null else turn.tokenUsage?.let { u -> usageModel?.let { u.copy(model = it) } ?: u },
-                modelId = turn.modelId
+                modelId = turn.modelId,
+                // its first step's time, the same on every load (not the moment this object was made)
+                createdAt = turn.createdAt ?: System.currentTimeMillis()
             )
         )
         return msg
@@ -1242,12 +1307,16 @@ class TrajectoryEngine {
             else -> {
                 // another step is at this index now (a revert, a run again): the old full copy is not about it
                 fullSteps.remove(stepIndex)
+                fullStepOrder.remove(stepIndex)
                 fullStepsAsked.remove(stepIndex)
                 streamStep
             }
         }
         if (step !== streamStep || !isSlimStep(streamStep)) {
+            val from = blocks.size
             extractStepBlocksOf(step, stepIndex, isStreaming, blocks)
+            // the stream's copy (not a full one read for an opened card): a long output becomes a preview
+            if (toolPreviews && full !== step) previewLongOutputs(step, stepIndex, from, blocks)
             return
         }
         // without its detail: its cards say so, and opening one reads the step (nothing is read before that)
@@ -1262,8 +1331,53 @@ class TrajectoryEngine {
         extractStepBlocksOf(streamStep, stepIndex, isStreaming, blocks)
         for (i in from until blocks.size) {
             val b = blocks[i]
-            if (b is TurnBlock.Tool) blocks[i] = b.copy(toolCall = b.toolCall.copy(detailPending = true))
+            // (what it shows meanwhile, an edit's new text without the diff, can be long too)
+            if (b is TurnBlock.Tool) blocks[i] = b.copy(toolCall = b.toolCall.copy(
+                output = (if (toolPreviews) outputPreview(b.toolCall) else null) ?: b.toolCall.output, detailPending = true))
         }
+    }
+
+    /**
+     * The cards (blocks from [from] on) of a finished step whose output is long show a preview of it and wait for the
+     * step's full copy, read when one is opened ([askFullStep], [applyFullStep]). Not when that copy had nothing more
+     * (the card then shows the whole text of the stream's copy).
+     */
+    private fun previewLongOutputs(step: Step, stepIndex: Int, from: Int, blocks: MutableList<TurnBlock>) {
+        if (step.status !in FINISHED_STEP) return
+        val key = stepKey(step)
+        if (noDetailSteps[stepIndex] == key) return
+        var cut = false
+        for (i in from until blocks.size) {
+            val b = blocks[i] as? TurnBlock.Tool ?: continue
+            val shown = outputPreview(b.toolCall) ?: continue
+            blocks[i] = b.copy(toolCall = b.toolCall.copy(output = shown, detailPending = true))
+            cut = true
+        }
+        if (cut && slimStepKeys.put(stepIndex, key).let { it != null && it != key }) fullStepsAsked.remove(stepIndex)
+    }
+
+    /**
+     * A card's long output as a preview: its first [PREVIEW_HEAD] and last [PREVIEW_TAIL] chars with a line saying how
+     * much is left out (ended / started at a line break when one is near, never inside a surrogate pair). Null when it
+     * is shown whole: not longer than [PREVIEW_MIN], a picture (its address is the output), a question's answers.
+     */
+    private fun outputPreview(tc: ToolCall): String? {
+        val s = tc.output
+        if (s.length <= PREVIEW_MIN || tc.questionnaire != null || s.startsWith("data:") || s.startsWith("file://")) return null
+        var head = PREVIEW_HEAD
+        val nl = s.lastIndexOf('\n', head - 1)
+        if (nl >= head - 512) head = nl + 1
+        if (Character.isLowSurrogate(s[head])) head--
+        // a read file's lines are numbered from the card's first line: only its start is kept, so the numbers stay right
+        if (tc.firstLine != null) {
+            return s.substring(0, head) + "\n" + L.chat.trajectoryEngine.outputCutMore(ai.antigem.data.files.FileKinds.formatSize((s.length - head).toLong()))
+        }
+        var tail = s.length - PREVIEW_TAIL
+        val tailNl = s.indexOf('\n', tail)
+        if (tailNl in tail until tail + 256) tail = tailNl + 1
+        if (tail < s.length && Character.isLowSurrogate(s[tail])) tail++
+        return s.substring(0, head) + "\n" + L.chat.trajectoryEngine.outputCutMore(ai.antigem.data.files.FileKinds.formatSize((tail - head).toLong())) +
+            "\n" + s.substring(tail)
     }
 
     private fun extractStepBlocksOf(
@@ -1998,7 +2112,7 @@ class TrajectoryEngine {
      * has no way to fetch them). Inline data is kept as a file, like the user's own pictures.
      */
     private fun toolImages(step: Step, stepIndex: Int): List<ChatAttachment> {
-        toolImageCache[stepIndex]?.let { (seen, images) -> if (seen === step) return images }
+        toolImageCache[stepIndex]?.let { (seen, images) -> if (seen.get() === step) return images }
         val media = ArrayList<exa.language_server_pb.Media>()
         val imageData = ArrayList<exa.language_server_pb.ImageData>()
         // where a source has both (newer Media, older ImageData) they are the same pictures: the Media win
@@ -2056,7 +2170,7 @@ class TrajectoryEngine {
             return emptyList()
         }
         val images = ai.antigem.data.media.InlineMediaStore.stored(list)
-        toolImageCache[stepIndex] = step to images
+        toolImageCache[stepIndex] = java.lang.ref.WeakReference(step) to images
         return images
     }
 

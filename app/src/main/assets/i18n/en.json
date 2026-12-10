@@ -998,6 +998,7 @@
     "chat.promptNav.closeArrows": "Close prompt arrows",
     "chat.promptNav.promptOf": "Prompt {current} of {total}",
     "chat.promptNav.olderNotLoaded": "Older prompts of this chat aren't loaded, so they aren't listed.",
+    "chat.feedWindow.loadingEarlierMessages": "Loading earlier messages…",
     "chat.promptNav.attachmentOnly": "Attachment",
     "chat.screen.connectingToAntigravity": "Connecting to Antigravity...",
     "chat.screen.antigravityDisconnected": "Antigravity Disconnected",
@@ -11476,7 +11477,8 @@
     "settings.gemVault.newBest": "New best!",
     "settings.gemVault.gameOver": "The vault closes",
     "settings.gemVault.playAgain": "Play again",
-    "settings.gemVault.combo": "Combo ×{times}"
+    "settings.gemVault.combo": "Combo ×{times}",
+    "chat.trajectoryEngine.outputCutMore": "⋯ {size} more ⋯"
   },
   "notes": {
     "settings.language.aiOff": "Segmented button: the agent picks its reply language",

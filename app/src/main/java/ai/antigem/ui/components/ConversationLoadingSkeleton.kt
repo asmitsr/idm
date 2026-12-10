@@ -16,6 +16,7 @@ import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -149,9 +150,30 @@ fun shimmerBrush(): Brush {
     )
 }
 
+/**
+ * The placeholder of a chat that is opening. With [appearAfterMs], nothing is drawn for that long first: a chat whose
+ * rows are ready within it (most opens) never flashes the skeleton; a slower one shows it after that moment.
+ */
 @Composable
 fun ConversationLoadingSkeleton(
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    appearAfterMs: Long = 0
+) {
+    var shown by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(appearAfterMs <= 0) }
+    if (shown) {
+        ConversationLoadingSkeletonBody(modifier)
+    } else {
+        androidx.compose.runtime.LaunchedEffect(Unit) {
+            kotlinx.coroutines.delay(appearAfterMs)
+            shown = true
+        }
+        Box(modifier.fillMaxSize())
+    }
+}
+
+@Composable
+private fun ConversationLoadingSkeletonBody(
+    modifier: Modifier
 ) {
     val brush = shimmerBrush()
 

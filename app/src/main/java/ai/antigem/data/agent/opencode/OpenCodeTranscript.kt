@@ -62,6 +62,8 @@ class OpenCodeTranscript(var sessionId: String = "") {
         var exitCode: Int? = null
         /** Waiting for a permission reply (status shown as such; the request itself is in [pendingPermissions]). */
         var awaitingPermission = false
+        /** Its big texts came cut (a message list's preview): opening its card reads the message whole ([applyFullMessage]). */
+        var detailPending = false
         /** The question tool's answers, one list per question (its result's metadata.answers). */
         var toolAnswers: List<List<String>>? = null
         /** What the tool's metadata tells beyond its text (stored and live alike): see [ToolMeta]. */
@@ -294,6 +296,7 @@ class OpenCodeTranscript(var sessionId: String = "") {
                         "reasoning" -> Part("reasoning:${reasoningN++}", Part.Kind.REASONING).also { it.text.append(co.str("text").orEmpty()); msg.parts.add(it) }
                         "tool" -> {
                             val p = Part("tool:${co.str("id")}", Part.Kind.TOOL)
+                            p.detailPending = co.containsKey("antigem_full_size")
                             p.toolName = co.str("name").orEmpty()
                             val state = co.o("state")
                             state.o("input")?.let { p.toolInput = it }
@@ -884,7 +887,8 @@ class OpenCodeTranscript(var sessionId: String = "") {
         }
         if (calls.size > 1) usage = usage.copy(apiCalls = calls)
         // any other question (form) is shown as a choice card at the end of the newest reply only
-        if (trailing) {
+        // (the tool keys of the whole chat only when a question is waiting: this runs on every streaming update)
+        if (trailing && pendingForms.isNotEmpty()) {
             val toolKeys = messages.values.flatMap { m -> m.parts.map { it.key } }.toSet()
             for (f in pendingForms.values) {
                 if (f.toolCallId != null && "tool:${f.toolCallId}" in toolKeys) continue // shown in place of its tool call
@@ -1017,8 +1021,22 @@ class OpenCodeTranscript(var sessionId: String = "") {
                 ?: meta?.childSession?.takeIf { p.toolName.lowercase() in SUBAGENT_TOOLS },
             filePath = toolPath(p.toolName, p.toolInput),
             // line numbers only when the text starts the output (no note lines before it)
-            firstLine = readFirst?.takeIf { notes.isEmpty() }
+            firstLine = readFirst?.takeIf { notes.isEmpty() },
+            detailPending = p.detailPending
         )
+    }
+
+    /** The id of the stored message holding the tool shown as card [toolId] (null: none). */
+    fun messageOfTool(toolId: String): String? = messages.values.firstOrNull { m ->
+        m.parts.any { it.kind == Part.Kind.TOOL && safeId(it.key.removePrefix("tool:")) == toolId }
+    }?.id
+
+    /** [m] is a stored message in full (a card of it was opened, see [Part.detailPending]): it replaces the preview. */
+    fun applyFullMessage(m: JsonObject): Boolean {
+        val id = m.str("id") ?: return false
+        if (messages[id]?.let { it.local || it.pending } != false) return false
+        applyStored(m)
+        return true
     }
 
     /** The choice card of a pending form. */

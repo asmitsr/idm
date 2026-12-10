@@ -642,7 +642,7 @@ func TestReadTranscriptPages(t *testing.T) {
 		return strings.Join(out, ",")
 	}
 
-	all, err := m.ReadTranscript(context.Background(), id, 0, -1, -1)
+	all, err := m.ReadTranscript(context.Background(), id, 0, 0, -1, -1)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -666,23 +666,33 @@ func TestReadTranscriptPages(t *testing.T) {
 		t.Fatal("request/context must stay (context meter)")
 	}
 
-	last, _ := m.ReadTranscript(context.Background(), id, 1, -1, -1)
+	last, _ := m.ReadTranscript(context.Background(), id, 1, 0, -1, -1)
 	if len(last.Events) != 5 || !last.HasMore || last.FirstSeq != 17 || types(last) != "turn/start,user/message,request/context,assistant/message,turn/end" {
 		t.Fatalf("tail 1: %s first %d more %v", types(last), last.FirstSeq, last.HasMore)
 	}
-	older, _ := m.ReadTranscript(context.Background(), id, 1, last.FirstSeq, -1)
+	older, _ := m.ReadTranscript(context.Background(), id, 1, 0, last.FirstSeq, -1)
 	if older.FirstSeq != 9 || older.LastSeq != 16 || !older.HasMore {
 		t.Fatalf("older page %d..%d more %v", older.FirstSeq, older.LastSeq, older.HasMore)
 	}
-	oldest, _ := m.ReadTranscript(context.Background(), id, 5, older.FirstSeq, -1)
+	oldest, _ := m.ReadTranscript(context.Background(), id, 5, 0, older.FirstSeq, -1)
 	if oldest.FirstSeq != 0 || oldest.HasMore {
 		t.Fatalf("oldest page starts at %d, more %v", oldest.FirstSeq, oldest.HasMore)
 	}
-	after, _ := m.ReadTranscript(context.Background(), id, 0, -1, 20)
+	// a byte budget smaller than one turn: the newest turn alone, older ones left for the next page
+	small, _ := m.ReadTranscript(context.Background(), id, 5, 1, -1, -1)
+	if small.FirstSeq != 17 || !small.HasMore || len(small.Events) != 5 {
+		t.Fatalf("max_bytes 1: first %d more %v events %d", small.FirstSeq, small.HasMore, len(small.Events))
+	}
+	// a budget bigger than the chat changes nothing
+	big, _ := m.ReadTranscript(context.Background(), id, 5, 1<<20, -1, -1)
+	if big.FirstSeq != 0 || big.HasMore || len(big.Events) != len(all.Events) {
+		t.Fatalf("max_bytes 1 MiB: first %d more %v events %d", big.FirstSeq, big.HasMore, len(big.Events))
+	}
+	after, _ := m.ReadTranscript(context.Background(), id, 0, 0, -1, 20)
 	if after.FirstSeq != 22 || after.LastSeq != 24 {
 		t.Fatalf("after_seq 20: %d..%d", after.FirstSeq, after.LastSeq)
 	}
-	if _, err := m.ReadTranscript(context.Background(), "session-nope", 0, -1, -1); err == nil {
+	if _, err := m.ReadTranscript(context.Background(), "session-nope", 0, 0, -1, -1); err == nil {
 		t.Fatal("unknown chat")
 	}
 }

@@ -44,6 +44,8 @@ class CodexTranscript(var threadId: String = "") {
         var streaming = false
         var startedAt: Long? = null
         var completedAt: Long? = null
+        /** Its big outputs came cut (a history page's preview): opening its card reads it whole ([applyFullItem]). */
+        var detailPending = false
     }
 
     class Turn(val id: String) {
@@ -224,6 +226,7 @@ class CodexTranscript(var threadId: String = "") {
 
     private fun fillFromJson(item: Item, o: JsonObject) {
         item.type = o.str("type") ?: item.type
+        item.detailPending = o.containsKey("antigem_full_size")
         item.json = if (item.type == "userMessage") withStoredImages(o) else o
         o.long("startedAtMs")?.let { item.startedAt = it }
         o.long("completedAtMs")?.let { item.completedAt = it }
@@ -267,6 +270,18 @@ class CodexTranscript(var threadId: String = "") {
     private fun turn(id: String?): Turn? {
         if (id.isNullOrBlank()) return null
         return turns.getOrPut(id) { Turn(id).also { it.startedAt = System.currentTimeMillis() } }
+    }
+
+    /** The turn id and Codex id of the item shown as card [toolId] (null: none). */
+    fun itemOf(toolId: String): Pair<String, String>? = turns.values.firstNotNullOfOrNull { t ->
+        t.items.values.firstOrNull { safeId(it.id) == toolId }?.let { t.id to it.id }
+    }
+
+    /** [o] is an item of turn [turnId] in full (its card was opened, see [Item.detailPending]): it replaces the preview. */
+    fun applyFullItem(turnId: String, o: JsonObject): Boolean {
+        val item = turns[turnId]?.items?.get(o.str("id") ?: return false) ?: return false
+        fillFromJson(item, o)
+        return true
     }
 
     private fun item(turnId: String?, itemId: String?, type: String): Item? {
@@ -550,6 +565,7 @@ class CodexTranscript(var threadId: String = "") {
             mixInt(item.summary.size)
             for (part in item.summary) { mixRef(part); mixInt(part.length) }
             mixInt(if (item.streaming) 1 else 0)
+            mixInt(if (item.detailPending) 1 else 0)
             mixLong(item.startedAt ?: -1L); mixLong(item.completedAt ?: -1L)
         }
         return h
@@ -683,14 +699,15 @@ class CodexTranscript(var threadId: String = "") {
                 val exit = j.long("exitCode")?.toInt()
                 ToolCall(id = id, name = "shell", toolType = type, command = command,
                     status = status(j.str("status"), ok = exit == null || exit == 0),
-                    output = item.output.toString(), exitCode = exit, durationMs = duration, interactionType = "codex")
+                    output = item.output.toString(), exitCode = exit, durationMs = duration, interactionType = "codex",
+                    detailPending = item.detailPending)
             }
             "fileChange" -> {
                 val changes = j.a("changes").orEmpty().mapNotNull { it.obj() }
                 ToolCall(id = id, name = "apply_patch", toolType = ToolType.EDIT_FILE,
                     command = changes.mapNotNull { it.str("path")?.substringAfterLast('/') }.distinct().joinToString(", ").ifBlank { L.agent.codexTranscript.editFiles },
                     status = status(j.str("status")), output = changes.joinToString("\n") { diffOf(it) },
-                    durationMs = duration, interactionType = "codex")
+                    durationMs = duration, interactionType = "codex", detailPending = item.detailPending)
             }
             "mcpToolCall" -> {
                 val result = j.o("result")
@@ -699,7 +716,7 @@ class CodexTranscript(var threadId: String = "") {
                 ToolCall(id = id, name = "${j.str("server").orEmpty()}_${j.str("tool").orEmpty()}", toolType = ToolType.MCP,
                     command = "${j.str("server").orEmpty()} · ${j.str("tool").orEmpty()}",
                     status = status(j.str("status"), ok = err == null), output = listOfNotNull(text.ifBlank { null }, err).joinToString("\n"),
-                    durationMs = duration, interactionType = "codex")
+                    durationMs = duration, interactionType = "codex", detailPending = item.detailPending)
             }
             "dynamicToolCall" -> ToolCall(id = id, name = j.str("tool") ?: "tool", toolType = ToolType.UNKNOWN,
                 command = j.str("tool").orEmpty(), status = status(j.str("status"), ok = j["success"]?.toString() != "false"),

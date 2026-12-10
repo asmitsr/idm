@@ -146,6 +146,10 @@ func (m *Manager) handleRPC(w http.ResponseWriter, r *http.Request) {
 	if len(res) == 0 {
 		res = json.RawMessage("null")
 	}
+	// ?preview=1: big tool outputs of a history page as previews (turns_preview.go)
+	if body.Method == "thread/turns/list" && r.URL.Query().Get("preview") == "1" {
+		res = previewTurns(res)
+	}
 	writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "result": res})
 }
 

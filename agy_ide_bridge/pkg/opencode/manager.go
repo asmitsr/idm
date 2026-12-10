@@ -552,6 +552,9 @@ func (m *Manager) proxy(w http.ResponseWriter, r *http.Request, rest string) {
 		return
 	}
 	base, password := m.target()
+	// the app's chat screen asks for previews of big tool outputs in a message list (messages_preview.go): the
+	// parameter is the bridge's, OpenCode never sees it
+	previews := r.Method == http.MethodGet && messageListPath.MatchString(rest) && r.URL.Query().Get("antigem_preview") == "1"
 	rp := &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
 			pr.Out.URL.Scheme = base.Scheme
@@ -559,6 +562,13 @@ func (m *Manager) proxy(w http.ResponseWriter, r *http.Request, rest string) {
 			pr.Out.URL.Path = "/api" + rest
 			pr.Out.URL.RawPath = ""
 			pr.Out.Host = base.Host
+			if previews {
+				q := pr.Out.URL.Query()
+				q.Del("antigem_preview")
+				pr.Out.URL.RawQuery = q.Encode()
+				// a plain answer, so it can be cut
+				pr.Out.Header.Del("Accept-Encoding")
+			}
 			// none of the bridge's own headers (its secret token header included) reach OpenCode
 			for name := range pr.Out.Header {
 				ln := strings.ToLower(name)
@@ -569,6 +579,12 @@ func (m *Manager) proxy(w http.ResponseWriter, r *http.Request, rest string) {
 			pr.Out.SetBasicAuth("opencode", password)
 		},
 		FlushInterval: -1,
+		ModifyResponse: func(resp *http.Response) error {
+			if previews {
+				return previewResponse(resp)
+			}
+			return nil
+		},
 		ErrorHandler: func(w http.ResponseWriter, r *http.Request, err error) {
 			if errors.Is(err, context.Canceled) {
 				return

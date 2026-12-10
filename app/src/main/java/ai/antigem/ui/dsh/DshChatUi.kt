@@ -721,37 +721,6 @@ fun runDshAppCommand(text: String, openModelPicker: () -> Unit): Boolean {
     return true
 }
 
-/**
- * A long dsh chat opens on its newest turns: at the top of the list (scrolled up to the oldest loaded message) this
- * reads the turns before them. The list keeps its place on the message that was on top.
- */
-@Composable
-fun DshEarlierTurnsChip(listState: androidx.compose.foundation.lazy.LazyListState, modifier: Modifier = Modifier) {
-    if (!isDshChatOnScreen()) return
-    val b = ai.antigem.ui.chat.ChatViewModelHolder.peek()?.dshBackend ?: return
-    val older by b.hasOlder.collectAsState()
-    if (!older) return
-    val atTop by remember(listState) { androidx.compose.runtime.derivedStateOf { !listState.canScrollBackward } }
-    if (!atTop) return
-    val loading by b.isLoadingOlder.collectAsState()
-    Surface(
-        onClick = { b.loadOlderHistory() },
-        enabled = !loading,
-        shape = RoundedCornerShape(16.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        border = BorderStroke(1.dp, DshAccent.copy(alpha = 0.5f)),
-        modifier = modifier
-    ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
-            if (loading) {
-                CircularProgressIndicator(Modifier.size(13.dp), strokeWidth = 1.5.dp, color = DshAccent)
-                Spacer(Modifier.width(8.dp))
-            }
-            Text(L.dsh.chatUi.showEarlierMessages, fontSize = 12.5.sp, color = DshAccent, fontWeight = FontWeight.SemiBold)
-        }
-    }
-}
-
 /** The setup card a fresh dsh chat shows while dsh can't be used (not installed, server off…). */
 @Composable
 fun DshSetupPromptOnScreen(entry: ai.antigem.ui.agents.AgentStatusEntry?, onServerLogs: () -> Unit) {

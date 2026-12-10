@@ -1,5 +1,6 @@
 package ai.antigem.data.agent.opencode
 
+import ai.antigem.ui.chat.ChatPerf
 import ai.antigem.data.preferences.AuthPreferences
 import ai.antigem.data.remote.AgyBridgeService
 import kotlinx.coroutines.Dispatchers
@@ -137,11 +138,22 @@ class OpenCodeBridgeClient(private val bridge: AgyBridgeService = AgyBridgeServi
             method == "POST" || method == "PUT" || method == "PATCH" -> "{}".toRequestBody(jsonType)
             else -> null
         }
+        val perfStart = if (ChatPerf.on) System.nanoTime() else 0L
         val text = execute(Request.Builder().url(url("/x$path")).method(method, rb).build())
-        if (text.isBlank()) JsonNull else OpenCodeJson.parseToJsonElement(text)
+        if (!ChatPerf.on) return@runCatching if (text.isBlank()) JsonNull else OpenCodeJson.parseToJsonElement(text)
+        val perfFetched = System.nanoTime()
+        val parsed = if (text.isBlank()) JsonNull else OpenCodeJson.parseToJsonElement(text)
+        ChatPerf.net("opencode $method ${path.substringBefore('?')}", text.length.toLong(), (perfFetched - perfStart) / 1_000_000, (System.nanoTime() - perfFetched) / 1_000_000)
+        parsed
     }
 
     suspend fun get(path: String) = api("GET", path)
+
+    /** [get], with the size of the answer in chars (a chat's messages are read in pages up to a size). */
+    suspend fun getSized(path: String): Result<Pair<JsonElement, Int>> = runCatching {
+        val text = execute(Request.Builder().url(url("/x$path")).get().build())
+        (if (text.isBlank()) JsonNull else OpenCodeJson.parseToJsonElement(text)) to text.length
+    }
     suspend fun post(path: String, body: JsonElement? = null) = api("POST", path, body)
 
     /**

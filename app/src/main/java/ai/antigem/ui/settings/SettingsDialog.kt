@@ -2324,6 +2324,9 @@ private fun AppearanceSubScreen(
             }
         }
 
+        // Jump-to-bottom button: single compact row opening its customization dialog
+        JumpButtonSettingRow(cardBg = cardBg, cardBorder = cardBorder)
+
         // Chat Header Icons Card: shortcut buttons in the chat's top bar, next to the project
         ChatHeaderIconsCard(
             items = chatHeaderItems,
@@ -3011,6 +3014,493 @@ internal fun McpPresetTile(
                 )
             }
         }
+    }
+}
+
+/** Compact single-row entry in Appearance settings that opens the jump-to-bottom button customization dialog. */
+@Composable
+private fun JumpButtonSettingRow(
+    cardBg: Color,
+    cardBorder: BorderStroke
+) {
+    val config by ai.antigem.data.preferences.JumpButtonSetting.config.collectAsState()
+    var showDialog by remember { mutableStateOf(false) }
+
+    val positionLabel = when (config.position) {
+        ai.antigem.data.preferences.JumpButtonPosition.LEFT -> "${L.settings.dialog.jumpButtonLeft} (${config.sideOffsetDp} dp)"
+        ai.antigem.data.preferences.JumpButtonPosition.CENTER -> L.settings.dialog.jumpButtonCenter
+        ai.antigem.data.preferences.JumpButtonPosition.RIGHT -> "${L.settings.dialog.jumpButtonRight} (${config.sideOffsetDp} dp)"
+    }
+    val bgPct = (config.defaultOpacity * 100).roundToInt()
+    val idlePct = (config.idleOpacity * 100).roundToInt()
+    val delayText = formatJumpDelay(config.idleDelayMs)
+    val summary = if (config.idleDelayMs > 0L && config.idleOpacity < 1f) {
+        "$positionLabel · $bgPct% · ${L.settings.dialog.jumpButtonIdle} $idlePct% ($delayText) · ${config.bottomOffsetDp} dp"
+    } else {
+        "$positionLabel · $bgPct% · ${config.bottomOffsetDp} dp"
+    }
+
+    Surface(
+        shape = RoundedCornerShape(12.dp),
+        color = cardBg,
+        border = cardBorder,
+        modifier = Modifier
+            .searchableSetting(
+                SettingsSection.APPEARANCE,
+                L.settings.dialog.jumpToBottomButton,
+                hint = L.settings.dialog.jumpToBottomButtonHint,
+                keywords = "scroll bottom arrow opacity fade position left right center gap height"
+            )
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button) { showDialog = true }
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(ClaudeTerracotta.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.ArrowDownward,
+                    contentDescription = null,
+                    tint = ClaudeTerracotta,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = L.settings.dialog.jumpToBottomButton,
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = summary,
+                    fontSize = 11.5.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f),
+                modifier = Modifier.size(20.dp)
+            )
+        }
+    }
+
+    if (showDialog) {
+        JumpButtonSettingsDialog(
+            config = config,
+            onDismiss = { showDialog = false }
+        )
+    }
+}
+
+private fun formatJumpDelay(delayMs: Long): String = when {
+    delayMs <= 0L -> L.common.never
+    delayMs % 1000L == 0L -> "${delayMs / 1000L}s"
+    else -> "${delayMs / 1000L}.5s"
+}
+
+@Composable
+private fun JumpButtonSettingsDialog(
+    config: ai.antigem.data.preferences.JumpButtonConfig,
+    onDismiss: () -> Unit
+) {
+    var previewIdle by remember { mutableStateOf(false) }
+    val idleFadeActive = config.idleOpacity < 1f && config.idleDelayMs > 0L
+    val effectivePreviewIdle = previewIdle && idleFadeActive
+    val previewAlpha by animateFloatAsState(
+        targetValue = if (effectivePreviewIdle) config.idleOpacity else 1f,
+        animationSpec = tween(160),
+        label = "Jump preview alpha"
+    )
+    val defaultConfig = remember { ai.antigem.data.preferences.JumpButtonConfig() }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .widthIn(max = 420.dp),
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 4.dp,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp)
+            ) {
+                // Header
+                Column {
+                    Text(
+                        text = L.settings.dialog.jumpToBottomButton,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = L.settings.dialog.jumpToBottomButtonHint,
+                        fontSize = 11.5.sp,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
+                    )
+                }
+
+                // Live Preview
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = L.settings.dialog.livePreview,
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf(false to L.common.active, true to L.settings.dialog.jumpButtonIdle).forEach { (idleMode, label) ->
+                                val enabled = !idleMode || idleFadeActive
+                                val selected = effectivePreviewIdle == idleMode
+                                Surface(
+                                    modifier = Modifier
+                                        .alpha(if (enabled) 1f else 0.4f)
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .clickable(enabled = enabled, role = Role.RadioButton) { previewIdle = idleMode },
+                                    shape = RoundedCornerShape(6.dp),
+                                    color = if (selected) ClaudeTerracotta.copy(alpha = 0.16f) else Color.Transparent,
+                                    border = BorderStroke(
+                                        1.dp,
+                                        if (selected) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
+                                    )
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                        color = if (selected) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(108.dp)
+                            ) {
+                                // Sample chat lines behind the floating button so transparency & height are visible
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = L.settings.dialog.antigemConnectsViaGrpcWebTo,
+                                        fontSize = 11.5.sp,
+                                        lineHeight = 15.sp,
+                                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(0.85f)
+                                            .height(7.dp)
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f))
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(0.62f)
+                                            .height(7.dp)
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth(0.75f)
+                                            .height(7.dp)
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+                                    )
+                                }
+
+                                val previewAlign = when (config.position) {
+                                    ai.antigem.data.preferences.JumpButtonPosition.LEFT ->
+                                        Modifier.align(Alignment.BottomStart).padding(start = config.sideOffsetDp.dp, bottom = config.bottomOffsetDp.dp)
+                                    ai.antigem.data.preferences.JumpButtonPosition.CENTER ->
+                                        Modifier.align(Alignment.BottomCenter).padding(bottom = config.bottomOffsetDp.dp)
+                                    ai.antigem.data.preferences.JumpButtonPosition.RIGHT ->
+                                        Modifier.align(Alignment.BottomEnd).padding(end = config.sideOffsetDp.dp, bottom = config.bottomOffsetDp.dp)
+                                }
+                                Surface(
+                                    modifier = previewAlign
+                                        .size(38.dp)
+                                        .graphicsLayer { alpha = previewAlpha },
+                                    shape = CircleShape,
+                                    color = MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp).copy(alpha = config.defaultOpacity),
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+                                ) {
+                                    Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxSize()) {
+                                        Icon(
+                                            imageVector = Icons.Default.ArrowDownward,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.85f),
+                                            modifier = Modifier.size(20.dp)
+                                        )
+                                    }
+                                }
+                            }
+                            // Simulated top edge of chat input bar
+                            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.7f))
+                                    .padding(horizontal = 14.dp, vertical = 7.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth(0.45f)
+                                        .height(8.dp)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f))
+                                )
+                            }
+                        }
+                    }
+                }
+
+                // Position: Left / Center / Right
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(
+                        text = L.settings.dialog.jumpButtonPosition,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        val options = listOf(
+                            ai.antigem.data.preferences.JumpButtonPosition.LEFT to L.settings.dialog.jumpButtonLeft,
+                            ai.antigem.data.preferences.JumpButtonPosition.CENTER to L.settings.dialog.jumpButtonCenter,
+                            ai.antigem.data.preferences.JumpButtonPosition.RIGHT to L.settings.dialog.jumpButtonRight
+                        )
+                        options.forEach { (pos, label) ->
+                            val selected = config.position == pos
+                            Surface(
+                                modifier = Modifier
+                                    .weight(1f)
+                                        .clip(RoundedCornerShape(8.dp))
+                                    .selectable(selected = selected, role = Role.RadioButton) {
+                                        ai.antigem.data.preferences.JumpButtonSetting.update(config.copy(position = pos))
+                                    },
+                                shape = RoundedCornerShape(8.dp),
+                                color = if (selected) ClaudeTerracotta else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (selected) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f)
+                                )
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = label,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // Distance from left/right edge (0..48 dp, 2 dp steps) when Left or Right is selected
+                if (config.position != ai.antigem.data.preferences.JumpButtonPosition.CENTER) {
+                    val sideLabel = if (config.position == ai.antigem.data.preferences.JumpButtonPosition.LEFT) {
+                        L.settings.dialog.jumpButtonFromLeftEdge
+                    } else {
+                        L.settings.dialog.jumpButtonFromRightEdge
+                    }
+                    JumpSliderControl(
+                        label = sideLabel,
+                        valueText = "${config.sideOffsetDp} dp",
+                        value = config.sideOffsetDp.toFloat(),
+                        valueRange = 0f..48f,
+                        steps = 23,
+                        onValueChange = { v ->
+                            val snapped = ((v / 2f).roundToInt() * 2).coerceIn(0, 48)
+                            ai.antigem.data.preferences.JumpButtonSetting.update(config.copy(sideOffsetDp = snapped))
+                        }
+                    )
+                }
+
+                // Height above input (0..48 dp, 2 dp steps)
+                JumpSliderControl(
+                    label = L.settings.dialog.jumpButtonBottomGap,
+                    valueText = "${config.bottomOffsetDp} dp",
+                    value = config.bottomOffsetDp.toFloat(),
+                    valueRange = 0f..48f,
+                    steps = 23,
+                    onValueChange = { v ->
+                        val snapped = ((v / 2f).roundToInt() * 2).coerceIn(0, 48)
+                        ai.antigem.data.preferences.JumpButtonSetting.update(config.copy(bottomOffsetDp = snapped))
+                    }
+                )
+
+                // Background opacity (50%..100%, 5% steps)
+                JumpSliderControl(
+                    label = L.settings.dialog.jumpButtonBackgroundOpacity,
+                    valueText = "${(config.defaultOpacity * 100).roundToInt()}%",
+                    value = config.defaultOpacity,
+                    valueRange = 0.5f..1f,
+                    steps = 9,
+                    onValueChange = { v ->
+                        previewIdle = false
+                        val snapped = ((v * 20f).roundToInt() / 20f).coerceIn(0.5f, 1f)
+                        ai.antigem.data.preferences.JumpButtonSetting.update(config.copy(defaultOpacity = snapped))
+                    }
+                )
+
+                // Idle opacity (25%..100%, 5% steps)
+                JumpSliderControl(
+                    label = L.settings.dialog.jumpButtonIdleOpacity,
+                    valueText = "${(config.idleOpacity * 100).roundToInt()}%",
+                    value = config.idleOpacity,
+                    valueRange = 0.25f..1f,
+                    steps = 14,
+                    onValueChange = { v ->
+                        val snapped = ((v * 20f).roundToInt() / 20f).coerceIn(0.25f, 1f)
+                        previewIdle = snapped < 1f && config.idleDelayMs > 0L
+                        ai.antigem.data.preferences.JumpButtonSetting.update(config.copy(idleOpacity = snapped))
+                    }
+                )
+
+                // Fade after delay (0 = Never, 0.5s..10s in 0.5s steps)
+                val delayEnabled = config.idleOpacity < 1f
+                val delayHalfSeconds = (config.idleDelayMs / 500L).toInt().coerceIn(0, 20)
+                JumpSliderControl(
+                    label = L.settings.dialog.jumpButtonFadeAfter,
+                    valueText = formatJumpDelay(config.idleDelayMs),
+                    value = delayHalfSeconds.toFloat(),
+                    valueRange = 0f..20f,
+                    steps = 19,
+                    enabled = delayEnabled,
+                    onValueChange = { v ->
+                        val units = v.roundToInt().coerceIn(0, 20)
+                        val ms = units * 500L
+                        if (ms == 0L) previewIdle = false
+                        ai.antigem.data.preferences.JumpButtonSetting.update(config.copy(idleDelayMs = ms))
+                    }
+                )
+
+                // Footer actions
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = {
+                            previewIdle = false
+                            ai.antigem.data.preferences.JumpButtonSetting.reset()
+                        },
+                        enabled = config != defaultConfig,
+                        colors = ButtonDefaults.textButtonColors(contentColor = ClaudeTerracotta)
+                    ) {
+                        Text(L.settings.dialog.reset, fontSize = 12.5.sp)
+                    }
+                    Button(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta, contentColor = Color.White)
+                    ) {
+                        Text(L.common.done, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun JumpSliderControl(
+    label: String,
+    valueText: String,
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    steps: Int,
+    enabled: Boolean = true,
+    onValueChange: (Float) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxWidth().alpha(if (enabled) 1f else 0.45f)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                text = valueText,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium,
+                color = ClaudeTerracotta
+            )
+        }
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = valueRange,
+            steps = steps,
+            enabled = enabled,
+            modifier = Modifier.fillMaxWidth().height(32.dp),
+            colors = SliderDefaults.colors(
+                thumbColor = ClaudeTerracotta,
+                activeTrackColor = ClaudeTerracotta
+            )
+        )
     }
 }
 

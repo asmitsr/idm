@@ -15,6 +15,7 @@ import androidx.core.content.FileProvider
 import androidx.compose.animation.*
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -68,6 +69,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
@@ -285,37 +287,66 @@ private fun ChatFeedItem.messageIdOrNull(): String? = when (this) {
 
 /**
  * The floating jump-to-top / jump-to-bottom button. It reads the scroll flags itself (shown, direction, at the top,
- * at the bottom), so while scrolling only the button redraws when they change, not the chat screen.
+ * at the bottom), so while scrolling only the button redraws when they change, not the chat screen. Its position,
+ * opacity and idle fade come from JumpButtonSetting (Settings → Appearance), read here directly.
  */
 @Composable
-private fun ChatJumpButton(
+private fun BoxScope.ChatJumpButton(
+    listState: LazyListState,
     showScrollButton: () -> Boolean,
     scrollDirection: () -> ScrollDirection,
     isAtTop: () -> Boolean,
     isAtBottom: () -> Boolean,
     rowCount: Int,
-    modifier: Modifier,
     onJump: (toTop: Boolean) -> Unit
 ) {
+    val config by ai.antigem.data.preferences.JumpButtonSetting.config.collectAsState()
     val showUpArrow = showScrollButton() && scrollDirection() == ScrollDirection.UP && !isAtTop()
     val showDownArrow = showScrollButton() && scrollDirection() == ScrollDirection.DOWN && !isAtBottom()
-    val isVisible = (showUpArrow || showDownArrow) && rowCount > 2
-
-    androidx.compose.animation.AnimatedVisibility(
-        visible = isVisible,
-        enter = fadeIn() + scaleIn(initialScale = 0.8f),
-        exit = fadeOut() + scaleOut(targetScale = 0.8f),
-        modifier = modifier
+    val visible = (showUpArrow || showDownArrow) && rowCount > 2
+    val enterOffset = with(LocalDensity.current) { 8.dp.roundToPx() }
+    val bottomGap = config.bottomOffsetDp.dp
+    val sideGap = config.sideOffsetDp.dp
+    val placementModifier = when (config.position) {
+        ai.antigem.data.preferences.JumpButtonPosition.LEFT ->
+            Modifier.align(Alignment.BottomStart).padding(start = sideGap, bottom = bottomGap)
+        ai.antigem.data.preferences.JumpButtonPosition.CENTER ->
+            Modifier.align(Alignment.BottomCenter).padding(bottom = bottomGap)
+        ai.antigem.data.preferences.JumpButtonPosition.RIGHT ->
+            Modifier.align(Alignment.BottomEnd).padding(end = sideGap, bottom = bottomGap)
+    }
+    AnimatedVisibility(
+        visible = visible,
+        enter = fadeIn(tween(150)) +
+            slideInVertically(tween(150), initialOffsetY = { enterOffset }) +
+            scaleIn(tween(150), initialScale = 0.94f),
+        exit = fadeOut(tween(120)),
+        modifier = placementModifier
     ) {
+        val isScrolling = listState.isScrollInProgress
+        val shouldDimOnIdle = config.idleDelayMs > 0L && config.idleOpacity < 1f
+        var dimmed by remember { mutableStateOf(false) }
+        LaunchedEffect(listState, visible, isScrolling, config.idleDelayMs, shouldDimOnIdle) {
+            if (!visible) return@LaunchedEffect
+            dimmed = false
+            if (shouldDimOnIdle && !isScrolling) {
+                delay(config.idleDelayMs)
+                dimmed = true
+            }
+        }
+        val buttonAlpha by animateFloatAsState(
+            targetValue = if (dimmed) config.idleOpacity else 1f,
+            animationSpec = tween(if (dimmed) 220 else 90),
+            label = "Jump button opacity"
+        )
         Surface(
             modifier = Modifier
                 .size(38.dp)
+                .graphicsLayer { alpha = buttonAlpha }
                 .clip(CircleShape)
                 .clickable(role = Role.Button) { onJump(showUpArrow) },
             shape = CircleShape,
-            color = MaterialTheme.colorScheme.surface,
-            tonalElevation = 6.dp,
-            shadowElevation = 6.dp,
+            color = MaterialTheme.colorScheme.surfaceColorAtElevation(6.dp).copy(alpha = config.defaultOpacity),
             border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
         ) {
             Box(
@@ -3108,14 +3139,12 @@ fun ChatScreen(
                     // Floating Scroll Up / Scroll Down Button (Instant Movement). It reads the scroll flags itself, so only
                     // the button redraws when they change, not this whole area (see ChatJumpButton)
                     ChatJumpButton(
+                        listState = listState,
                         showScrollButton = { showScrollButton },
                         scrollDirection = { scrollDirection },
                         isAtTop = { isAtTop },
                         isAtBottom = { isAtBottom },
                         rowCount = feedItems.size,
-                        modifier = Modifier
-                            .align(Alignment.BottomEnd)
-                            .padding(end = 16.dp, bottom = 12.dp),
                         onJump = { toTop ->
                             showScrollButton = false
                             scope.launch {

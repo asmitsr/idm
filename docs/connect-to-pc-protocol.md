@@ -79,10 +79,12 @@ Request:
 
 ```json
 { "v": 1, "session": "<id>", "confirm": "<hex confirmPhone>",
-  "box": "<seal(key(enc-phone-to-pc), {phoneId, phoneName, publicKey})>" }
+  "box": "<seal(key(enc-phone-to-pc), {phoneId, phoneName, publicKey, app})>" }
 ```
 
 - `publicKey` is a single OpenSSH line: `ecdsa-sha2-nistp256 AAAA… antigem-phone:<phoneId>`.
+- `app` (optional, added 2026-12-07) is the app's package name: `ai.antigem` (release) or `ai.antidev` (debug). One phone
+  can pair both, each with its own `phoneId`; the PC lists them apart by package name.
 - The PC checks `confirm` (in constant time) and that `box.phoneId` equals the `phoneId` sent in `start`.
 
 Response 200:

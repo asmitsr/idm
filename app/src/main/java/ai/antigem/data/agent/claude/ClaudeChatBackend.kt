@@ -544,11 +544,19 @@ class ClaudeChatBackend(
 
     /** Reads the chat's newest [bytes] of history again and shows them instead of what is loaded (see [loadOlder]). */
     private fun rereadPage(id: String, bytes: Long) {
-        if (loadingOlder || processLive || transcript.isTurnActive) return
+        if (loadingOlder) return
         loadingOlder = true
         backendScope.launch(worker) {
             try {
-                if (attachedId != id || processLive) return@launch
+                if (attachedId != id) return@launch
+                if (processLive || transcript.isTurnActive) {
+                    // a process is running for the chat (also after its turn ended, e.g. VS Code keeps it): read it
+                    // again the way it opens, the bigger page and then the process's part replayed from the bridge
+                    // (a plain reread would drop that part); what is on screen stays until the replay is done
+                    historyBytes[id] = bytes
+                    loadAndAttach(id, quiet = true)
+                    return@launch
+                }
                 val h = client.history(id, tailBytes = bytes, previews = toolPreviews).getOrNull() ?: return@launch
                 if (attachedId != id || processLive || transcript.isTurnActive) return@launch
                 historyBytes[id] = bytes
@@ -1392,8 +1400,9 @@ class ClaudeChatBackend(
         _needsLogin.value = false
     }
 
-    private suspend fun loadAndAttach(id: String) {
-        _isLoadingConversation.value = true
+    /** [quiet]: the chat is already on screen (an older page of it): no loading state, it would show the chat's kept tail. */
+    private suspend fun loadAndAttach(id: String, quiet: Boolean = false) {
+        if (!quiet) _isLoadingConversation.value = true
         ai.antigem.ui.chat.ChatPerf.mark("request", "history", id)
         // a long chat opens on its newest turns (older ones: loadOlder)
         val res = client.history(id, tailBytes = historyBytes[id] ?: PAGE_BYTES, previews = toolPreviews)
@@ -1435,6 +1444,8 @@ class ClaudeChatBackend(
             }
             connect(id, h.state.buffer_start_seq)
         }.onFailure {
+            // an older page that did not come: the chat stays as it is (the screen asks again)
+            if (quiet) return
             if (it.isBridgeUnreachable() && BridgeStartup.isStartingUp()) {
                 // the app just started and the local server is not up yet: keep loading and try again
                 backendScope.launch(worker) {

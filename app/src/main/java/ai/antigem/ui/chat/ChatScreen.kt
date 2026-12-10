@@ -547,7 +547,6 @@ fun ChatScreen(
 
     val conversations by viewModel.conversations.collectAsState()
     val jarvisConversations by viewModel.jarvisConversations.collectAsState()
-    val jarvisEnabled by ai.antigem.data.jarvis.JarvisPreferences.enabled.state.collectAsState()
     val currentConv by viewModel.currentConversation.collectAsState()
     // a Claude Code subagent's transcript: it can only be read
     val isReadOnlyChat = currentConv?.readOnly == true
@@ -565,7 +564,6 @@ fun ChatScreen(
             out.sortedByDescending { it.createdAt }
         }
     }
-    val newChatAgent by viewModel.newChatAgent.collectAsState()
     val isClaudeChat = currentConv?.agent == ai.antigem.domain.model.AgentKind.CLAUDE
     val isOpenCodeChat = currentConv?.agent == ai.antigem.domain.model.AgentKind.OPENCODE
     val isCodexChat = currentConv?.agent == ai.antigem.domain.model.AgentKind.CODEX
@@ -653,84 +651,28 @@ fun ChatScreen(
     val messagesSource = viewModel.messages
     val messages by remember(messagesSource) { pacedMessages(messagesSource) { readingOlder.value } }
         .collectAsState(initial = messagesSource.value)
-    val artifacts by viewModel.artifacts.collectAsState()
     val selectedModelId by viewModel.selectedModelId.collectAsState()
     val availableModels by viewModel.availableModels.collectAsState()
     val enabledModels by viewModel.enabledModels.collectAsState()
-    val enabledModelIds by viewModel.enabledModelIds.collectAsState()
     val isRefreshingModels by viewModel.isRefreshingModels.collectAsState()
     val quotas by viewModel.quotas.collectAsState()
-    val userEmail by viewModel.userEmail.collectAsState()
-    val projectId by viewModel.projectId.collectAsState()
-    val tier by viewModel.tier.collectAsState()
-    val summarizingModelName by viewModel.summarizingModelName.collectAsState()
-    val pendingQueuedUserMessage by viewModel.pendingQueuedUserMessage.collectAsState()
-    val contextWindowLimit by viewModel.contextWindowLimit.collectAsState()
 
-    val summaryModelIdPref by viewModel.summaryModelIdPref.collectAsState()
-    val sharedConversationPreview by viewModel.sharedConversationPreview.collectAsState()
-    val isSharedConversationLoading by viewModel.isSharedConversationLoading.collectAsState()
-    val incomingMarkdownPreview by viewModel.incomingMarkdownPreview.collectAsState()
-    val isDevModeEnabled by viewModel.isDevModeEnabled.collectAsState()
-    val chatFontScale by viewModel.chatFontScale.collectAsState(initial = 1.0f)
-    val claudeCompacting by claudeBackend.isCompacting.collectAsState()
     // Antigravity: a /compact the user sent is running; the chat's context window reading (/context, its chip)
-    val agyCompacting by viewModel.agyBackend.isCompacting.collectAsState()
-    val agyContextUsage by viewModel.agyBackend.contextUsage.collectAsState()
     var showAgyContext by remember { mutableStateOf(false) }
-    val bridgeStatusMessage by viewModel.bridgeStatusMessage.collectAsState()
-    val isServerOnline by viewModel.isServerOnline.collectAsState()
-    val isReconnecting by viewModel.isReconnecting.collectAsState()
-    val isBridgeOnline by viewModel.isBridgeOnline.collectAsState()
     val connectionState by viewModel.connectionState.collectAsState()
-    val conversationError by viewModel.conversationError.collectAsState()
-    val activeInstances by viewModel.activeInstances.collectAsState()
     val isActivelyRunning by viewModel.isCurrentChatActivelyRunning.collectAsState()
     // TalkBack on: the chat speaks "Reply finished", approvals and questions (ChatTalkBackAnnouncer); off: nothing runs
     val talkBackOn = ai.antigem.ui.components.rememberTalkBackOn()
-    val isBackgroundActive by viewModel.isCurrentChatBackgroundActive.collectAsState()
-    val queuedMessages by viewModel.queuedMessages.collectAsState()
-    val quotaSummary by viewModel.quotaSummary.collectAsState()
     val preferredModelName by viewModel.preferredModelName.collectAsState()
-    val isLocalToolsEnabled by viewModel.isLocalToolsEnabled.collectAsState(initial = false)
-    val isLocalToolsInstalled by viewModel.isLocalToolsInstalled.collectAsState(initial = false)
-    val useSshTerminal by viewModel.useSshTerminal.collectAsState(initial = false)
-    val sshHost by viewModel.termuxSshHost.collectAsState(initial = "127.0.0.1")
-    val sshPort by viewModel.termuxSshPort.collectAsState(initial = 8022)
-    val sshUser by viewModel.termuxSshUser.collectAsState(initial = "root")
-    val sshPass by viewModel.termuxSshPass.collectAsState(initial = "root")
-    val themeMode by viewModel.themeMode.collectAsState(initial = viewModel.authPreferences.getThemeModeSync())
     // the floating theme picker opened from the sidebar's palette button
     var showThemePanel by remember { mutableStateOf(false) }
     // Connect to PC: the side bar's PC button and its sheet
     val pcContext = LocalContext.current
     LaunchedEffect(Unit) { ai.antigem.data.pc.PcConnect.init(pcContext) }
-    val pcConnectEnabled by ai.antigem.data.pc.PcConnect.enabled.collectAsState()
     var showPcSheet by remember { mutableStateOf(false) }
     val agyHubUrl by viewModel.agyHubUrl.collectAsState(initial = AuthPreferences.currentHubUrl)
-    val agyBridgeHttpUrl by viewModel.agyBridgeHttpUrl.collectAsState(initial = AuthPreferences.currentBridgeHttpUrl)
-    val terminalFontSize by viewModel.terminalFontSize.collectAsState(initial = 14)
-    val terminalCursorStyle by viewModel.terminalCursorStyle.collectAsState(initial = "BAR")
-    val terminalBufferSize by viewModel.terminalBufferSize.collectAsState(initial = 20000)
-    val terminalTheme by viewModel.terminalTheme.collectAsState(initial = "DEFAULT")
-    val commandAutoExecutionPolicy by viewModel.commandAutoExecutionPolicy.collectAsState(initial = "CASCADE_COMMANDS_AUTO_EXECUTION_EAGER")
-    val commandSandboxEnabled by viewModel.commandSandboxEnabled.collectAsState(initial = false)
-    val requireApprovalForFileEdits by viewModel.requireApprovalForFileEdits.collectAsState(initial = false)
-    val defaultApprovalScope by viewModel.defaultApprovalScope.collectAsState(initial = "PERMISSION_SCOPE_ONCE")
-    val globalSecuritySettings by viewModel.globalSecuritySettings.collectAsState()
-    val globalSettingsError by viewModel.globalSettingsError.collectAsState()
-    val isGlobalSettingsLoading by viewModel.isGlobalSettingsLoading.collectAsState()
-    val projectsList by viewModel.projectsList.collectAsState()
-    val isProjectsLoading by viewModel.isProjectsLoading.collectAsState()
-    val groupChatsByWorkspace by viewModel.groupChatsByWorkspace.collectAsState()
     val groupAgentSteps by viewModel.groupAgentSteps.collectAsState()
     val groupStepsMin by viewModel.groupStepsMin.collectAsState()
-    val showMessageStats by viewModel.showMessageStats.collectAsState()
-    val showArchivedChats by viewModel.showArchivedChats.collectAsState()
-    val floatingSwitcherOrientation by viewModel.floatingSwitcherOrientation.collectAsState()
-    val floatingSwitcherItems by viewModel.floatingSwitcherItems.collectAsState()
-    val floatingSwitcherHandleIcon by viewModel.floatingSwitcherHandleIcon.collectAsState()
-    val chatHeaderItems by viewModel.chatHeaderItems.collectAsState()
     // a chat's actions (rename, archive, export…): the sidebar's long-press sheet and the header's ⋮ menu share them
     val chatDrawerActions = remember(viewModel) {
         ai.antigem.ui.drawer.ClaudeDrawerActions(
@@ -746,22 +688,10 @@ fun ChatScreen(
             restart = { id, onDone -> viewModel.claudeBackend.restartChat(id, onDone) }
         )
     }
-    val floatingSwitcherAutoCollapseSec by viewModel.floatingSwitcherAutoCollapseSec.collectAsState()
-    val isFloatingDiagnosticsEnabled by viewModel.isFloatingDiagnosticsEnabled.collectAsState()
-    val isNetworkInspectorEnabled by viewModel.isNetworkInspectorEnabled.collectAsState()
-    val isFloatingNetworkInspectorEnabled by viewModel.isFloatingNetworkInspectorEnabled.collectAsState()
     var showNetworkInspectorDialog by remember { mutableStateOf(false) }
-    val hasSeenTerminalLauncherOnboarding by viewModel.authPreferences.hasSeenTerminalLauncherOnboarding.collectAsState(initial = true)
-    val hasSeenGemmyIntro by viewModel.authPreferences.hasSeenGemmyIntro.collectAsState(initial = true)
-    val isTranscribingAudio by viewModel.isTranscribingAudio.collectAsState()
-    val banglaVoice by ai.antigem.data.audio.DictationLanguage.bangla.collectAsState()
-    val pendingLoginUrl by viewModel.pendingLoginUrl.collectAsState()
-    val agyLoginIssue by viewModel.agyLoginIssue.collectAsState()
     val hubStatus by viewModel.hubStatus.collectAsState()
     val systemConnectionState by viewModel.systemConnectionState.collectAsState()
-    val isNetworkConnected by viewModel.isNetworkConnectedState.collectAsState()
     val isAnyGenerationOrTaskActive by viewModel.isAnyGenerationOrTaskActive.collectAsState()
-    val screenAwakeReasons by viewModel.screenAwakeReasons.collectAsState()
     var screenAwakeInfoOpen by remember { mutableStateOf(false) }
 
     DisposableEffect(isAnyGenerationOrTaskActive) {
@@ -849,7 +779,6 @@ fun ChatScreen(
 
     // Antigravity cloud agents (Remote Agents): cloud projects, through the hub
     LaunchedEffect(Unit) { ai.antigem.data.agent.agy.AgyCloud.init(context) }
-    val cloudProjects by ai.antigem.data.agent.agy.AgyCloud.projects.collectAsState()
     // off by default (Settings → Antigravity → Cloud agents): then nothing cloud is asked for or shown
     val cloudEnabled by ai.antigem.data.agent.agy.AgyCloud.enabled.collectAsState()
     LaunchedEffect(systemConnectionState.canSend, cloudEnabled) {
@@ -942,7 +871,6 @@ fun ChatScreen(
         if (voiceCall.inCall) ai.antigem.data.voice.AgyVoiceCall.setPlanModel(viewModel.agyBackend.planModelNumber())
     }
 
-    val pendingApprovals by viewModel.pendingApprovals.collectAsState()
 
     var currentToast by remember { mutableStateOf<ChatToast?>(null) }
 
@@ -978,9 +906,6 @@ fun ChatScreen(
 
     // Per-agent health for the status dot, accounts, new-chat picker and empty chat (only enabled agents)
     val enabledAgents by viewModel.enabledAgents.collectAsState()
-    val hasChosenAgents by viewModel.hasChosenAgents.collectAsState()
-    val isApplyingAgents by viewModel.isApplyingAgents.collectAsState()
-    val claudeStartup by claudeBackend.startupStatus.collectAsState()
     val claudeModelList by claudeBackend.availableModels.collectAsState()
     val claudeModelsError by claudeBackend.modelsError.collectAsState()
     val claudeModelsRefreshing by claudeBackend.isRefreshingModels.collectAsState()
@@ -1162,8 +1087,6 @@ fun ChatScreen(
     }
 
     val attachments by viewModel.attachments.collectAsState()
-    val isUploadingAttachment by viewModel.isUploadingAttachment.collectAsState()
-    val attachmentProgress by viewModel.attachmentProgress.collectAsState()
 
     val photoPickerLauncher = rememberLauncherForActivityResult(
         contract = PickImagesContract()
@@ -1310,7 +1233,6 @@ fun ChatScreen(
     }
     var pendingMessageAction by remember { mutableStateOf<PendingMessageAction?>(null) }
     // Project checkpoints: the open chat's restore points, the "go back" sheet, and the one-time "track this project?"
-    val messageCheckpoints by viewModel.messageCheckpoints.collectAsState()
     val checkpointSettings by ai.antigem.data.checkpoint.ProjectCheckpoints.settings.collectAsState()
     var restoreSheetFor by remember { mutableStateOf<Pair<ChatMessage, ai.antigem.data.checkpoint.CheckpointSummary>?>(null) }
     var trackProjectAsk by remember { mutableStateOf<ai.antigem.data.checkpoint.CheckpointProjectState?>(null) }
@@ -1329,36 +1251,12 @@ fun ChatScreen(
             trackProjectAsk = st
         }
     }
-    val thinkingPref by viewModel.thinkingPreference.collectAsState()
-    val terminatedToolDialogState by viewModel.terminatedToolDialog.collectAsState()
-    val isConversationsLoading by viewModel.isConversationsLoading.collectAsState()
-    val hasReceivedInitialSync by viewModel.hasReceivedInitialSync.collectAsState()
-    val isLoadingConversation by viewModel.isLoadingConversation.collectAsState()
-    val mcpServers by viewModel.mcpServers.collectAsState()
-    val isMcpLoading by viewModel.isMcpLoading.collectAsState()
-    val isMcpRefreshing by viewModel.isMcpRefreshing.collectAsState()
-    val refreshingMcpServer by viewModel.refreshingMcpServer.collectAsState()
-    val mcpErrorMessage by viewModel.mcpErrorMessage.collectAsState()
-    val mcpStatusMessage by viewModel.mcpStatusMessage.collectAsState()
 
-    val availableCascadePlugins by viewModel.availableCascadePlugins.collectAsState()
-    val isCascadePluginsLoading by viewModel.isCascadePluginsLoading.collectAsState()
-    val installingCascadePluginId by viewModel.installingCascadePluginId.collectAsState()
 
-    val allSkills by viewModel.allSkills.collectAsState()
-    val isSkillsLoading by viewModel.isSkillsLoading.collectAsState()
-    val skillsFilterScope by viewModel.skillsFilterScope.collectAsState()
 
     val installedPlugins by viewModel.installedPlugins.collectAsState()
-    val isInstalledPluginsLoading by viewModel.isInstalledPluginsLoading.collectAsState()
 
-    val googlePluginsCatalog by viewModel.googlePluginsCatalog.collectAsState()
-    val isGooglePluginsLoading by viewModel.isGooglePluginsLoading.collectAsState()
-    val installingGooglePluginId by viewModel.installingGooglePluginId.collectAsState()
-    val deletingPluginId by viewModel.deletingPluginId.collectAsState()
 
-    val pluginActionStatusMessage by viewModel.pluginActionStatusMessage.collectAsState()
-    val pluginActionErrorMessage by viewModel.pluginActionErrorMessage.collectAsState()
 
     val allSlashCommands by ai.antigem.data.remote.SlashCommandsCache.commands.collectAsState()
     val codexSlashCommands by codexBackend.slashCommands.collectAsState()
@@ -1813,8 +1711,6 @@ fun ChatScreen(
     } else AiModel.findInList(enabledModels, selectedModelId, preferredModelName)
     val currentQuota = quotas.find { it.modelId == selectedModelId }
 
-    val activeChatProject by IdeDaemonManager.activeProject.collectAsState()
-    val usedProjects by IdeDaemonManager.projects.collectAsState()
     var showProjectDropdown by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -1939,6 +1835,113 @@ fun ChatScreen(
     ) {
         // the theme's wallpaper behind the whole chat screen (TEST: only a few themes have one, see ThemeExtras)
         Box(modifier = Modifier.fillMaxSize().themeWallpaper()) {
+            // Capture-limit fix: these flows are read only inside this Box content, so they are collected
+            // here instead of in ChatScreen. Declaring them outside made the provider/Box content lambdas
+            // capture >255 argument registers, which DEX cannot encode (VerifyError: expected 0 registers).
+            val jarvisEnabled by ai.antigem.data.jarvis.JarvisPreferences.enabled.state.collectAsState()
+            val newChatAgent by viewModel.newChatAgent.collectAsState()
+            val artifacts by viewModel.artifacts.collectAsState()
+            val enabledModelIds by viewModel.enabledModelIds.collectAsState()
+            val userEmail by viewModel.userEmail.collectAsState()
+            val projectId by viewModel.projectId.collectAsState()
+            val tier by viewModel.tier.collectAsState()
+            val summarizingModelName by viewModel.summarizingModelName.collectAsState()
+            val pendingQueuedUserMessage by viewModel.pendingQueuedUserMessage.collectAsState()
+            val contextWindowLimit by viewModel.contextWindowLimit.collectAsState()
+            val summaryModelIdPref by viewModel.summaryModelIdPref.collectAsState()
+            val sharedConversationPreview by viewModel.sharedConversationPreview.collectAsState()
+            val isSharedConversationLoading by viewModel.isSharedConversationLoading.collectAsState()
+            val incomingMarkdownPreview by viewModel.incomingMarkdownPreview.collectAsState()
+            val isDevModeEnabled by viewModel.isDevModeEnabled.collectAsState()
+            val chatFontScale by viewModel.chatFontScale.collectAsState(initial = 1.0f)
+            val claudeCompacting by claudeBackend.isCompacting.collectAsState()
+            val agyCompacting by viewModel.agyBackend.isCompacting.collectAsState()
+            val agyContextUsage by viewModel.agyBackend.contextUsage.collectAsState()
+            val bridgeStatusMessage by viewModel.bridgeStatusMessage.collectAsState()
+            val isServerOnline by viewModel.isServerOnline.collectAsState()
+            val isReconnecting by viewModel.isReconnecting.collectAsState()
+            val isBridgeOnline by viewModel.isBridgeOnline.collectAsState()
+            val conversationError by viewModel.conversationError.collectAsState()
+            val activeInstances by viewModel.activeInstances.collectAsState()
+            val isBackgroundActive by viewModel.isCurrentChatBackgroundActive.collectAsState()
+            val queuedMessages by viewModel.queuedMessages.collectAsState()
+            val quotaSummary by viewModel.quotaSummary.collectAsState()
+            val isLocalToolsEnabled by viewModel.isLocalToolsEnabled.collectAsState(initial = false)
+            val isLocalToolsInstalled by viewModel.isLocalToolsInstalled.collectAsState(initial = false)
+            val useSshTerminal by viewModel.useSshTerminal.collectAsState(initial = false)
+            val sshHost by viewModel.termuxSshHost.collectAsState(initial = "127.0.0.1")
+            val sshPort by viewModel.termuxSshPort.collectAsState(initial = 8022)
+            val sshUser by viewModel.termuxSshUser.collectAsState(initial = "root")
+            val sshPass by viewModel.termuxSshPass.collectAsState(initial = "root")
+            val themeMode by viewModel.themeMode.collectAsState(initial = viewModel.authPreferences.getThemeModeSync())
+            val pcConnectEnabled by ai.antigem.data.pc.PcConnect.enabled.collectAsState()
+            val agyBridgeHttpUrl by viewModel.agyBridgeHttpUrl.collectAsState(initial = AuthPreferences.currentBridgeHttpUrl)
+            val terminalFontSize by viewModel.terminalFontSize.collectAsState(initial = 14)
+            val terminalCursorStyle by viewModel.terminalCursorStyle.collectAsState(initial = "BAR")
+            val terminalBufferSize by viewModel.terminalBufferSize.collectAsState(initial = 20000)
+            val terminalTheme by viewModel.terminalTheme.collectAsState(initial = "DEFAULT")
+            val commandAutoExecutionPolicy by viewModel.commandAutoExecutionPolicy.collectAsState(initial = "CASCADE_COMMANDS_AUTO_EXECUTION_EAGER")
+            val commandSandboxEnabled by viewModel.commandSandboxEnabled.collectAsState(initial = false)
+            val requireApprovalForFileEdits by viewModel.requireApprovalForFileEdits.collectAsState(initial = false)
+            val defaultApprovalScope by viewModel.defaultApprovalScope.collectAsState(initial = "PERMISSION_SCOPE_ONCE")
+            val globalSecuritySettings by viewModel.globalSecuritySettings.collectAsState()
+            val globalSettingsError by viewModel.globalSettingsError.collectAsState()
+            val isGlobalSettingsLoading by viewModel.isGlobalSettingsLoading.collectAsState()
+            val projectsList by viewModel.projectsList.collectAsState()
+            val isProjectsLoading by viewModel.isProjectsLoading.collectAsState()
+            val groupChatsByWorkspace by viewModel.groupChatsByWorkspace.collectAsState()
+            val showMessageStats by viewModel.showMessageStats.collectAsState()
+            val showArchivedChats by viewModel.showArchivedChats.collectAsState()
+            val floatingSwitcherOrientation by viewModel.floatingSwitcherOrientation.collectAsState()
+            val floatingSwitcherItems by viewModel.floatingSwitcherItems.collectAsState()
+            val floatingSwitcherHandleIcon by viewModel.floatingSwitcherHandleIcon.collectAsState()
+            val chatHeaderItems by viewModel.chatHeaderItems.collectAsState()
+            val floatingSwitcherAutoCollapseSec by viewModel.floatingSwitcherAutoCollapseSec.collectAsState()
+            val isFloatingDiagnosticsEnabled by viewModel.isFloatingDiagnosticsEnabled.collectAsState()
+            val isNetworkInspectorEnabled by viewModel.isNetworkInspectorEnabled.collectAsState()
+            val isFloatingNetworkInspectorEnabled by viewModel.isFloatingNetworkInspectorEnabled.collectAsState()
+            val hasSeenTerminalLauncherOnboarding by viewModel.authPreferences.hasSeenTerminalLauncherOnboarding.collectAsState(initial = true)
+            val hasSeenGemmyIntro by viewModel.authPreferences.hasSeenGemmyIntro.collectAsState(initial = true)
+            val isTranscribingAudio by viewModel.isTranscribingAudio.collectAsState()
+            val banglaVoice by ai.antigem.data.audio.DictationLanguage.bangla.collectAsState()
+            val pendingLoginUrl by viewModel.pendingLoginUrl.collectAsState()
+            val agyLoginIssue by viewModel.agyLoginIssue.collectAsState()
+            val isNetworkConnected by viewModel.isNetworkConnectedState.collectAsState()
+            val screenAwakeReasons by viewModel.screenAwakeReasons.collectAsState()
+            val cloudProjects by ai.antigem.data.agent.agy.AgyCloud.projects.collectAsState()
+            val pendingApprovals by viewModel.pendingApprovals.collectAsState()
+            val hasChosenAgents by viewModel.hasChosenAgents.collectAsState()
+            val isApplyingAgents by viewModel.isApplyingAgents.collectAsState()
+            val claudeStartup by claudeBackend.startupStatus.collectAsState()
+            val isUploadingAttachment by viewModel.isUploadingAttachment.collectAsState()
+            val attachmentProgress by viewModel.attachmentProgress.collectAsState()
+            val messageCheckpoints by viewModel.messageCheckpoints.collectAsState()
+            val thinkingPref by viewModel.thinkingPreference.collectAsState()
+            val terminatedToolDialogState by viewModel.terminatedToolDialog.collectAsState()
+            val isConversationsLoading by viewModel.isConversationsLoading.collectAsState()
+            val hasReceivedInitialSync by viewModel.hasReceivedInitialSync.collectAsState()
+            val isLoadingConversation by viewModel.isLoadingConversation.collectAsState()
+            val mcpServers by viewModel.mcpServers.collectAsState()
+            val isMcpLoading by viewModel.isMcpLoading.collectAsState()
+            val isMcpRefreshing by viewModel.isMcpRefreshing.collectAsState()
+            val refreshingMcpServer by viewModel.refreshingMcpServer.collectAsState()
+            val mcpErrorMessage by viewModel.mcpErrorMessage.collectAsState()
+            val mcpStatusMessage by viewModel.mcpStatusMessage.collectAsState()
+            val availableCascadePlugins by viewModel.availableCascadePlugins.collectAsState()
+            val isCascadePluginsLoading by viewModel.isCascadePluginsLoading.collectAsState()
+            val installingCascadePluginId by viewModel.installingCascadePluginId.collectAsState()
+            val allSkills by viewModel.allSkills.collectAsState()
+            val isSkillsLoading by viewModel.isSkillsLoading.collectAsState()
+            val skillsFilterScope by viewModel.skillsFilterScope.collectAsState()
+            val isInstalledPluginsLoading by viewModel.isInstalledPluginsLoading.collectAsState()
+            val googlePluginsCatalog by viewModel.googlePluginsCatalog.collectAsState()
+            val isGooglePluginsLoading by viewModel.isGooglePluginsLoading.collectAsState()
+            val installingGooglePluginId by viewModel.installingGooglePluginId.collectAsState()
+            val deletingPluginId by viewModel.deletingPluginId.collectAsState()
+            val pluginActionStatusMessage by viewModel.pluginActionStatusMessage.collectAsState()
+            val pluginActionErrorMessage by viewModel.pluginActionErrorMessage.collectAsState()
+            val activeChatProject by IdeDaemonManager.activeProject.collectAsState()
+            val usedProjects by IdeDaemonManager.projects.collectAsState()
             ModalNavigationDrawer(
                 drawerState = drawerState,
                 // while the artifacts panel or fullscreen floating terminal is open over it, keep TalkBack & D-pad focus out of the chat behind it

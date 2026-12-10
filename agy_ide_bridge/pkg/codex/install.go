@@ -490,33 +490,19 @@ func (m *Manager) downloadMember(ctx context.Context, j *installJob, asset *rele
 			os.Remove(out)
 			return err
 		}
-		f.Close()
-		found = true
-		break
-	}
-	if !found {
-		return errors.New("the download has no codex binary")
-	}
-	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
-		// the new binary must start before it replaces the installed one (a desktop keeps a working Codex)
-		if v := m.Version(tmp); v == "" {
-			os.Remove(tmp)
-			return fmt.Errorf("the downloaded Codex does not start on this device (%s is unchanged)", dest)
+		if err := f.Close(); err != nil {
+			os.Remove(out)
+			return err
 		}
+		return nil
 	}
-	// a running app-server keeps its (old, now unlinked) binary until it restarts
-	if err := os.Rename(tmp, dest); err != nil {
-		os.Remove(tmp)
-		return err
-	}
-	m.verMu.Lock()
-	m.version = ""
-	m.verMu.Unlock()
-	if v := m.Version(dest); v == "" {
-		return fmt.Errorf("installed %s, but it does not start on this device", dest)
-	}
-	m.afterInstall(j)
-	return nil
+	return fmt.Errorf("the download has no %s", member)
+}
+
+// isExecutable: [path] is a file (or a link to one) that can be run.
+func isExecutable(path string) bool {
+	fi, err := os.Stat(path)
+	return err == nil && !fi.IsDir() && fi.Mode()&0111 != 0
 }
 
 // handleInstall: GET /api/codex/cli/job; POST /api/codex/cli/{install|update}.

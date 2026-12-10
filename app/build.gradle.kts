@@ -113,7 +113,7 @@ require(targetAbi == "arm64" || targetAbi == "x86_64") { "-Pabi must be arm64 or
 val isX86 = targetAbi == "x86_64"
 
 // The rooted Ubuntu chroot runs a Linux build of the bridge (~4 MB), so the normal arm64 release leaves it out and the
-// chroot one carries it: `-Pchroot=true` (AntiGem-v<version>-chroot.apk). The x86_64 APK always has it (there is one
+// chroot one carries it: `-Pchroot=true` (IDM-v<version>-chroot.apk). The x86_64 APK always has it (there is one
 // x86_64 APK). Without the flag debug builds have it and release builds don't; `-Pchroot=false` leaves it out of debug
 // builds too (to see the normal build's "Get the chroot build" page).
 val chrootProp = (findProperty("chroot") as String?)?.trim()?.lowercase()?.ifEmpty { null }
@@ -171,7 +171,7 @@ android {
         ndk { abiFilters += if (isX86) listOf("x86_64") else listOf("arm64-v8a", "armeabi-v7a") }
         // "arm64" or "x86_64": picks the glibc loader and the bundled glibc at run time
         buildConfigField("String", "TARGET_ABI", "\"$targetAbi\"")
-        // "", "-chroot" or "-x86_64": the release file the in-app updater downloads (AntiGem-v<version><suffix>.apk)
+        // "", "-chroot" or "-x86_64": the release file name for this build kind (IDM-v<version><suffix>.apk)
         buildConfigField("String", "APK_SUFFIX", "\"$apkSuffix\"")
         // the Network Interceptor engine this APK downloads (NetcapManager checks the SHA-256)
         buildConfigField("String", "NETCAP_VERSION", "\"$netcapVersion\"")
@@ -184,7 +184,7 @@ android {
 
     // the glibc runtime of this build's CPU (assets/glibc-min-<abi>.tar.xz)
     sourceSets.getByName("main").assets.srcDir("src/abi/$targetAbi/assets")
-    // a beta release is "AntiGem Beta" on the home screen (src/beta/res); debug builds stay "AntiGem Dev"
+    // a beta release is "IDM Beta" on the home screen (src/beta/res); debug builds stay "IDM"
     if (isBetaBuild) sourceSets.getByName("release").res.srcDir("src/beta/res")
 
     signingConfigs {
@@ -222,8 +222,8 @@ android {
     }
 
     base {
-        // antiGem, antiGem-chroot or antiGem-x86_64
-        archivesName.set("antiGem$apkSuffix")
+        // IDM, IDM-chroot or IDM-x86_64
+        archivesName.set("IDM$apkSuffix")
     }
 
     compileOptions {
@@ -1142,7 +1142,7 @@ androidComponents {
         variant.sources.kotlin?.addGeneratedSourceDirectory(generateStrings, GenerateStringsTask::outputDir)
         variant.sources.kotlin?.addGeneratedSourceDirectory(generateSettingsIndex, GenerateSettingsIndexTask::outputDir)
 
-        // Debug builds are their own app, ai.antidev ("AntiGem Dev"), so they install next to the release one. It must
+        // Debug builds are their own app, ai.antidev ("IDM"), so they install next to the release one. It must
         // have the length of com.termux (10): the Termux packages are rewritten for it byte for byte.
         // TEMPORARY: x86_64 debug builds stay ai.antigem while the x86_64 rootfs is made on the emulator (its backup
         // must have ai.antigem paths). Remove `&& !isX86` once that rootfs is hosted.

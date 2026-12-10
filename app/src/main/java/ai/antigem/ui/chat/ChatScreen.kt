@@ -366,6 +366,135 @@ private fun BoxScope.ChatJumpButton(
 
 
 
+/**
+ * The chat's file/conversation link handler and the safe URI handler built on it, made once
+ * (see the call site in [ChatScreen] for why). Kept out of [ChatScreen] itself: that composable
+ * is ~4,500 lines with hundreds of locals and lambdas, and on Android 16 ART rejected one of its
+ * D8 synthetic lambdas at this spot (VerifyError, ChatScreenKt$$ExternalSyntheticLambda130,
+ * invoke(Object, Object)) in the unminified debug build. Moving this self-contained block into
+ * its own composable takes its remember/LaunchedEffect/handler lambdas out of ChatScreen's
+ * method. The providers are read when a link is tapped, exactly as the delegated state values
+ * were read before, so the handler still sees the chat/rows/scroll position of that moment.
+ */
+@Composable
+private fun rememberChatLinkHandlers(
+    scope: kotlinx.coroutines.CoroutineScope,
+    context: android.content.Context,
+    viewModel: ChatViewModel,
+    drawerState: DrawerState,
+    conversationBackStack: MutableList<String>,
+    currentUriHandler: androidx.compose.ui.platform.UriHandler,
+    currentConv: () -> ai.antigem.domain.model.Conversation?,
+    conversations: () -> List<ai.antigem.domain.model.Conversation>,
+    rows: () -> Collection<*>,
+    listState: () -> LazyListState,
+    atBottomState: () -> State<Boolean>,
+    openGroups: () -> Map<String, *>,
+    openFileLink: (String) -> Unit,
+    onShowMarkdown: (Pair<String, String>) -> Unit,
+    onShowFileDetails: (String) -> Unit
+): Pair<FileLinkHandler, androidx.compose.ui.platform.UriHandler> {
+    val fileLinkHandler = remember(scope) {
+        FileLinkHandler(
+            onOpenFile = { rawUrl ->
+                try {
+                    val decoded = try { java.net.URLDecoder.decode(rawUrl, "UTF-8") } catch (_: Exception) { rawUrl }
+                    val cleanPath = resolveChatFileLink(decoded.removePrefix("file://").substringBefore("#"), currentConv()?.workspaceUri)
+                    val isMd = cleanPath.endsWith(".md", ignoreCase = true) || cleanPath.endsWith(".markdown", ignoreCase = true)
+                    if (isMd) {
+                        scope.launch {
+                            val content = try {
+                                val f = File(cleanPath)
+                                if (f.exists()) f.readText() else (IdeApiClient.readFile(cleanPath) ?: "")
+                            } catch (e: Exception) {
+                                IdeApiClient.readFile(cleanPath) ?: ""
+                            }
+                            onShowMarkdown(cleanPath to content)
+                        }
+                    } else {
+                        openFileLink(cleanPath)
+                    }
+                } catch (e: Exception) {
+                    Log.e("ChatScreen", "Error opening file link $rawUrl", e)
+                }
+            },
+            onShowDetails = { rawUrl ->
+                val decoded = try { java.net.URLDecoder.decode(rawUrl, "UTF-8") } catch (_: Exception) { rawUrl }
+                val cleanPath = resolveChatFileLink(decoded.removePrefix("file://").substringBefore("#"), currentConv()?.workspaceUri)
+                onShowFileDetails(cleanPath)
+            },
+            onOpenConversation = { convId ->
+                val cleanId = convId.trim()
+                val target = conversations().find { it.id.equals(cleanId, ignoreCase = true) }
+                if (target != null) {
+                    val currentId = currentConv()?.id
+                    if (!currentId.isNullOrBlank() && !currentId.equals(target.id, ignoreCase = true)) {
+                        if (rows().isNotEmpty()) {
+                            ConversationScrollCache.save(currentId, listState().firstVisibleItemIndex, listState().firstVisibleItemScrollOffset, atBottomState().value)
+                        }
+                        ai.antigem.ui.components.ChatViewStash.save(currentId, openGroups().keys.toSet())
+                        conversationBackStack.add(currentId)
+                    }
+                    viewModel.selectConversation(target.id)
+                    if (drawerState.isOpen) {
+                        scope.launch { drawerState.close() }
+                    }
+                } else {
+                    // not in the chat list (yet): a subagent's chat, opened from its tool card. Its agent follows from the
+                    // id (Claude "agent-<id>", OpenCode "ses_…") or, for Antigravity, from the chat it was opened in.
+                    val kind = when {
+                        cleanId.startsWith("agent-") -> ai.antigem.domain.model.AgentKind.CLAUDE
+                        cleanId.startsWith("ses_") -> ai.antigem.domain.model.AgentKind.OPENCODE
+                        // a dsh subagent's chat (its id is a bare uuid): opened from a card in a dsh chat
+                        currentConv()?.agent == ai.antigem.domain.model.AgentKind.DSH -> ai.antigem.domain.model.AgentKind.DSH
+                        currentConv()?.agent == ai.antigem.domain.model.AgentKind.AGY && cleanId.matches(Regex("[0-9a-fA-F-]{16,}")) ->
+                            ai.antigem.domain.model.AgentKind.AGY
+                        else -> null
+                    }
+                    if (kind != null) {
+                        currentConv()?.id?.takeIf { it.isNotBlank() }?.let { currentId ->
+                            // going back lands where the card was tapped, not at the end of the chat
+                            if (rows().isNotEmpty()) {
+                                ConversationScrollCache.save(currentId, listState().firstVisibleItemIndex, listState().firstVisibleItemScrollOffset, atBottomState().value)
+                            }
+                            ai.antigem.ui.components.ChatViewStash.save(currentId, openGroups().keys.toSet())
+                            conversationBackStack.add(currentId)
+                        }
+                        viewModel.selectConversation(cleanId, kind)
+                        if (drawerState.isOpen) scope.launch { drawerState.close() }
+                    } else {
+                        android.widget.Toast.makeText(context, L.chat.screen.thisConversationDoesntExist, android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        )
+    }
+
+    LaunchedEffect(fileLinkHandler) {
+        ai.antigem.ui.components.ActiveFileLinkHandlerHolder.current = fileLinkHandler
+    }
+
+    val safeUriHandler = remember(currentUriHandler, fileLinkHandler) {
+        object : androidx.compose.ui.platform.UriHandler {
+            override fun openUri(uri: String) {
+                if (uri.startsWith("file://", ignoreCase = true) || uri.startsWith("/")) {
+                    fileLinkHandler.onOpenFile(uri)
+                } else if (uri.startsWith("conversation://", ignoreCase = true)) {
+                    val convId = uri.removePrefix("conversation://").substringBefore("#").substringBefore("/").trim()
+                    fileLinkHandler.onOpenConversation(convId)
+                } else {
+                    try {
+                        currentUriHandler.openUri(uri)
+                    } catch (e: Exception) {
+                        Log.e("ChatScreen", "Failed to open external URI: $uri", e)
+                    }
+                }
+            }
+        }
+    }
+    return fileLinkHandler to safeUriHandler
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ChatScreen(
@@ -1782,104 +1911,23 @@ fun ChatScreen(
     // row through a static composition local, so a new one rebuilt the whole screen (it was made again whenever
     // "at bottom" flipped, a row was added or the chat list refreshed, which made scrolling and streaming stutter)
     val linkFileOpener by rememberUpdatedState(fileLinkOpener)
-    val fileLinkHandler = remember(scope) {
-        FileLinkHandler(
-            onOpenFile = { rawUrl ->
-                try {
-                    val decoded = try { java.net.URLDecoder.decode(rawUrl, "UTF-8") } catch (_: Exception) { rawUrl }
-                    val cleanPath = resolveChatFileLink(decoded.removePrefix("file://").substringBefore("#"), currentConv?.workspaceUri)
-                    val isMd = cleanPath.endsWith(".md", ignoreCase = true) || cleanPath.endsWith(".markdown", ignoreCase = true)
-                    if (isMd) {
-                        scope.launch {
-                            val content = try {
-                                val f = File(cleanPath)
-                                if (f.exists()) f.readText() else (IdeApiClient.readFile(cleanPath) ?: "")
-                            } catch (e: Exception) {
-                                IdeApiClient.readFile(cleanPath) ?: ""
-                            }
-                            activeMarkdownDoc = cleanPath to content
-                        }
-                    } else {
-                        linkFileOpener.open(cleanPath)
-                    }
-                } catch (e: Exception) {
-                    Log.e("ChatScreen", "Error opening file link $rawUrl", e)
-                }
-            },
-            onShowDetails = { rawUrl ->
-                val decoded = try { java.net.URLDecoder.decode(rawUrl, "UTF-8") } catch (_: Exception) { rawUrl }
-                val cleanPath = resolveChatFileLink(decoded.removePrefix("file://").substringBefore("#"), currentConv?.workspaceUri)
-                activeFileDetailsPath = cleanPath
-            },
-            onOpenConversation = { convId ->
-                val cleanId = convId.trim()
-                val target = conversations.find { it.id.equals(cleanId, ignoreCase = true) }
-                if (target != null) {
-                    val currentId = currentConv?.id
-                    if (!currentId.isNullOrBlank() && !currentId.equals(target.id, ignoreCase = true)) {
-                        if (linkRows.isNotEmpty()) {
-                            ConversationScrollCache.save(currentId, linkListState.firstVisibleItemIndex, linkListState.firstVisibleItemScrollOffset, linkAtBottomState.value)
-                        }
-                        ai.antigem.ui.components.ChatViewStash.save(currentId, linkOpenGroups.keys.toSet())
-                        conversationBackStack.add(currentId)
-                    }
-                    viewModel.selectConversation(target.id)
-                    if (drawerState.isOpen) {
-                        scope.launch { drawerState.close() }
-                    }
-                } else {
-                    // not in the chat list (yet): a subagent's chat, opened from its tool card. Its agent follows from the
-                    // id (Claude "agent-<id>", OpenCode "ses_…") or, for Antigravity, from the chat it was opened in.
-                    val kind = when {
-                        cleanId.startsWith("agent-") -> ai.antigem.domain.model.AgentKind.CLAUDE
-                        cleanId.startsWith("ses_") -> ai.antigem.domain.model.AgentKind.OPENCODE
-                        // a dsh subagent's chat (its id is a bare uuid): opened from a card in a dsh chat
-                        currentConv?.agent == ai.antigem.domain.model.AgentKind.DSH -> ai.antigem.domain.model.AgentKind.DSH
-                        currentConv?.agent == ai.antigem.domain.model.AgentKind.AGY && cleanId.matches(Regex("[0-9a-fA-F-]{16,}")) ->
-                            ai.antigem.domain.model.AgentKind.AGY
-                        else -> null
-                    }
-                    if (kind != null) {
-                        currentConv?.id?.takeIf { it.isNotBlank() }?.let { currentId ->
-                            // going back lands where the card was tapped, not at the end of the chat
-                            if (linkRows.isNotEmpty()) {
-                                ConversationScrollCache.save(currentId, linkListState.firstVisibleItemIndex, linkListState.firstVisibleItemScrollOffset, linkAtBottomState.value)
-                            }
-                            ai.antigem.ui.components.ChatViewStash.save(currentId, linkOpenGroups.keys.toSet())
-                            conversationBackStack.add(currentId)
-                        }
-                        viewModel.selectConversation(cleanId, kind)
-                        if (drawerState.isOpen) scope.launch { drawerState.close() }
-                    } else {
-                        android.widget.Toast.makeText(context, L.chat.screen.thisConversationDoesntExist, android.widget.Toast.LENGTH_SHORT).show()
-                    }
-                }
-            }
-        )
-    }
-
-    LaunchedEffect(fileLinkHandler) {
-        ai.antigem.ui.components.ActiveFileLinkHandlerHolder.current = fileLinkHandler
-    }
-
-    val safeUriHandler = remember(currentUriHandler, fileLinkHandler) {
-        object : androidx.compose.ui.platform.UriHandler {
-            override fun openUri(uri: String) {
-                if (uri.startsWith("file://", ignoreCase = true) || uri.startsWith("/")) {
-                    fileLinkHandler.onOpenFile(uri)
-                } else if (uri.startsWith("conversation://", ignoreCase = true)) {
-                    val convId = uri.removePrefix("conversation://").substringBefore("#").substringBefore("/").trim()
-                    fileLinkHandler.onOpenConversation(convId)
-                } else {
-                    try {
-                        currentUriHandler.openUri(uri)
-                    } catch (e: Exception) {
-                        Log.e("ChatScreen", "Failed to open external URI: $uri", e)
-                    }
-                }
-            }
-        }
-    }
+    val (fileLinkHandler, safeUriHandler) = rememberChatLinkHandlers(
+        scope = scope,
+        context = context,
+        viewModel = viewModel,
+        drawerState = drawerState,
+        conversationBackStack = conversationBackStack,
+        currentUriHandler = currentUriHandler,
+        currentConv = { currentConv },
+        conversations = { conversations },
+        rows = { linkRows },
+        listState = { linkListState },
+        atBottomState = { linkAtBottomState },
+        openGroups = { linkOpenGroups },
+        openFileLink = { linkFileOpener.open(it) },
+        onShowMarkdown = { activeMarkdownDoc = it },
+        onShowFileDetails = { activeFileDetailsPath = it }
+    )
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -3192,7 +3240,7 @@ fun ChatScreen(
                         }
                     }
 
-                    // `/plu:` browses custom AntiGem plugins and their skills; custom commands join the normal list
+                    // `/plu:` browses custom IDM plugins and their skills; custom commands join the normal list
                     val customCommands = ai.antigem.data.remote.CustomSlashCommands.commands.toList()
                     val installedPlugins = ai.antigem.ui.browser.BrowserExtensionManager.instance.extensions.toList()
                     val slashSuggestions = remember(slashQuery, effectiveSlashCommands, isSlashActive, customCommands, installedPlugins) {

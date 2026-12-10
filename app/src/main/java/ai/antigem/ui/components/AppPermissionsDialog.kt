@@ -80,29 +80,43 @@ object PermissionUtils {
     }
 }
 
+/**
+ * The three permissions the app asks for (notifications are needed, files and the microphone can wait), read again
+ * when the user comes back from Android's settings. [rememberAppPermissionsState] wires the system requests.
+ */
+class AppPermissionsState internal constructor(notification: Boolean, storage: Boolean, audio: Boolean) {
+    var notification by mutableStateOf(notification)
+        internal set
+    var storage by mutableStateOf(storage)
+        internal set
+    var audio by mutableStateOf(audio)
+        internal set
+    internal var requestNotification: () -> Unit = {}
+    internal var requestStorage: () -> Unit = {}
+    internal var requestAudio: () -> Unit = {}
+
+    val allowedCount: Int get() = listOf(notification, storage, audio).count { it }
+}
+
 @Composable
-fun AppPermissionsDialog(
-    onDismissOrCompleted: () -> Unit
-) {
+fun rememberAppPermissionsState(): AppPermissionsState {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val isDark = isAppInDarkTheme() || isSystemInDarkTheme()
-
-    var hasNotification by remember { mutableStateOf(PermissionUtils.hasNotificationPermission(context)) }
-    var hasStorage by remember { mutableStateOf(PermissionUtils.hasStoragePermission(context)) }
-    var hasAudio by remember { mutableStateOf(PermissionUtils.hasAudioPermission(context)) }
-
-    BackHandler(enabled = hasNotification) {
-        onDismissOrCompleted()
+    val state = remember {
+        AppPermissionsState(
+            PermissionUtils.hasNotificationPermission(context),
+            PermissionUtils.hasStoragePermission(context),
+            PermissionUtils.hasAudioPermission(context)
+        )
     }
 
     // Re-check permissions when returning from system settings
     DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                hasNotification = PermissionUtils.hasNotificationPermission(context)
-                hasStorage = PermissionUtils.hasStoragePermission(context)
-                hasAudio = PermissionUtils.hasAudioPermission(context)
+                state.notification = PermissionUtils.hasNotificationPermission(context)
+                state.storage = PermissionUtils.hasStoragePermission(context)
+                state.audio = PermissionUtils.hasAudioPermission(context)
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -115,7 +129,7 @@ fun AppPermissionsDialog(
     val notificationLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        hasNotification = granted || PermissionUtils.hasNotificationPermission(context)
+        state.notification = granted || PermissionUtils.hasNotificationPermission(context)
         if (!granted && !PermissionUtils.hasNotificationPermission(context)) {
             try {
                 val intent = Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
@@ -138,16 +152,24 @@ fun AppPermissionsDialog(
     val audioLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
-        hasAudio = granted || PermissionUtils.hasAudioPermission(context)
+        state.audio = granted || PermissionUtils.hasAudioPermission(context)
     }
 
     val storageLegacyLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
     ) {
-        hasStorage = PermissionUtils.hasStoragePermission(context)
+        state.storage = PermissionUtils.hasStoragePermission(context)
     }
 
-    fun requestStorage() {
+    state.requestNotification = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            state.notification = PermissionUtils.hasNotificationPermission(context)
+        }
+    }
+    state.requestAudio = { audioLauncher.launch(Manifest.permission.RECORD_AUDIO) }
+    state.requestStorage = {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             try {
                 val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
@@ -172,10 +194,78 @@ fun AppPermissionsDialog(
             )
         }
     }
+    return state
+}
+
+/** The card with the three permissions: each with its Allow button, a check once it is allowed. */
+@Composable
+fun AppPermissionsCard(state: AppPermissionsState, modifier: Modifier = Modifier) {
+    val isDark = isAppInDarkTheme() || isSystemInDarkTheme()
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        color = AppColors.card,
+        border = BorderStroke(1.dp, AppColors.border.copy(alpha = if (isDark) 0.35f else 0.8f))
+    ) {
+        Column {
+            PermissionRow(
+                icon = Icons.Outlined.NotificationsActive,
+                accent = ClaudeTerracotta,
+                title = L.components.appPermissions.notifications,
+                subtitle = L.components.appPermissions.keepsTheBackgroundServiceRunningAnd,
+                required = true,
+                isGranted = state.notification,
+                onAllow = { state.requestNotification() }
+            )
+            HorizontalDivider(
+                modifier = Modifier.padding(start = 68.dp),
+                color = AppColors.border.copy(alpha = if (isDark) 0.25f else 0.6f)
+            )
+            PermissionRow(
+                icon = Icons.Outlined.Folder,
+                accent = GeminiBlue,
+                title = L.common.files,
+                subtitle = L.components.appPermissions.openProjectsAndFilesOnYour,
+                required = false,
+                isGranted = state.storage,
+                onAllow = { state.requestStorage() }
+            )
+            HorizontalDivider(
+                modifier = Modifier.padding(start = 68.dp),
+                color = AppColors.border.copy(alpha = if (isDark) 0.25f else 0.6f)
+            )
+            PermissionRow(
+                icon = Icons.Outlined.Mic,
+                accent = GeminiPurple,
+                title = L.components.appPermissions.microphone,
+                subtitle = L.components.appPermissions.dictateMessagesAndVoiceNotes,
+                required = false,
+                isGranted = state.audio,
+                onAllow = { state.requestAudio() }
+            )
+        }
+    }
+}
+
+/**
+ * Notifications were turned off after the first setup: asked again, full screen, before the app opens (the first
+ * setup asks for them on its own step).
+ */
+@Composable
+fun AppPermissionsDialog(
+    onDismissOrCompleted: () -> Unit
+) {
+    val isDark = isAppInDarkTheme() || isSystemInDarkTheme()
+    val state = rememberAppPermissionsState()
+    val hasNotification = state.notification
+
+    BackHandler(enabled = hasNotification) {
+        onDismissOrCompleted()
+    }
 
     val textPrimary = if (isDark) TextPrimaryDark else TextPrimaryLight
     val textSecondary = if (isDark) TextSecondaryDark else TextSecondaryLight
-    val allowedCount = listOf(hasNotification, hasStorage, hasAudio).count { it }
+    val allowedCount = state.allowedCount
     val progress by animateFloatAsState(allowedCount / 3f, label = "permProgress")
 
     Surface(
@@ -270,56 +360,7 @@ fun AppPermissionsDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    color = AppColors.card,
-                    border = BorderStroke(1.dp, AppColors.border.copy(alpha = if (isDark) 0.35f else 0.8f))
-                ) {
-                    Column {
-                        PermissionRow(
-                            icon = Icons.Outlined.NotificationsActive,
-                            accent = ClaudeTerracotta,
-                            title = L.components.appPermissions.notifications,
-                            subtitle = L.components.appPermissions.keepsTheBackgroundServiceRunningAnd,
-                            required = true,
-                            isGranted = hasNotification,
-                            onAllow = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    notificationLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                } else {
-                                    hasNotification = PermissionUtils.hasNotificationPermission(context)
-                                }
-                            }
-                        )
-                        HorizontalDivider(
-                            modifier = Modifier.padding(start = 68.dp),
-                            color = AppColors.border.copy(alpha = if (isDark) 0.25f else 0.6f)
-                        )
-                        PermissionRow(
-                            icon = Icons.Outlined.Folder,
-                            accent = GeminiBlue,
-                            title = L.common.files,
-                            subtitle = L.components.appPermissions.openProjectsAndFilesOnYour,
-                            required = false,
-                            isGranted = hasStorage,
-                            onAllow = { requestStorage() }
-                        )
-                        HorizontalDivider(
-                            modifier = Modifier.padding(start = 68.dp),
-                            color = AppColors.border.copy(alpha = if (isDark) 0.25f else 0.6f)
-                        )
-                        PermissionRow(
-                            icon = Icons.Outlined.Mic,
-                            accent = GeminiPurple,
-                            title = L.components.appPermissions.microphone,
-                            subtitle = L.components.appPermissions.dictateMessagesAndVoiceNotes,
-                            required = false,
-                            isGranted = hasAudio,
-                            onAllow = { audioLauncher.launch(Manifest.permission.RECORD_AUDIO) }
-                        )
-                    }
-                }
+                AppPermissionsCard(state)
 
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(

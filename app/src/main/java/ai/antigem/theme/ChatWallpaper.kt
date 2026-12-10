@@ -45,7 +45,6 @@ object ChatWallpaper {
     private const val KEY_FADE = "chat_wallpaper_fade"
     private const val KEY_BLUR = "chat_wallpaper_blur"
     private const val KEY_TERMINAL = "chat_wallpaper_terminal"
-    private const val KEY_INTRO = "wallpaper_themes_intro_shown"
     private const val FILE = "chat_wallpaper.jpg"
     private const val THEME_DIR = "theme_wallpapers"
     /** The tiny copy for the soft look: this many times smaller than the picture. */
@@ -355,13 +354,6 @@ object ChatWallpaper {
 
     /** Whether the user's picture is set and loaded (what's drawn when the mode is [Mode.PICTURE]). */
     val pictureReady: Boolean get() = userImage != null
-
-    /** The wallpaper themes intro (MainActivity) was not shown yet. */
-    val introDue: Boolean get() = sp?.getBoolean(KEY_INTRO, false) == false
-
-    fun markIntroShown() {
-        sp?.edit()?.putBoolean(KEY_INTRO, true)?.apply()
-    }
 
     /**
      * The thinnest fade that keeps [text] readable on [image] under a layer of [bg]: the text against the picture's

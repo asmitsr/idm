@@ -99,7 +99,7 @@ fun BridgeVersionDialog() {
 
 /**
  * Asks to update agy when the installed one is older than [BridgeInfo.AGY_MIN_VERSION]: shown in an Antigravity chat a
- * few seconds after the hub answers. Update starts the update (as Check for updates does) and opens Account & CLI ([onOpenUpdate]), which shows it running; "No" is
+ * few seconds after the hub answers, once the first setup and the start-up notices are done ([StartupGate]). Update opens Account & CLI ([onOpenUpdate], its Check for updates); "No" is
  * remembered for this minimum version; Back hides it until the app is opened again (a tap outside does nothing). Costs nothing until
  * then: the version is asked once, only when not known yet.
  */
@@ -117,8 +117,12 @@ fun AgyUpdateDialog(hubOnline: Boolean, onOpenUpdate: () -> Unit) {
         if (BridgeInfo.agyCli.value == null) BridgeInfo.refreshAgyCli()
         due = true
     }
+    // never during the first setup or over a start-up notice: it waits until the app is quiet
+    val quiet by ai.antigem.ui.onboarding.StartupGate.quiet.collectAsState()
+    // nor together with the one-time menu tip right after the setup
+    val menuTip by ai.antigem.ui.onboarding.FirstSetup.menuTip.collectAsState()
     val c = cli
-    if (!due || snoozed || !BridgeInfo.isAgyOutdated(c) || c == null) return
+    if (!due || !quiet || menuTip || snoozed || !BridgeInfo.isAgyOutdated(c) || c == null) return
 
     val where = if (AuthPreferences.currentRemoteMode) L.agents.bridgeUi.onYourServer else L.agents.bridgeUi.onThisPhone
     AlertDialog(

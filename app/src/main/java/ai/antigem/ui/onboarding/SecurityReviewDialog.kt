@@ -8,6 +8,11 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -47,7 +52,6 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.VerifiedUser
 import androidx.compose.material.icons.outlined.WarningAmber
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -60,6 +64,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -72,6 +77,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -178,13 +185,47 @@ private sealed interface SecurityReviewStage {
 }
 
 /**
- * Full-screen, non-dismissible security review shown once after setup/update/startup dialogs finish.
- * Only calls [onComplete] when the user passes every question or explicitly confirms skipping security.
- * If the app is closed before that, it stays uncompleted and starts again from the intro next launch.
+ * Full-screen, non-dismissible security review for people who used the app before it existed (the first setup has it
+ * as its own step, see [SecurityReviewFlow]). Only calls [onComplete] when the user passes every question or
+ * explicitly confirms skipping security. If the app is closed before that, it stays uncompleted and starts again
+ * from the intro next launch.
  */
 @Composable
 fun SecurityReviewDialog(
     onComplete: () -> Unit
+) {
+    Dialog(
+        onDismissRequest = {},
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false,
+            dismissOnBackPress = false,
+            dismissOnClickOutside = false
+        )
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxSize(),
+            color = MaterialTheme.colorScheme.background
+        ) {
+            Box(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding()) {
+                SecurityReviewFlow(continueLabel = L.onboarding.securityReview.continueToApp, onComplete = { onComplete() })
+            }
+        }
+    }
+}
+
+/**
+ * The security review itself: the intro, the 7 questions (options shuffled on every attempt), the result. [onComplete]
+ * gets true when every answer was right, false when the user confirmed going on without (the confirmation slides up
+ * on this same screen). [onBackFromIntro]: what Back does on the intro (null: nothing, Back can't skip the review);
+ * during the quiz and on the result Back does nothing. [onIntroShown] tells whether the intro is on screen.
+ */
+@Composable
+fun SecurityReviewFlow(
+    continueLabel: String,
+    onComplete: (passed: Boolean) -> Unit,
+    onBackFromIntro: (() -> Unit)? = null,
+    onIntroShown: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val questions = securityQuestions
@@ -195,6 +236,8 @@ fun SecurityReviewDialog(
     var selectedOptionIdx by remember { mutableStateOf<Int?>(null) }
     var wrongCount by remember { mutableIntStateOf(0) }
     var showNeglectConfirm by remember { mutableStateOf(false) }
+
+    LaunchedEffect(stage is SecurityReviewStage.Intro) { onIntroShown(stage is SecurityReviewStage.Intro) }
 
     val openSafetyGuide: () -> Unit = {
         runCatching {
@@ -213,153 +256,168 @@ fun SecurityReviewDialog(
         stage = SecurityReviewStage.Quiz(attempt = attempt, index = 0)
     }
 
-    Dialog(
-        onDismissRequest = {},
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-            dismissOnBackPress = false,
-            dismissOnClickOutside = false
-        )
-    ) {
-        // Extra guard so system Back cannot dismiss or hide this review
-        BackHandler(enabled = true) {}
-
-        val accent = when (val s = stage) {
-            is SecurityReviewStage.Result -> if (s.wrongCount == 0) QuotaGreen else QuotaRed
-            else -> ClaudeTerracotta
+    // Back: closes the confirmation; on the intro it goes where the caller says; it never skips the review
+    BackHandler(enabled = true) {
+        when {
+            showNeglectConfirm -> showNeglectConfirm = false
+            stage is SecurityReviewStage.Intro -> onBackFromIntro?.invoke()
         }
+    }
 
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(
-                                accent.copy(alpha = 0.11f),
-                                Color.Transparent,
-                                Color.Transparent
-                            )
-                        )
+    val accent = when (val s = stage) {
+        is SecurityReviewStage.Result -> if (s.wrongCount == 0) QuotaGreen else QuotaRed
+        else -> ClaudeTerracotta
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        accent.copy(alpha = 0.11f),
+                        Color.Transparent,
+                        Color.Transparent
                     )
-                    .statusBarsPadding()
-                    .navigationBarsPadding()
-            ) {
-                AnimatedContent(
-                    targetState = stage,
-                    transitionSpec = {
-                        (slideInHorizontally(
-                            animationSpec = tween(320, easing = FastOutSlowInEasing),
-                            initialOffsetX = { it / 3 }
-                        ) + fadeIn(tween(260))) togetherWith
-                            (slideOutHorizontally(
-                                animationSpec = tween(260, easing = FastOutSlowInEasing),
-                                targetOffsetX = { -it / 3 }
-                            ) + fadeOut(tween(200)))
-                    },
-                    label = "security_review_stage"
-                ) { currentStage ->
-                    when (currentStage) {
-                        SecurityReviewStage.Intro -> {
-                            SecurityIntroContent(
-                                accent = ClaudeTerracotta,
-                                questionCount = questions.size,
-                                onStartQuiz = startQuiz,
-                                onSkipRequested = { showNeglectConfirm = true }
-                            )
-                        }
+                )
+            )
+    ) {
+        AnimatedContent(
+            targetState = stage,
+            transitionSpec = {
+                (slideInHorizontally(
+                    animationSpec = tween(320, easing = FastOutSlowInEasing),
+                    initialOffsetX = { it / 3 }
+                ) + fadeIn(tween(260))) togetherWith
+                    (slideOutHorizontally(
+                        animationSpec = tween(260, easing = FastOutSlowInEasing),
+                        targetOffsetX = { -it / 3 }
+                    ) + fadeOut(tween(200)))
+            },
+            label = "security_review_stage"
+        ) { currentStage ->
+            when (currentStage) {
+                SecurityReviewStage.Intro -> {
+                    SecurityIntroContent(
+                        accent = ClaudeTerracotta,
+                        questionCount = questions.size,
+                        onStartQuiz = startQuiz,
+                        onSkipRequested = { showNeglectConfirm = true }
+                    )
+                }
 
-                        is SecurityReviewStage.Quiz -> {
-                            val idx = currentStage.index
-                            val q = questions[idx]
-                            val options = optionOrder[idx].map { q.options[it] }
-                            SecurityQuestionContent(
-                                index = idx,
-                                total = questions.size,
-                                accent = ClaudeTerracotta,
-                                question = q,
-                                options = options,
-                                selectedOptionIdx = selectedOptionIdx,
-                                onSelectOption = { selectedOptionIdx = it },
-                                onNext = {
-                                    val chosen = selectedOptionIdx ?: return@SecurityQuestionContent
-                                    val isRight = options[chosen].isCorrect
-                                    val nextWrong = if (isRight) wrongCount else wrongCount + 1
-                                    wrongCount = nextWrong
-                                    selectedOptionIdx = null
-                                    if (idx + 1 < questions.size) {
-                                        stage = SecurityReviewStage.Quiz(attempt = currentStage.attempt, index = idx + 1)
-                                    } else {
-                                        stage = SecurityReviewStage.Result(
-                                            wrongCount = nextWrong,
-                                            total = questions.size
-                                        )
-                                    }
-                                }
-                            )
+                is SecurityReviewStage.Quiz -> {
+                    val idx = currentStage.index
+                    val q = questions[idx]
+                    val options = optionOrder[idx].map { q.options[it] }
+                    SecurityQuestionContent(
+                        index = idx,
+                        total = questions.size,
+                        accent = ClaudeTerracotta,
+                        question = q,
+                        options = options,
+                        selectedOptionIdx = selectedOptionIdx,
+                        onSelectOption = { selectedOptionIdx = it },
+                        onNext = {
+                            val chosen = selectedOptionIdx ?: return@SecurityQuestionContent
+                            val isRight = options[chosen].isCorrect
+                            val nextWrong = if (isRight) wrongCount else wrongCount + 1
+                            wrongCount = nextWrong
+                            selectedOptionIdx = null
+                            if (idx + 1 < questions.size) {
+                                stage = SecurityReviewStage.Quiz(attempt = currentStage.attempt, index = idx + 1)
+                            } else {
+                                stage = SecurityReviewStage.Result(
+                                    wrongCount = nextWrong,
+                                    total = questions.size
+                                )
+                            }
                         }
+                    )
+                }
 
-                        is SecurityReviewStage.Result -> {
-                            SecurityResultContent(
-                                wrongCount = currentStage.wrongCount,
-                                total = currentStage.total,
-                                onContinuePassed = onComplete,
-                                onLearnMore = openSafetyGuide,
-                                onRetake = startQuiz,
-                                onIgnoreRequested = { showNeglectConfirm = true }
-                            )
-                        }
-                    }
+                is SecurityReviewStage.Result -> {
+                    SecurityResultContent(
+                        wrongCount = currentStage.wrongCount,
+                        total = currentStage.total,
+                        continueLabel = continueLabel,
+                        onContinuePassed = { onComplete(true) },
+                        onLearnMore = openSafetyGuide,
+                        onRetake = startQuiz,
+                        onIgnoreRequested = { showNeglectConfirm = true }
+                    )
                 }
             }
         }
 
-        if (showNeglectConfirm) {
-            AlertDialog(
-                onDismissRequest = { showNeglectConfirm = false },
-                icon = {
-                    Icon(
-                        imageVector = Icons.Outlined.WarningAmber,
-                        contentDescription = null,
-                        tint = QuotaRed,
-                        modifier = Modifier.size(28.dp)
+        // "Proceed without the check?": a sheet over this screen (no second window on top)
+        AnimatedVisibility(visible = showNeglectConfirm, enter = fadeIn(tween(200)), exit = fadeOut(tween(200))) {
+            Box(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.5f))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { showNeglectConfirm = false }
+            )
+        }
+        AnimatedVisibility(
+            visible = showNeglectConfirm,
+            enter = slideInVertically(tween(320, easing = FastOutSlowInEasing)) { it } + fadeIn(tween(160)),
+            exit = slideOutVertically(tween(220)) { it } + fadeOut(tween(160)),
+            modifier = Modifier.align(Alignment.BottomCenter)
+        ) {
+            Surface(
+                shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+                color = MaterialTheme.colorScheme.surface,
+                tonalElevation = 4.dp,
+                modifier = Modifier
+                    .widthIn(max = 560.dp)
+                    .fillMaxWidth()
+                    // taps on the sheet stay on it
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {}
+            ) {
+                Column(
+                    Modifier.padding(start = 22.dp, end = 22.dp, top = 10.dp, bottom = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Box(
+                        Modifier.width(36.dp).height(4.dp).clip(RoundedCornerShape(2.dp))
+                            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f))
                     )
-                },
-                title = {
+                    Spacer(Modifier.height(16.dp))
+                    Icon(Icons.Outlined.WarningAmber, contentDescription = null, tint = QuotaRed, modifier = Modifier.size(30.dp))
+                    Spacer(Modifier.height(10.dp))
                     Text(
                         text = L.onboarding.securityReview.skipConfirmTitle,
+                        fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
-                        textAlign = TextAlign.Center
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.semantics { heading() }
                     )
-                },
-                text = {
+                    Spacer(Modifier.height(8.dp))
                     Text(
                         text = L.onboarding.securityReview.skipConfirmText,
                         fontSize = 14.sp,
-                        lineHeight = 20.sp
+                        lineHeight = 20.sp,
+                        textAlign = TextAlign.Center,
+                        color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f)
                     )
-                },
-                confirmButton = {
+                    Spacer(Modifier.height(18.dp))
                     Button(
                         onClick = { showNeglectConfirm = false },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = ClaudeTerracotta,
-                            contentColor = Color.White
-                        )
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta, contentColor = Color.White),
+                        modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp)
                     ) {
-                        Text(L.onboarding.securityReview.goBack)
+                        Text(L.onboarding.securityReview.goBack, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                     }
-                },
-                dismissButton = {
+                    Spacer(Modifier.height(4.dp))
                     TextButton(
                         onClick = {
                             showNeglectConfirm = false
-                            onComplete()
-                        }
+                            onComplete(false)
+                        },
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = L.onboarding.securityReview.proceedAnyway,
@@ -367,7 +425,7 @@ fun SecurityReviewDialog(
                         )
                     }
                 }
-            )
+            }
         }
     }
 }
@@ -677,6 +735,7 @@ private fun SecurityQuestionContent(
 private fun SecurityResultContent(
     wrongCount: Int,
     total: Int,
+    continueLabel: String,
     onContinuePassed: () -> Unit,
     onLearnMore: () -> Unit,
     onRetake: () -> Unit,
@@ -793,7 +852,7 @@ private fun SecurityResultContent(
                         .heightIn(min = 52.dp)
                 ) {
                     Text(
-                        text = L.onboarding.securityReview.continueToApp,
+                        text = continueLabel,
                         fontSize = 15.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center

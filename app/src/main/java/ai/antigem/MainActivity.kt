@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.*
+import androidx.compose.animation.togetherWith
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.graphicsLayer
@@ -114,6 +115,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         instanceRef = java.lang.ref.WeakReference(this)
         ai.antigem.data.jarvis.JarvisPreferences.init(this)
+        // new user (the first-launch setup shows) or not: read before the first frame
+        ai.antigem.ui.onboarding.FirstSetup.init(this)
         ai.antigem.data.context.GlobalContext.init(this)
         ai.antigem.data.memory.AgentMemory.init(this)
         ai.antigem.data.egm.EgmManager.init(this)
@@ -364,21 +367,13 @@ class MainActivity : ComponentActivity() {
             }
 
             // The app in a community language: its update is looked for in the background each time the app comes to the
-            // foreground (at most every 30 minutes), and offered only once the app's own check is done and its dialog is
-            // closed (one dialog at a time)
+            // foreground (at most every 30 minutes), and offered through the start-up queue below (one dialog at a time)
             androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) {
                 ai.antigem.i18n.LanguageUpdateCheck.start(this@MainActivity)
             }
             val languageUpdateOffer = ai.antigem.i18n.LanguageUpdateCheck.offer
-            var languageUpdateTurn by remember { mutableStateOf(false) }
-            LaunchedEffect(appUpdateCheckDone, pendingUpdateInfo == null, showBetaOffNotice, languageUpdateOffer) {
-                languageUpdateTurn = false
-                if (appUpdateCheckDone && pendingUpdateInfo == null && !showBetaOffNotice && languageUpdateOffer != null) {
-                    // a moment after the app's dialog closed, so it doesn't look like the same dialog coming back
-                    kotlinx.coroutines.delay(600)
-                    languageUpdateTurn = true
-                }
-            }
+            // the first-launch setup is done (or was never needed): until then it is the only thing on screen
+            val setupDone by ai.antigem.ui.onboarding.FirstSetup.done.collectAsState()
 
             LaunchedEffect(isFloatingDiagnosticsEnabled) {
                 if (isFloatingDiagnosticsEnabled) {
@@ -452,9 +447,13 @@ class MainActivity : ComponentActivity() {
                 startupPrefs.edit().putBoolean("installer_skipped", true).apply()
             }
 
-            // Remote mode runs everything on the server: nothing to install on the phone
-            val showFullScreenInstaller = !isInstalledState && !hasSkippedInstaller &&
-                !ai.antigem.data.preferences.AuthPreferences.currentRemoteMode
+            // After the first setup, the install screen again only for someone who has nothing installed and didn't pick
+            // something else in the setup (skip, a server, a PC). Remote mode runs everything on the server: nothing to
+            // install on the phone.
+            val showFullScreenInstaller = setupDone && !isInstalledState && !hasSkippedInstaller &&
+                !ai.antigem.data.preferences.AuthPreferences.currentRemoteMode && ai.antigem.ui.onboarding.FirstSetup.linux == null
+            // the welcome page's "newer version" card opened the update dialog
+            var setupUpdateOpen by remember { mutableStateOf(false) }
 
             // TalkBack on: small buttons get a 48dp touch target (LocalTalkBackOn; nothing changes while it's off)
             val talkBackOnRoot = ai.antigem.ui.components.rememberTalkBackOn()
@@ -468,7 +467,46 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
                 ) {
-                    if (showPermissionsDialog) {
+                    // The first setup, then the app: when the setup's last button is pressed it shrinks away as the app
+                    // grows in (a single screen, nothing on top of it)
+                    androidx.compose.animation.AnimatedContent(
+                        targetState = setupDone,
+                        transitionSpec = {
+                            (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(420, delayMillis = 140)) +
+                                androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(520, delayMillis = 100, easing = ai.antigem.ui.onboarding.EnterEasing), initialScale = 1.06f)) togetherWith
+                                (androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(260)) +
+                                    androidx.compose.animation.scaleOut(androidx.compose.animation.core.tween(300, easing = ai.antigem.ui.onboarding.ExitEasing), targetScale = 0.92f))
+                        },
+                        label = "setupToApp"
+                    ) { appReady ->
+                    if (!appReady) {
+                        ai.antigem.ui.onboarding.OnboardingHost(
+                            viewModel = chatViewModel,
+                            updateInfo = pendingUpdateInfo,
+                            onOpenUpdate = { setupUpdateOpen = true },
+                            onFinished = { linux ->
+                                // what the setup did: notifications allowed, Linux installed (or another choice made)
+                                showPermissionsDialog = !ai.antigem.ui.components.PermissionUtils.hasNotificationPermission(context)
+                                isInstalledState = ai.antigem.data.local.LocalEnvironmentManager.isInstalled(context)
+                                hasSkippedInstaller = true
+                                when (linux) {
+                                    ai.antigem.ui.onboarding.FirstSetup.Linux.SERVER -> chatViewModel.requestSettingsSection("SERVERS")
+                                    ai.antigem.ui.onboarding.FirstSetup.Linux.PC -> chatViewModel.requestSettingsSection("CONNECT_PC")
+                                    else -> Unit
+                                }
+                            }
+                        )
+                        // a newer app version during the setup: from the welcome page's card, or at once when it is critical
+                        pendingUpdateInfo?.takeIf { setupUpdateOpen || it.isCritical }?.let { updateInfo ->
+                            ai.antigem.ui.updater.AppUpdateDialog(
+                                updateInfo = updateInfo,
+                                onDismiss = {
+                                    setupUpdateOpen = false
+                                    pendingUpdateInfo = null
+                                }
+                            )
+                        }
+                    } else if (showPermissionsDialog) {
                         ai.antigem.ui.components.AppPermissionsDialog(
                             onDismissOrCompleted = {
                                 showPermissionsDialog = false
@@ -480,22 +518,26 @@ class MainActivity : ComponentActivity() {
                         BackHandler {
                             skipInstaller()
                         }
-                        ai.antigem.ui.settings.FullScreenLocalToolsInstaller(
+                        ai.antigem.ui.onboarding.LinuxInstallScreen(
                             authPreferences = chatViewModel.authPreferences,
-                            onSkip = { skipInstaller() },
-                            onComplete = {
-                                isInstalledState = true
+                            onFinished = { linux ->
+                                isInstalledState = ai.antigem.data.local.LocalEnvironmentManager.isInstalled(context)
                                 hasSkippedInstaller = true
-                                // before the first agent choice the server waits (the choice dialog starts it)
-                                if (ai.antigem.data.local.LocalServerManager.hasServerScript(context) &&
+                                ai.antigem.ui.onboarding.FirstSetup.setLinux(linux)
+                                when (linux) {
+                                    ai.antigem.ui.onboarding.FirstSetup.Linux.SERVER -> chatViewModel.requestSettingsSection("SERVERS")
+                                    ai.antigem.ui.onboarding.FirstSetup.Linux.PC -> chatViewModel.requestSettingsSection("CONNECT_PC")
+                                    else -> Unit
+                                }
+                                // installed now: the server starts (the agents were chosen before)
+                                if (isInstalledState && ai.antigem.data.local.LocalServerManager.hasServerScript(context) &&
                                     ai.antigem.data.agent.AgentPreferences.hasChosenSync(context)
                                 ) {
-                                    ai.antigem.data.local.LocalServerManager.startServer(
-                                        context,
-                                        forceRestart = false
-                                    )
+                                    ai.antigem.data.local.LocalServerManager.startServer(context, forceRestart = false)
                                 }
-                            }
+                            },
+                            // Back: not now (asked again at the next start)
+                            onLater = { skipInstaller() }
                         )
                     } else {
                         BackHandler(enabled = currentViewMode != AppViewMode.CHAT && currentViewMode != AppViewMode.BROWSER) {
@@ -1211,88 +1253,107 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
 
-                                // Centralized In-App Update Dialog
-                                pendingUpdateInfo?.let { updateInfo ->
-                                    ai.antigem.ui.updater.AppUpdateDialog(
-                                        updateInfo = updateInfo,
-                                        onDismiss = { pendingUpdateInfo = null }
-                                    )
+                                // The start-up notices, one at a time, a moment apart, never over another dialog (and never during
+                                // the first setup, which is on screen instead): the app's update, beta updates turned off, the
+                                // settings file rebuilt, the community language's update, then the ones for people who used the
+                                // app before the setup existed: the security review and the Terminal icon. When none is open or
+                                // waiting the app is "quiet" (StartupGate): the agy update question and the menu tip wait for that.
+                                val noticeScope = rememberCoroutineScope()
+                                val prefsForNotices = chatViewModel.authPreferences
+                                val securityReviewDone by prefsForNotices.hasCompletedSecurityReview.collectAsState(initial = true)
+                                val launcherQuestionDone by prefsForNotices.hasSeenTerminalLauncherOnboarding.collectAsState(initial = true)
+                                val gemmyIntroDone by prefsForNotices.hasSeenGemmyIntro.collectAsState(initial = true)
+                                // "Meet Gemmy" isn't asked after the setup any more (new users pick it on the setup's "Make it
+                                // yours" page). Someone from before who never answered it never saw Gemmy: it is marked as
+                                // answered with Gemmy off, so Settings → Pets' switch works for them (the pet needs both).
+                                LaunchedEffect(setupDone, gemmyIntroDone) {
+                                    if (setupDone && !gemmyIntroDone) {
+                                        prefsForNotices.setGemmyEnabled(false)
+                                        prefsForNotices.setHasSeenGemmyIntro(true)
+                                    }
                                 }
-
-                                // Beta updates turned off by this stable version (once, after the app's update dialog)
-                                if (showBetaOffNotice && appUpdateCheckDone && pendingUpdateInfo == null) {
-                                    ai.antigem.ui.updater.BetaOffNoticeDialog(onDismiss = {
+                                // answered now (their saved flag follows a moment later)
+                                var answeredNotices by remember { mutableStateOf(emptySet<String>()) }
+                                val otherDialogOpen = showNetworkInspectorDialog || showSwitcherToolsInstall || incomingFiles != null
+                                val dueNotice: String? = when {
+                                    !appUpdateCheckDone -> null
+                                    pendingUpdateInfo != null -> "update"
+                                    showBetaOffNotice -> "beta_off"
+                                    settingsResetNotice -> "settings_reset"
+                                    languageUpdateOffer != null -> "language"
+                                    !securityReviewDone && "security" !in answeredNotices -> "security"
+                                    !launcherQuestionDone && "terminal_icon" !in answeredNotices -> "terminal_icon"
+                                    else -> null
+                                }
+                                var shownNotice by remember { mutableStateOf<String?>(null) }
+                                LaunchedEffect(dueNotice, otherDialogOpen) {
+                                    if (dueNotice == null || otherDialogOpen) {
+                                        shownNotice = null
+                                        return@LaunchedEffect
+                                    }
+                                    if (shownNotice != dueNotice) {
+                                        // a calm moment first (and after the one before closed: not the same dialog coming back)
+                                        shownNotice = null
+                                        kotlinx.coroutines.delay(if (dueNotice == "update") 300 else 700)
+                                        shownNotice = dueNotice
+                                    }
+                                }
+                                SideEffect {
+                                    ai.antigem.ui.onboarding.StartupGate.set(appUpdateCheckDone && dueNotice == null && shownNotice == null && !otherDialogOpen)
+                                }
+                                when (shownNotice) {
+                                    "update" -> pendingUpdateInfo?.let { updateInfo ->
+                                        ai.antigem.ui.updater.AppUpdateDialog(
+                                            updateInfo = updateInfo,
+                                            onDismiss = { pendingUpdateInfo = null }
+                                        )
+                                    }
+                                    // beta updates turned off by this stable version (once)
+                                    "beta_off" -> ai.antigem.ui.updater.BetaOffNoticeDialog(onDismiss = {
                                         ai.antigem.data.updater.BetaUpdates.offNoticeShown(this@MainActivity)
                                         showBetaOffNotice = false
                                     })
-                                }
-
-                                // The settings file was damaged and rebuilt (once, after the update notices)
-                                if (settingsResetNotice && appUpdateCheckDone && pendingUpdateInfo == null && !showBetaOffNotice) {
-                                    ai.antigem.ui.components.SettingsResetNoticeDialog(onDismiss = {
-                                        chatViewModel.authPreferences.dismissSettingsResetNotice()
+                                    // the settings file was damaged and rebuilt (once)
+                                    "settings_reset" -> ai.antigem.ui.components.SettingsResetNoticeDialog(onDismiss = {
+                                        prefsForNotices.dismissSettingsResetNotice()
                                     })
-                                }
-
-                                // A newer version of the community language on screen (never together with the app's)
-                                if (languageUpdateTurn && pendingUpdateInfo == null && !showBetaOffNotice && !settingsResetNotice) languageUpdateOffer?.let { offer ->
-                                    ai.antigem.ui.updater.LanguageUpdateDialog(
-                                        offer = offer,
-                                        onNotNow = { ai.antigem.i18n.LanguageUpdateCheck.notNow(this@MainActivity) },
-                                        onDone = { ai.antigem.i18n.LanguageUpdateCheck.clear() }
-                                    )
-                                }
-
-                                // Full-screen AI Security Review (shown after setup, onboarding, update, and other startup dialogs)
-                                val hasCompletedSecurityReview by chatViewModel.authPreferences.hasCompletedSecurityReview
-                                    .collectAsState(initial = true)
-                                val hasChosenAgentsForSecurity by chatViewModel.hasChosenAgents.collectAsState()
-                                val isApplyingAgentsForSecurity by chatViewModel.isApplyingAgents.collectAsState()
-                                val hasSeenLauncherForSecurity by chatViewModel.authPreferences.hasSeenTerminalLauncherOnboarding
-                                    .collectAsState(initial = false)
-                                val hasSeenGemmyForSecurity by chatViewModel.authPreferences.hasSeenGemmyIntro
-                                    .collectAsState(initial = false)
-                                var dismissedSecurityForSession by androidx.compose.runtime.saveable.rememberSaveable {
-                                    mutableStateOf(false)
-                                }
-                                val securityReviewNeeded = !hasCompletedSecurityReview && !dismissedSecurityForSession
-                                val securityReviewReady = securityReviewNeeded &&
-                                    hasChosenAgentsForSecurity && !isApplyingAgentsForSecurity &&
-                                    hasSeenLauncherForSecurity && hasSeenGemmyForSecurity &&
-                                    appUpdateCheckDone && pendingUpdateInfo == null &&
-                                    !showBetaOffNotice && !settingsResetNotice &&
-                                    languageUpdateOffer == null &&
-                                    !showNetworkInspectorDialog && !showSwitcherToolsInstall &&
-                                    incomingFiles == null
-                                var showSecurityReview by remember { mutableStateOf(false) }
-                                LaunchedEffect(securityReviewReady) {
-                                    if (securityReviewReady && !showSecurityReview) {
-                                        kotlinx.coroutines.delay(500)
-                                        showSecurityReview = true
+                                    // a newer version of the community language on screen
+                                    "language" -> languageUpdateOffer?.let { offer ->
+                                        ai.antigem.ui.updater.LanguageUpdateDialog(
+                                            offer = offer,
+                                            onNotNow = { ai.antigem.i18n.LanguageUpdateCheck.notNow(this@MainActivity) },
+                                            onDone = { ai.antigem.i18n.LanguageUpdateCheck.clear() }
+                                        )
                                     }
-                                }
-                                val securityReviewScope = rememberCoroutineScope()
-                                if (showSecurityReview) {
-                                    ai.antigem.ui.onboarding.SecurityReviewDialog(
+                                    "security" -> ai.antigem.ui.onboarding.SecurityReviewDialog(
                                         onComplete = {
-                                            showSecurityReview = false
-                                            dismissedSecurityForSession = true
-                                            securityReviewScope.launch {
-                                                chatViewModel.authPreferences.setHasCompletedSecurityReview(true)
-                                            }
+                                            answeredNotices = answeredNotices + "security"
+                                            noticeScope.launch { prefsForNotices.setHasCompletedSecurityReview(true) }
                                         }
                                     )
+                                    // the separate Terminal icon became opt-in: asked again once, "hidden" preselected
+                                    "terminal_icon" -> ai.antigem.ui.onboarding.TerminalLauncherOnboardingDialog(
+                                        initialEnabled = remember { ai.antigem.data.preferences.TerminalLauncherManager.isLauncherEnabled(this@MainActivity) },
+                                        initialStyle = remember { ai.antigem.data.preferences.TerminalLauncherManager.getLauncherStyle(this@MainActivity) },
+                                        onConfirm = { enabled, style ->
+                                            answeredNotices = answeredNotices + "terminal_icon"
+                                            noticeScope.launch {
+                                                prefsForNotices.setTerminalLauncherEnabled(enabled)
+                                                prefsForNotices.setTerminalLauncherStyle(style)
+                                                prefsForNotices.setHasSeenTerminalLauncherOnboarding(true)
+                                                ai.antigem.data.preferences.TerminalLauncherManager.applyLauncherSetting(this@MainActivity, enabled, style)
+                                            }
+                                        },
+                                        onDismiss = {
+                                            answeredNotices = answeredNotices + "terminal_icon"
+                                            noticeScope.launch { prefsForNotices.setHasSeenTerminalLauncherOnboarding(true) }
+                                        }
+                                    )
+                                    else -> Unit
                                 }
-
-                                // Themes with a wallpaper are new: told once, the last of the start-up notices, only when no other
-                                // dialog is open (it waits a moment, then shows the wallpaper themes of the side on screen)
-                                ai.antigem.ui.settings.WallpaperThemesIntro(
-                                    free = appUpdateCheckDone && pendingUpdateInfo == null && !showBetaOffNotice && !settingsResetNotice &&
-                                        languageUpdateOffer == null && !showNetworkInspectorDialog && !showSwitcherToolsInstall &&
-                                        incomingFiles == null && !securityReviewNeeded && !showSecurityReview
-                                )
                             }
                         }
+                    }
                     }
                 }
             }

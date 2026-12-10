@@ -191,40 +191,6 @@ fun AgentSelector(selected: Set<AgentKind>, onSelect: (Set<AgentKind>) -> Unit, 
     }
 }
 
-/**
- * First launch: which agents the app should run. Nothing is preselected: the user ticks one or more (the same
- * choice as Settings → Agents). Full screen, as step [step] of [total] of the setup.
- */
-@Composable
-fun AgentChoiceDialog(step: Int = 1, total: Int = 1, onConfirm: (Set<AgentKind>) -> Unit) {
-    var selected by remember { mutableStateOf(emptySet<AgentKind>()) }
-    ai.antigem.ui.onboarding.OnboardingStepScreen(
-        step = step,
-        total = total,
-        accent = MaterialTheme.colorScheme.primary,
-        icon = {
-            // one mark per agent, two by two (fits the round icon)
-            Box(Modifier.size(52.dp)) {
-                val corners = listOf(Alignment.TopStart, Alignment.TopEnd, Alignment.BottomStart, Alignment.BottomEnd)
-                AgentKind.entries.take(corners.size).forEachIndexed { i, agent ->
-                    AgentMark(agent, size = 28.dp, modifier = Modifier.align(corners[i]))
-                }
-            }
-        },
-        title = L.agents.setupUi.chooseYourAgents,
-        subtitle = L.agents.setupUi.tickTheCodingAgentsYouWant,
-        primaryLabel = when (selected.size) {
-            0 -> L.agents.setupUi.pickAtLeastOneAgent
-            1 -> L.agents.setupUi.continueWithValue(selected.first().label())
-            else -> L.agents.setupUi.continueWithSelectedcountAgents(selected.size)
-        },
-        primaryEnabled = selected.isNotEmpty(),
-        onPrimary = { onConfirm(selected) }
-    ) {
-        AgentSelector(selected, { selected = it }, allowEmpty = true)
-    }
-}
-
 /** Settings → Agents: change the selection; applying stops the local server and restarts the app with the new agents. */
 @Composable
 fun AgentsSettingsPage(

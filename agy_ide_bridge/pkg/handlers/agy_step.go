@@ -61,7 +61,7 @@ func (h *Handler) AgyStepHandler(w http.ResponseWriter, r *http.Request) {
 		csrf = "true"
 	}
 	header := security.DefaultHeader
-	if strings.TrimSpace(h.SecToken) != "" {
+	if strings.TrimSpace(h.SecToken) != "" && !h.HubManager.NoPatch {
 		header = security.BuildFramedHeader(h.SecToken)
 	}
 

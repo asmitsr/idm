@@ -15,10 +15,13 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"gemini-server/pkg/procgroup"
 )
 
 const (
@@ -114,6 +117,14 @@ func (m *Manager) ResolveBinary() (string, error) {
 		"/usr/local/bin/claude",
 		"/usr/bin/claude",
 	)
+	if runtime.GOOS == "windows" {
+		// the native installer's claude.exe (PATH may not have it yet)
+		candidates = append(candidates, filepath.Join(m.HomeDir, ".local", "bin", "claude.exe"))
+	}
+	if runtime.GOOS == "darwin" {
+		// Homebrew on Apple silicon; an editor started from the Dock often has it missing from PATH
+		candidates = append(candidates, "/opt/homebrew/bin/claude")
+	}
 	for _, c := range candidates {
 		if fi, err := os.Stat(c); err == nil && !fi.IsDir() {
 			return c, nil
@@ -464,6 +475,7 @@ func (s *Session) spawnLocked() error {
 	}
 
 	cmd := exec.Command(bin, args...)
+	procgroup.HideConsole(cmd)
 	cmd.Dir = cwd
 	cmd.Env = os.Environ()
 	stdin, err := cmd.StdinPipe()
@@ -683,6 +695,11 @@ func (s *Session) Kill() {
 		_ = stdin.Close()
 	}
 	if cmd != nil && cmd.Process != nil {
+		if runtime.GOOS == "windows" {
+			// no Interrupt there, and when claude is npm's claude.cmd only cmd.exe would die: kill the whole tree
+			procgroup.Terminate(cmd.Process.Pid, true)
+			return
+		}
 		_ = cmd.Process.Signal(os.Interrupt)
 		go func() {
 			time.Sleep(3 * time.Second)

@@ -4,7 +4,9 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"os"
 	"os/exec"
 	"regexp"
 	"runtime"
@@ -14,6 +16,8 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+
+	"gemini-server/pkg/procgroup"
 )
 
 var sessionIDRe = regexp.MustCompile(`^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$`)
@@ -87,6 +91,11 @@ func (m *Manager) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case path == "/auth/logout" && r.Method == http.MethodPost:
 		m.handleLogout(w, r)
 	case path == "/sessions" && r.Method == http.MethodGet:
+		if r.URL.Query().Get("subagents") == "1" {
+			// the VS Code extension's form: chats only, each with its subagent runs (subagents_by_session.go)
+			writeJSON(w, http.StatusOK, map[string]interface{}{"sessions": m.ListSessionsWithSubagents()})
+			return
+		}
 		writeJSON(w, http.StatusOK, map[string]interface{}{"sessions": m.ListSessions()})
 	case strings.HasPrefix(path, "/sessions/"):
 		m.handleSessionREST(w, r, strings.TrimPrefix(path, "/sessions/"))
@@ -128,6 +137,34 @@ func (m *Manager) handleSessionREST(w http.ResponseWriter, r *http.Request, rest
 			s.Restart()
 			writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "restarted": true})
 		}
+	case action == "subagents" && r.Method == http.MethodGet && len(parts) == 2:
+		// the session's subagent runs with their Agent tool calls (the VS Code extension; subagents_by_session.go),
+		// + the transcript's own size / time: a client showing a chat another process writes polls this cheaply
+		resp := map[string]interface{}{"success": true, "subagents": m.Subagents(id)}
+		if t := m.FindTranscript(id); t != "" {
+			if fi, err := os.Stat(t); err == nil {
+				resp["updated_at"] = fi.ModTime().UnixMilli()
+				resp["size_bytes"] = fi.Size()
+			}
+		}
+		writeJSON(w, http.StatusOK, resp)
+	case action == "subagents" && r.Method == http.MethodGet && len(parts) == 4 && parts[3] == "history":
+		// a subagent's own transcript from a byte offset (read-only: subagents are driven by their parent chat)
+		from, _ := strconv.ParseInt(r.URL.Query().Get("from"), 10, 64)
+		entries, next, err := m.SubagentHistory(id, parts[2], from)
+		if err != nil {
+			writeJSON(w, http.StatusNotFound, map[string]interface{}{"success": false, "error": "subagent not found"})
+			return
+		}
+		var sub *SubagentSummary
+		for _, s := range m.Subagents(id) {
+			if s.AgentID == parts[2] {
+				s := s
+				sub = &s
+				break
+			}
+		}
+		writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "entries": entries, "next": next, "subagent": sub})
 	case action == "history" && r.Method == http.MethodGet:
 		// full=1: everything the transcript holds so far, also while the chat's process is live (a read without
 		// attaching: export, Jarvis reading a task's reply). Without it a live process' part is left out, because an
@@ -392,6 +429,7 @@ func (m *Manager) runCLI(timeout time.Duration, args ...string) ([]byte, error) 
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Dir = m.HomeDir
+	procgroup.HideConsole(cmd)
 	return cmd.Output()
 }
 

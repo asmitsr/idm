@@ -31,10 +31,10 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
-	"syscall"
 	"time"
 
 	"gemini-server/pkg/attention"
+	"gemini-server/pkg/procgroup"
 )
 
 const (
@@ -418,7 +418,7 @@ func (m *Manager) start() (*process, error) {
 		dir = m.HomeDir
 	}
 	cmd.Dir = dir
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	procgroup.Setup(cmd)
 	_ = os.Remove(m.l.controlSocket())
 	cmd.Env = append(cmd.Env, "ANTIGEM_DSH_CONTROL="+m.l.controlSocket(), "ANTIGEM_DSH_APPROVALS="+m.l.approvalsFile())
 	cmd.Env = append(cmd.Env, cfg.startEnv()...)
@@ -548,11 +548,11 @@ func (m *Manager) stopProcess(p *process) {
 	}
 	// the process group: shells and MCP servers dsh started
 	pgid := p.cmd.Process.Pid
-	_ = syscall.Kill(-pgid, syscall.SIGTERM)
+	procgroup.Terminate(pgid, false)
 	select {
 	case <-p.exited:
 	case <-time.After(4 * time.Second):
-		_ = syscall.Kill(-pgid, syscall.SIGKILL)
+		procgroup.Terminate(pgid, true)
 		<-p.exited
 	}
 }

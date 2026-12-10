@@ -29,8 +29,9 @@ import (
 	"runtime"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
+
+	"gemini-server/pkg/procgroup"
 )
 
 // startTimeout: how long a cold `opencode serve` may take to answer (it is a ~250 MB Bun binary; a phone is slow).
@@ -102,6 +103,10 @@ func (m *Manager) ResolveBinary() (string, error) {
 		"/usr/local/bin/opencode",
 		"/usr/bin/opencode",
 	)
+	if runtime.GOOS == "darwin" {
+		// Homebrew on Apple silicon; an editor started from the Dock often has it missing from PATH
+		candidates = append(candidates, "/opt/homebrew/bin/opencode")
+	}
 	for _, c := range candidates {
 		if !strings.Contains(c, "/") {
 			if p, err := exec.LookPath(c); err == nil {
@@ -174,6 +179,7 @@ func (m *Manager) command(ctx context.Context, bin string, args ...string) (*exe
 	} else {
 		cmd = exec.CommandContext(ctx, bin, args...)
 	}
+	procgroup.HideConsole(cmd)
 	env := make([]string, 0, len(os.Environ())+5)
 	if shim != "" {
 		env = append(env, "LD_AUDIT="+shim)
@@ -349,7 +355,7 @@ func (m *Manager) start() error {
 		"OPENCODE_CONFIG="+m.configPath(),
 		"OPENCODE_DISABLE_AUTOUPDATE=1",
 	)
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	procgroup.Setup(cmd)
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		return err
@@ -409,11 +415,11 @@ func (m *Manager) Stop() {
 		return
 	}
 	pgid := cmd.Process.Pid
-	_ = syscall.Kill(-pgid, syscall.SIGTERM)
+	procgroup.Terminate(pgid, false)
 	select {
 	case <-exited:
 	case <-time.After(3 * time.Second):
-		_ = syscall.Kill(-pgid, syscall.SIGKILL)
+		procgroup.Terminate(pgid, true)
 		<-exited
 	}
 }

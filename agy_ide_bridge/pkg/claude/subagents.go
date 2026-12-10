@@ -33,6 +33,9 @@ type subagentMeta struct {
 	ParentAgentID string `json:"parentAgentId"`
 	SpawnDepth    int    `json:"spawnDepth"`
 	Finished      *bool  `json:"finished"`
+	// the Agent tool call that started it, and "background" for run_in_background (subagents_by_session.go)
+	ToolUseID    string `json:"toolUseId"`
+	RequestShape string `json:"requestShape"`
 }
 
 // IsSubagentID reports whether id names a subagent transcript (read-only).

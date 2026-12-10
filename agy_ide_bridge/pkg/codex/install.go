@@ -245,6 +245,19 @@ func (m *Manager) afterInstall(j *installJob) {
 }
 
 func releaseTarget() (string, error) {
+	switch runtime.GOOS {
+	case "darwin":
+		switch runtime.GOARCH {
+		case "arm64":
+			return "aarch64-apple-darwin", nil
+		case "amd64":
+			return "x86_64-apple-darwin", nil
+		}
+		return "", fmt.Errorf("Codex has no macOS build for %s", runtime.GOARCH)
+	case "windows":
+		// the Windows release is a zipped .exe, not the tar.gz this installs
+		return "", errors.New("installing Codex from the app is not supported on windows (install it with `npm install -g @openai/codex`, then restart the server)")
+	}
 	switch runtime.GOARCH {
 	case "arm64":
 		return "aarch64-unknown-linux-musl", nil
@@ -483,6 +496,13 @@ func (m *Manager) downloadMember(ctx context.Context, j *installJob, asset *rele
 	}
 	if !found {
 		return errors.New("the download has no codex binary")
+	}
+	if runtime.GOOS == "darwin" || runtime.GOOS == "windows" {
+		// the new binary must start before it replaces the installed one (a desktop keeps a working Codex)
+		if v := m.Version(tmp); v == "" {
+			os.Remove(tmp)
+			return fmt.Errorf("the downloaded Codex does not start on this device (%s is unchanged)", dest)
+		}
 	}
 	// a running app-server keeps its (old, now unlinked) binary until it restarts
 	if err := os.Rename(tmp, dest); err != nil {

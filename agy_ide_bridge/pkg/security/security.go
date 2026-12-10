@@ -13,7 +13,6 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 )
 
@@ -141,9 +140,9 @@ func PatchAgyHeader(binaryPath string, token string) (string, time.Duration, err
 	defer file.Close()
 
 	// Memory-mapped in-place scan and replace
-	data, mmapErr := syscall.Mmap(int(file.Fd()), 0, fileSize, syscall.PROT_READ|syscall.PROT_WRITE, syscall.MAP_SHARED)
+	data, mmapErr := mapFile(file, fileSize, true)
 	if mmapErr == nil {
-		defer syscall.Munmap(data)
+		defer unmapFile(data)
 		if _, found := setAllHeaders(data, newHeader); !found {
 			return "", 0, errors.New("cannot locate CSRF header anchor in AGY binary")
 		}
@@ -208,11 +207,11 @@ func alreadyPatched(path string, size int, newHeader []byte) bool {
 		return false
 	}
 	defer f.Close()
-	data, err := syscall.Mmap(int(f.Fd()), 0, size, syscall.PROT_READ, syscall.MAP_SHARED)
+	data, err := mapFile(f, size, false)
 	if err != nil {
 		return false
 	}
-	defer syscall.Munmap(data)
+	defer unmapFile(data)
 	if bytes.Contains(data, []byte(DefaultHeader)) {
 		return false
 	}
@@ -243,7 +242,7 @@ func openForPatch(path string) (*os.File, error) {
 	deadline := time.Now().Add(patchBusyWait)
 	for {
 		f, err := os.OpenFile(path, os.O_RDWR, 0755)
-		if err == nil || !errors.Is(err, syscall.ETXTBSY) || time.Now().After(deadline) {
+		if err == nil || !isTextBusy(err) || time.Now().After(deadline) {
 			return f, err
 		}
 		time.Sleep(250 * time.Millisecond)
@@ -283,9 +282,9 @@ func UnpatchAgyHeader(binaryPath string) (string, time.Duration, error) {
 	defer file.Close()
 
 	// Memory-mapped in-place scan and replace
-	data, mmapErr := syscall.Mmap(int(file.Fd()), 0, fileSize, syscall.PROT_READ|syscall.PROT_WRITE, syscall.MAP_SHARED)
+	data, mmapErr := mapFile(file, fileSize, true)
 	if mmapErr == nil {
-		defer syscall.Munmap(data)
+		defer unmapFile(data)
 
 		replacedCount := 0
 		pos := 0

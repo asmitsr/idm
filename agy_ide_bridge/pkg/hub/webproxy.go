@@ -407,7 +407,7 @@ func (p *WebProxy) serveProxy(w http.ResponseWriter, r *http.Request) {
 		csrf = mgr.FetchCsrfToken()
 	}
 	header := security.DefaultHeader
-	if mgr.SecurityToken != "" {
+	if mgr.SecurityToken != "" && !mgr.NoPatch {
 		header = security.BuildFramedHeader(mgr.SecurityToken)
 	}
 	hubHost := "127.0.0.1:" + mgr.HubPort

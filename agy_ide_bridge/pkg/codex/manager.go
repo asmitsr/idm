@@ -28,10 +28,10 @@ import (
 	"runtime"
 	"strings"
 	"sync"
-	"syscall"
 	"time"
 
 	"gemini-server/pkg/attention"
+	"gemini-server/pkg/procgroup"
 )
 
 const (
@@ -252,6 +252,10 @@ func (m *Manager) ResolveBinary() (string, error) {
 		"/usr/local/bin/codex",
 		"/usr/bin/codex",
 	)
+	if runtime.GOOS == "darwin" {
+		// Homebrew on Apple silicon; an editor started from the Dock often has it missing from PATH
+		candidates = append(candidates, "/opt/homebrew/bin/codex")
+	}
 	for _, c := range candidates {
 		if !strings.Contains(c, "/") {
 			if p, err := exec.LookPath(c); err == nil {
@@ -276,6 +280,7 @@ var errNotInstalled = errors.New("codex not found")
 // which stays preloaded, to run /bin/bash); the official Linux build is static, so it runs in proot as is.
 func (m *Manager) command(ctx context.Context, bin string, args ...string) *exec.Cmd {
 	cmd := exec.CommandContext(ctx, bin, args...)
+	procgroup.HideConsole(cmd)
 	env := os.Environ()
 	hasTmp := false
 	for _, e := range env {
@@ -414,7 +419,7 @@ func (m *Manager) start() (*process, error) {
 		dir = m.HomeDir
 	}
 	cmd.Dir = dir
-	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	procgroup.Setup(cmd)
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err
@@ -531,11 +536,11 @@ func (m *Manager) stopProcess(p *process) {
 	case <-time.After(1500 * time.Millisecond):
 	}
 	pgid := p.cmd.Process.Pid
-	_ = syscall.Kill(-pgid, syscall.SIGTERM)
+	procgroup.Terminate(pgid, false)
 	select {
 	case <-p.exited:
 	case <-time.After(3 * time.Second):
-		_ = syscall.Kill(-pgid, syscall.SIGKILL)
+		procgroup.Terminate(pgid, true)
 		<-p.exited
 	}
 }

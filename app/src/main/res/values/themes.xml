@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <!-- Base application theme: splash with the centered Prism mark on graphite (splash_colors.xml) -->
+    <!-- Base application theme: splash with the centered IDM mark on graphite (splash_colors.xml) -->
     <style name="Theme.Gemini" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@drawable/splash_background</item>
         <item name="android:windowSplashScreenBackground">@color/splash_bg</item>

@@ -1,3 +1,4 @@
+
 // ---------------------------------------------------------------------------------------------------- version.json
 // version.json has the stable release at the top level and, for testers, a beta in "beta" (version_code, version_name
 // like 2.0.4-beta.1, changelog). Every release, beta or stable, takes the next version_code: the biggest one in the
@@ -205,6 +206,15 @@ android {
             buildConfigField("int", "BROWSER_MCP_PORT", "8768")
             // the Linux bridge for the Ubuntu chroot is packed (see hasChroot)
             buildConfigField("boolean", "HAS_CHROOT", "${hasChroot("debug")}")
+            // Perf: the debug APK is what testers actually install, so shrink it like release
+            // (same R8 rules). Still debuggable + debug-signed + ai.antidev, so it installs
+            // over the old debug build and BuildConfig.DEBUG behaviour is unchanged.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
         }
         release {
             buildConfigField("int", "BRIDGE_PORT", "1236")

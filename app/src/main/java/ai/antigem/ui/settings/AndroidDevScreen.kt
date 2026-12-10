@@ -154,6 +154,36 @@ fun AndroidDevScreen(
             }
         }
 
+        // Start from zero: scaffold a new app project, then open it in the IDE and build it below
+        SearchableSetting(SettingsSection.ANDROID_DEV, L.settings.androidDev.createANewApp, hint = L.settings.androidDev.createANewAppHint, keywords = "new project template create app scaffold compose flutter react native") {
+            DevInfoCard(L.settings.androidDev.createANewApp, cardBg, cardBorder) {
+                Hint(L.settings.androidDev.createANewAppHint)
+                var name by remember { mutableStateOf("") }
+                var framework by remember { mutableStateOf(Framework.KOTLIN) }
+                OutlinedTextField(
+                    value = name, onValueChange = { name = it }, singleLine = true,
+                    label = { Text(L.settings.androidDev.appName) },
+                    supportingText = { Text(L.settings.androidDev.createdInProjectsDir(AndroidDevManager.PROJECTS_DIR)) },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Framework.entries.forEach { f ->
+                        OutlinedButton(enabled = !busy, onClick = { framework = f }) {
+                            Text(f.label, fontSize = 12.sp, fontWeight = if (f == framework) FontWeight.Bold else FontWeight.Normal)
+                        }
+                    }
+                }
+                if (!state.ready(framework)) Hint(L.settings.androidDev.installItFirst)
+                Button(
+                    enabled = !busy && name.isNotBlank() && state.ready(framework),
+                    onClick = { AndroidDevManager.createProject(framework, name) }
+                ) {
+                    Text(if (state.task == "new-project") L.settings.androidDev.creating else L.settings.androidDev.createProject)
+                }
+                TaskOutput(state, "new-project")
+            }
+        }
+
         // The open workspace project, built as a debug-signed APK in one tap
         SearchableSetting(SettingsSection.ANDROID_DEV, L.settings.androidDev.buildMyApp, hint = L.settings.androidDev.buildMyAppHint, keywords = "apk build project gradle signed debug share") {
             DevInfoCard(L.settings.androidDev.buildMyApp, cardBg, cardBorder) {

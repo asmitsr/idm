@@ -465,6 +465,49 @@ object AndroidDevManager {
     }
 
     /**
+     * Creates a new app project from the existing `adev-new` template command (the same one the Use-it guide
+     * tells users and agents to run in the terminal) under ~/AndroidProjects/<slug>. This only scaffolds the
+     * project; the user then opens that folder in the IDE and builds it with [buildProjectApk]. An existing
+     * folder is never overwritten.
+     */
+    fun createProject(framework: Framework, rawName: String) = runTask("new-project") {
+        val slug = rawName.trim().lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+        if (!Regex("[a-z][a-z0-9-]{0,39}").matches(slug)) {
+            report(L.androiddev.manager.giveTheAppAName, isError = true)
+            return@runTask
+        }
+        if (!_state.value.ready(framework)) {
+            report(L.androiddev.manager.installTheToolsForLabelFirst(framework.label), isError = true)
+            return@runTask
+        }
+        val target = "~/$PROJECTS_DIR/$slug"
+        _state.update { it.copy(progress = L.androiddev.manager.creatingTarget(target)) }
+        appendLog("$ adev-new ${framework.key} $target")
+        val install = ChrootSetup.install()
+        if (install == null && File(home, "$PROJECTS_DIR/$slug").exists()) {
+            report(L.androiddev.manager.targetAlreadyExists(target), isError = true)
+            return@runTask
+        }
+        val exitCode = if (install != null) {
+            val script = "[ -e $target ] && exit 5\nadev-new ${framework.key} $target"
+            ChrootSetup.asUser(appContext, install, script, timeoutMs = 1_800_000L) { line ->
+                if (line.isNotBlank()) appendLog(line.trimEnd())
+            }.exitCode
+        } else {
+            val command = "echo \\$\\$ > '${pidFile.absolutePath}'; exec adev-new ${framework.key} $target < /dev/null"
+            LocalEnvironmentManager.executeCommand(
+                command, appContext, workingDir = home.absolutePath, timeoutSeconds = 1800,
+                onOutputLine = { line -> if (line.isNotBlank()) appendLog(line.trimEnd()) }
+            ).exitCode
+        }
+        when (exitCode) {
+            0 -> report(L.androiddev.manager.projectCreatedAtTargetOpen(target))
+            5 -> report(L.androiddev.manager.targetAlreadyExists(target), isError = true)
+            else -> report(L.androiddev.manager.creatingTheProjectFailed(exitCode), isError = true)
+        }
+    }
+
+    /**
      * One-tap APK for the open workspace project: detects an Android Gradle project (settings.gradle + an app
      * module with the Android application plugin), builds it with `adev ./gradlew assembleDebug` (the debug build
      * is signed with the project's debug key), and remembers the newest APK for Install / Share. Release signing

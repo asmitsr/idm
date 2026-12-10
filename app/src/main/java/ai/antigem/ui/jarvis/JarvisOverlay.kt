@@ -87,6 +87,8 @@ import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import ai.antigem.i18n.L
+import ai.antigem.ui.components.LocalTalkBackOn
+import ai.antigem.ui.components.a11yMinTouchTarget
 
 internal val Cyan = Color(0xFF22D3EE)
 internal val Blue = Color(0xFF3B82F6)
@@ -442,7 +444,7 @@ internal fun StatusPill(phase: Phase, steps: List<JarvisController.Step>) {
         if (phase == Phase.THINKING) {
             Spacer(Modifier.width(6.dp))
             Box(
-                Modifier.size(24.dp).clip(CircleShape).background(Danger.copy(alpha = 0.16f)).clickable(role = Role.Button) { JarvisController.stopEverything() },
+                Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(24.dp).clip(CircleShape).background(Danger.copy(alpha = 0.16f)).clickable(role = Role.Button) { JarvisController.stopEverything() },
                 contentAlignment = Alignment.Center
             ) { Icon(Icons.Filled.Stop, L.common.stop, tint = Danger, modifier = Modifier.size(14.dp)) }
         }

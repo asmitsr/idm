@@ -269,7 +269,7 @@ fun ChoiceQuestionnaireCard(
                     TextButton(
                         onClick = { onCancel?.invoke() },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        modifier = Modifier.height(32.dp)
+                        modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).height(32.dp)
                     ) {
                         Text(
                             text = L.common.cancel,
@@ -293,7 +293,7 @@ fun ChoiceQuestionnaireCard(
                                 onSkip(skipResponses)
                             },
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                            modifier = Modifier.height(32.dp)
+                            modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).height(32.dp)
                         ) {
                             Text(
                                 text = L.common.skip,
@@ -346,7 +346,7 @@ fun ChoiceQuestionnaireCard(
                             ),
                             shape = RoundedCornerShape(8.dp),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
-                            modifier = Modifier.height(34.dp)
+                            modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).height(34.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Outlined.Send,

@@ -92,6 +92,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import ai.antigem.ui.components.LocalTalkBackOn
+import ai.antigem.ui.components.a11yMinTouchTarget
 
 private val subtleAlpha = 0.6f
 
@@ -507,7 +509,7 @@ private fun ProjectCard(
                 Spacer(Modifier.width(8.dp))
                 Text(p.name, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Box {
-                    IconButton(onClick = { menu = true }, modifier = Modifier.size(32.dp)) { Icon(Icons.Outlined.MoreVert, L.common.more, modifier = Modifier.size(18.dp)) }
+                    IconButton(onClick = { menu = true }, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(32.dp)) { Icon(Icons.Outlined.MoreVert, L.common.more, modifier = Modifier.size(18.dp)) }
                     DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
                         DropdownMenuItem(text = { Text(L.common.rename) }, onClick = { menu = false; onRename() })
                         DropdownMenuItem(text = { Text(L.common.delete, color = MaterialTheme.colorScheme.error) }, onClick = { menu = false; onDelete() })
@@ -584,7 +586,7 @@ private fun CloudProjectEditor(
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(L.cloud.agyCloudUi.githubRepos, fontWeight = FontWeight.SemiBold, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                    IconButton(onClick = { reload++ }, modifier = Modifier.size(30.dp)) { Icon(Icons.Outlined.Refresh, L.common.reload, modifier = Modifier.size(18.dp)) }
+                    IconButton(onClick = { reload++ }, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(30.dp)) { Icon(Icons.Outlined.Refresh, L.common.reload, modifier = Modifier.size(18.dp)) }
                 }
                 when {
                     notConnected -> {

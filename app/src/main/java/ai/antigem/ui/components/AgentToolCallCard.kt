@@ -347,6 +347,7 @@ fun AgentToolCallCard(
             if (isRunning && onTerminate != null && isBash) {
                 Box(
                     modifier = Modifier
+                        .a11yMinTouchTarget(LocalTalkBackOn.current)
                         .size(22.dp)
                         .clip(CircleShape)
                         .background(ai.antigem.theme.AppColors.danger.copy(alpha = 0.18f))
@@ -520,7 +521,7 @@ fun AgentToolCallCard(
 
                             IconButton(
                                 onClick = { showFullScreenViewer = true },
-                                modifier = Modifier.size(26.dp)
+                                modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(26.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Fullscreen,
@@ -542,7 +543,7 @@ fun AgentToolCallCard(
                                         snackbarHostState = snackbarHostState
                                     )
                                 },
-                                modifier = Modifier.size(26.dp)
+                                modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(26.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Download,
@@ -682,7 +683,7 @@ fun AgentToolCallCard(
                             val fileLinks = LocalFileLinkHandler.current
                             IconButton(
                                 onClick = { fileLinks.onOpenFile(java.net.URLEncoder.encode(openPath, "UTF-8")) },
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(24.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.OpenInNew,
@@ -698,7 +699,7 @@ fun AgentToolCallCard(
                             onClick = {
                                 if (SafeClipboard.copy(context, "Tool Output", toolCall.output)) Toast.makeText(context, L.components.agentToolCallCard.outputCopied, Toast.LENGTH_SHORT).show()
                             },
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(24.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.ContentCopy,

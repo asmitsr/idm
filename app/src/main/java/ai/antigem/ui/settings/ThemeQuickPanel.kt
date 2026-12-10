@@ -30,6 +30,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ai.antigem.theme.ThemeManager
 import ai.antigem.i18n.L
+import ai.antigem.ui.components.LocalTalkBackOn
+import ai.antigem.ui.components.a11yMinTouchTarget
 
 /**
  * A floating theme picker (opened from the sidebar). It covers only the bottom of the screen and takes no touches
@@ -69,7 +71,7 @@ fun ThemeQuickPanel(themeMode: String, onSetThemeMode: (String) -> Unit, onClose
                 Text(L.common.themes, fontSize = 15.sp, fontWeight = FontWeight.Bold, color = onSurface)
                 Spacer(Modifier.weight(1f))
                 ModeToggle(themeMode, onSetThemeMode)
-                IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
+                IconButton(onClick = onClose, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(36.dp)) {
                     Icon(Icons.Outlined.Close, L.common.close, tint = onSurface.copy(alpha = 0.7f), modifier = Modifier.size(18.dp))
                 }
             }

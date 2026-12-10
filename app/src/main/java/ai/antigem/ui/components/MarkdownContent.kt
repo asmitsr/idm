@@ -1010,7 +1010,7 @@ fun MermaidDiagramView(
                             Toast.makeText(context, L.components.markdown.diagramCodeCopied, Toast.LENGTH_SHORT).show()
                         }
                     },
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
                 ) {
                     if (isCopied) {
                         Icon(
@@ -1033,7 +1033,7 @@ fun MermaidDiagramView(
 
                 IconButton(
                     onClick = { isFullscreen = true },
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.OpenInFull,
@@ -1148,7 +1148,7 @@ fun MermaidFullscreenDialog(
                 ) {
                     IconButton(
                         onClick = onDismiss,
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(36.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
@@ -1213,7 +1213,7 @@ fun MermaidFullscreenDialog(
                     if (selectedTab == 0) {
                         IconButton(
                             onClick = { webViewRef?.zoomOut() },
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(32.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.ZoomOut,
@@ -1225,7 +1225,7 @@ fun MermaidFullscreenDialog(
 
                         IconButton(
                             onClick = { webViewRef?.zoomIn() },
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(32.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.ZoomIn,
@@ -1239,7 +1239,7 @@ fun MermaidFullscreenDialog(
                             onClick = {
                                 webViewRef?.loadDataWithBaseURL("https://cdn.jsdelivr.net", htmlContent, "text/html", "UTF-8", null)
                             },
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(32.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.RestartAlt,
@@ -1260,7 +1260,7 @@ fun MermaidFullscreenDialog(
                                 Toast.makeText(context, L.components.markdown.diagramCodeCopied, Toast.LENGTH_SHORT).show()
                             }
                         },
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(36.dp)
                     ) {
                         if (isCopied) {
                             Icon(
@@ -1662,7 +1662,7 @@ fun AgentErrorCard(
                         }.trim()
                         if (SafeClipboard.copy(context, "Error Details", copyText)) Toast.makeText(context, L.components.markdown.errorDetailsCopiedToClipboard, Toast.LENGTH_SHORT).show()
                     },
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(24.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.ContentCopy,
@@ -2075,7 +2075,7 @@ fun YouTubeVideoView(
                             onClick = {
                                 ai.antigem.data.media.YouTubeMediaSessionManager.release()
                             },
-                            modifier = Modifier.size(28.dp)
+                            modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Close,
@@ -2094,7 +2094,7 @@ fun YouTubeVideoView(
                                 uriHandler.openUri(videoUrl)
                             } catch (_: Exception) {}
                         },
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.OpenInNew,

@@ -41,6 +41,8 @@ import ai.antigem.ui.components.label
 import ai.antigem.theme.ClaudeTerracotta
 import ai.antigem.theme.QuotaGreen
 import ai.antigem.i18n.L
+import ai.antigem.ui.components.LocalTalkBackOn
+import ai.antigem.ui.components.a11yMinTouchTarget
 
 /**
  * Safely parses base64 data URIs ("data:image/jpeg;base64,...") into ByteArray for Coil,
@@ -104,7 +106,7 @@ fun ProfileDetailDialog(
                 ) {
                     IconButton(
                         onClick = onDismiss,
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Outlined.Close,

@@ -48,6 +48,9 @@ import ai.antigem.i18n.L
 import ai.antigem.ui.settings.SettingsSection
 import ai.antigem.ui.settings.search.searchableSetting
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import ai.antigem.ui.components.mergedIntoRow
 
 /** Settings → Teams (docs/teams/08-ui.md): fresh chats per agent and per model (02-runtime.md § Fresh chats), the chat list. */
 @Composable
@@ -218,8 +221,9 @@ private fun summaryOf(c: FreshCard): String = when (c.mode) {
 
 @Composable
 private fun Check(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(Modifier.clickable { onChange(!checked) }.padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Checkbox(checked = checked, onCheckedChange = onChange)
+    // TalkBack: one item ("label, checked, checkbox"), the box itself isn't a second stop; touch is as before
+    Row(Modifier.toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange).padding(end = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Checkbox(checked = checked, onCheckedChange = onChange, modifier = Modifier.mergedIntoRow())
         Text(label, style = MaterialTheme.typography.bodyMedium)
     }
 }

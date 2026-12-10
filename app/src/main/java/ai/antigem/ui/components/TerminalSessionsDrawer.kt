@@ -329,7 +329,7 @@ fun TerminalSessionsDrawer(
                                 state.snapClosed()
                                 onOpenSettings()
                             },
-                            modifier = Modifier.size(44.dp)
+                            modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(44.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Settings,
@@ -504,7 +504,7 @@ private fun DrawerSessionRow(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-        IconButton(onClick = onRename, modifier = Modifier.size(36.dp)) {
+        IconButton(onClick = onRename, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(36.dp)) {
             Icon(
                 imageVector = Icons.Outlined.Edit,
                 contentDescription = L.components.terminalSessionsDrawer.renameSessionName(title),
@@ -513,7 +513,7 @@ private fun DrawerSessionRow(
             )
         }
         // asks first (the terminal's "Close Tab?" dialog)
-        IconButton(onClick = onClose, modifier = Modifier.size(36.dp)) {
+        IconButton(onClick = onClose, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(36.dp)) {
             Icon(
                 imageVector = Icons.Outlined.Delete,
                 contentDescription = L.components.terminalSessionsDrawer.closeSessionName(title),

@@ -141,7 +141,7 @@ fun ProjectPickerDialog(
                         if (onRefresh != null) {
                             IconButton(
                                 onClick = onRefresh,
-                                modifier = Modifier.size(32.dp)
+                                modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(32.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Refresh,
@@ -154,7 +154,7 @@ fun ProjectPickerDialog(
                         }
                         IconButton(
                             onClick = onDismiss,
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(32.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Close,

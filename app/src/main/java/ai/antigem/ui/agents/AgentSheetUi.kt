@@ -43,6 +43,8 @@ import ai.antigem.domain.model.AgentKind
 import ai.antigem.ui.components.accent
 import ai.antigem.ui.components.label
 import ai.antigem.i18n.L
+import ai.antigem.ui.components.LocalTalkBackOn
+import ai.antigem.ui.components.a11yMinTouchTarget
 
 /** Sheet header shared by both agents' pickers: agent mark, title, "Agent · detail" line, refresh. */
 @Composable
@@ -75,7 +77,7 @@ fun AgentSheetHeader(
                 rememberInfiniteTransition(label = "sheet_refresh")
                     .animateFloat(0f, 360f, infiniteRepeatable(tween(800, easing = LinearEasing), RepeatMode.Restart), label = "sheet_refresh_angle").value
             } else 0f
-            IconButton(onClick = onRefresh, enabled = !refreshing, modifier = Modifier.size(38.dp)) {
+            IconButton(onClick = onRefresh, enabled = !refreshing, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(38.dp)) {
                 Icon(Icons.Outlined.Refresh, L.common.refresh, tint = agent.accent(), modifier = Modifier.size(20.dp).rotate(angle))
             }
         }

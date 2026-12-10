@@ -56,6 +56,8 @@ import androidx.compose.ui.unit.sp
 import ai.antigem.data.jarvis.JarvisController
 import ai.antigem.data.jarvis.JarvisPreferences
 import ai.antigem.i18n.L
+import ai.antigem.ui.components.LocalTalkBackOn
+import ai.antigem.ui.components.a11yMinTouchTarget
 
 /** The switches that can sit in the Jarvis panel's quick row (pinned in the quick settings sheet). */
 enum class QuickSwitch(val id: String, private val titleText: () -> String) {
@@ -210,7 +212,7 @@ fun JarvisQuickSettings(onClose: () -> Unit, floating: Boolean = false) {
                     Text(L.common.quickSettings, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.semantics { heading() })
                     Text(L.jarvis.quickSettings.appliesFromTheNextTimeThe, color = Color.White.copy(alpha = 0.5f), fontSize = 11.5.sp)
                 }
-                Box(Modifier.size(40.dp).clip(CircleShape).clickable(role = Role.Button) { onClose() }, contentAlignment = Alignment.Center) {
+                Box(Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(40.dp).clip(CircleShape).clickable(role = Role.Button) { onClose() }, contentAlignment = Alignment.Center) {
                     Icon(Icons.Filled.Close, L.common.close, tint = Color.White.copy(alpha = 0.7f))
                 }
             }

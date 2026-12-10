@@ -187,7 +187,7 @@ private fun StemTabs(selected: Int, onSelect: (Int) -> Unit) {
 
 @Composable
 private fun StemIconButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tint: Color? = null, onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.size(28.dp)) {
+    IconButton(onClick = onClick, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)) {
         Icon(icon, label, tint = tint ?: MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f), modifier = Modifier.size(15.dp))
     }
 }
@@ -638,7 +638,7 @@ private fun StemFullscreenDialog(kind: StemKind, code: String, html: String?, on
                     Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(horizontal = 12.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(36.dp)) { Icon(Icons.Default.Close, L.common.close) }
+                    IconButton(onClick = onDismiss, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(36.dp)) { Icon(Icons.Default.Close, L.common.close) }
                     Spacer(Modifier.width(6.dp))
                     Text(kind.component.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                     StemTabs(selectedTab) { selectedTab = it }

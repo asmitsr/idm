@@ -99,6 +99,8 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
+import ai.antigem.ui.components.LocalTalkBackOn
+import ai.antigem.ui.components.a11yMinTouchTarget
 
 /** Group key of the pinned chats when grouping by workspace (can't clash with a folder name). */
 private const val PINNED_GROUP = "\u0000pinned"
@@ -650,6 +652,7 @@ fun ChatHistoryDrawer(
                 fun HeaderIcon(icon: androidx.compose.ui.graphics.vector.ImageVector, description: String, active: Boolean, onClick: () -> Unit) {
                     Box(
                         modifier = Modifier
+                            .a11yMinTouchTarget(LocalTalkBackOn.current)
                             .size(36.dp)
                             .clip(CircleShape)
                             .background(if (active) ClaudeTerracotta.copy(alpha = 0.14f) else Color.Transparent)
@@ -668,6 +671,7 @@ fun ChatHistoryDrawer(
                 // Exit app: quiet until pressed (it asks first)
                 Box(
                     modifier = Modifier
+                        .a11yMinTouchTarget(LocalTalkBackOn.current)
                         .size(36.dp)
                         .clip(CircleShape)
                         .clickable { showExitConfirmDialog = true },
@@ -794,7 +798,7 @@ fun ChatHistoryDrawer(
                         // Deep search (message contents, filters)
                         IconButton(
                             onClick = { showFullSearchDialog = true },
-                            modifier = Modifier.size(34.dp)
+                            modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(34.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Tune,
@@ -810,7 +814,7 @@ fun ChatHistoryDrawer(
                                 onSearchQueryChange("")
                                 isSearchActive = false
                             },
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(32.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
@@ -1441,7 +1445,7 @@ fun ChatHistoryDrawer(
                                     containerColor = ClaudeTerracotta.copy(alpha = 0.15f),
                                     contentColor = ClaudeTerracotta
                                 ),
-                                modifier = Modifier.height(32.dp)
+                                modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).height(32.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Outlined.Login,
@@ -2406,7 +2410,7 @@ fun SearchChatsDialog(
 
                     IconButton(
                         onClick = onDismiss,
-                        modifier = Modifier.size(32.dp)
+                        modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(32.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Close,
@@ -2471,7 +2475,7 @@ fun SearchChatsDialog(
                         if (query.isNotEmpty()) {
                             IconButton(
                                 onClick = { query = "" },
-                                modifier = Modifier.size(24.dp)
+                                modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(24.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,

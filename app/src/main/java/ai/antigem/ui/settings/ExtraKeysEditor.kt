@@ -68,6 +68,8 @@ import ai.antigem.ui.components.AppToastHelper
 import ai.antigem.ui.components.ChatToastType
 import kotlinx.coroutines.launch
 import ai.antigem.i18n.L
+import ai.antigem.ui.components.LocalTalkBackOn
+import ai.antigem.ui.components.a11yMinTouchTarget
 
 /**
  * Settings → Terminal → Extra keys and shortcuts: the terminal's keys above the keyboard (any number of rows, any keys,
@@ -151,7 +153,7 @@ fun ExtraKeysEditorDialog(onDismiss: () -> Unit) {
                                     ) { editing = r to i }
                                 }
                                 Box(
-                                    Modifier.width(30.dp).height(38.dp).clip(RoundedCornerShape(5.dp)).clickable(
+                                    Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).width(30.dp).height(38.dp).clip(RoundedCornerShape(5.dp)).clickable(
                                         onClickLabel = L.settings.extraKeys.addAKey, role = Role.Button
                                     ) { editing = r to row.size },
                                     contentAlignment = Alignment.Center
@@ -279,7 +281,7 @@ fun ExtraKeysEditorDialog(onDismiss: () -> Unit) {
 @Composable
 private fun KeyCell(label: String, popup: String?, modifier: Modifier, onClick: () -> Unit) {
     Box(
-        modifier.height(38.dp).clip(RoundedCornerShape(5.dp)).background(Color.White.copy(alpha = 0.06f))
+        modifier.a11yMinTouchTarget(LocalTalkBackOn.current).height(38.dp).clip(RoundedCornerShape(5.dp)).background(Color.White.copy(alpha = 0.06f))
             .clickable(onClickLabel = L.settings.extraKeys.changeTheKey, role = Role.Button, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {

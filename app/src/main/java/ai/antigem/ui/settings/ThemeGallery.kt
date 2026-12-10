@@ -33,6 +33,8 @@ import ai.antigem.theme.themeCardWallpaper
 import ai.antigem.i18n.L
 import ai.antigem.ui.settings.search.searchTarget
 import ai.antigem.ui.settings.search.SearchableSetting
+import ai.antigem.ui.components.LocalTalkBackOn
+import ai.antigem.ui.components.a11yMinTouchTarget
 
 /**
  * Settings → Themes: pick the light theme and the dark theme from previews of every built-in and custom theme.
@@ -202,8 +204,11 @@ internal fun ThemeCard(t: AppTheme, selected: Boolean, cardBg: Color, modifier: 
                     color = MaterialTheme.colorScheme.onSurface)
             }
             if (onDelete != null) {
-                Icon(Icons.Outlined.Delete, L.common.delete, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                    modifier = Modifier.size(18.dp).clip(CircleShape).clickable { onDelete() })
+                // TalkBack on: a 48dp target around the same 18dp icon
+                Box(Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(18.dp).clip(CircleShape).clickable { onDelete() }, contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.Delete, L.common.delete, tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                        modifier = Modifier.size(18.dp))
+                }
                 Spacer(Modifier.width(4.dp))
             }
             if (selected) Icon(Icons.Filled.CheckCircle, L.common.inUse, tint = accent, modifier = Modifier.size(18.dp))

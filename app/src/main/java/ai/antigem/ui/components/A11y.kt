@@ -165,6 +165,13 @@ fun rememberTalkBackOn(): Boolean {
 }
 
 /**
+ * [rememberTalkBackOn] read once at the activity's root (MainActivity, the floating chat window) and handed down, for
+ * rows and list items that need it: `Modifier.a11yMinTouchTarget(LocalTalkBackOn.current)`. One listener for the whole
+ * app instead of one per item; elsewhere (other activities) it stays false, so nothing changes there.
+ */
+val LocalTalkBackOn = compositionLocalOf { false }
+
+/**
  * At least 48 × 48dp while [talkBackOn]; nothing changes otherwise. Put it BEFORE size() / height() in the chain
  * (size() then gives way to it). Icons keep their size; a button's press highlight or a key's background grows with
  * it. Pass the result of one [rememberTalkBackOn] per screen, not one per button. [minSize]: for content drawn with a

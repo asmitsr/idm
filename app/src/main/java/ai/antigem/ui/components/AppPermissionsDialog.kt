@@ -447,7 +447,7 @@ private fun PermissionRow(
                         contentColor = accent
                     ),
                     contentPadding = PaddingValues(horizontal = 16.dp),
-                    modifier = Modifier.height(34.dp)
+                    modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).height(34.dp)
                 ) {
                     Text(text = L.common.allow, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                 }

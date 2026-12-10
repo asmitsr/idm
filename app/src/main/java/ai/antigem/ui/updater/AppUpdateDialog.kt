@@ -46,6 +46,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import ai.antigem.ui.components.LocalTalkBackOn
+import ai.antigem.ui.components.a11yMinTouchTarget
 
 @Composable
 fun AppUpdateDialog(
@@ -432,7 +434,7 @@ fun AppUpdateDialog(
                                 contentColor = Color.White
                             ),
                             shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.height(38.dp)
+                            modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).height(38.dp)
                         ) {
                             val btnText = when (downloadState) {
                                 is DownloadState.Downloading -> L.updater.appUpdate.downloading

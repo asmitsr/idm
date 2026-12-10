@@ -218,7 +218,7 @@ fun InteractiveUiView(
                     // Reload Button
                     IconButton(
                         onClick = { reloadKey++ },
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
@@ -234,7 +234,7 @@ fun InteractiveUiView(
                             runAnyway = true
                             isFullscreen = true
                         },
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Fullscreen,

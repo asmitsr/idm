@@ -169,6 +169,7 @@ fun FullScreenImageDialog(
                 IconButton(
                     onClick = onDismiss,
                     modifier = Modifier
+                        .a11yMinTouchTarget(LocalTalkBackOn.current)
                         .size(38.dp)
                         .clip(CircleShape)
                         .background(ai.antigem.theme.AppColors.onTerminal(Color.White.copy(alpha = 0.15f)))
@@ -199,6 +200,7 @@ fun FullScreenImageDialog(
                             offset = Offset.Zero
                         },
                         modifier = Modifier
+                            .a11yMinTouchTarget(LocalTalkBackOn.current)
                             .size(38.dp)
                             .clip(CircleShape)
                             .background(ai.antigem.theme.AppColors.onTerminal(Color.White.copy(alpha = 0.12f)))
@@ -224,6 +226,7 @@ fun FullScreenImageDialog(
                         )
                     },
                     modifier = Modifier
+                        .a11yMinTouchTarget(LocalTalkBackOn.current)
                         .size(38.dp)
                         .clip(CircleShape)
                         .background(ai.antigem.theme.AppColors.onTerminal(Color.White.copy(alpha = 0.15f)))

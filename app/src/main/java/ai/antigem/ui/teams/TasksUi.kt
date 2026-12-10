@@ -51,6 +51,8 @@ import ai.antigem.data.teams.TeamTask
 import ai.antigem.data.teams.tasks.TaskEngine
 import ai.antigem.ui.chat.ChatViewModel
 import ai.antigem.i18n.L
+import ai.antigem.ui.components.LocalTalkBackOn
+import ai.antigem.ui.components.a11yMinTouchTarget
 
 /** Chip filters of the task lists (remembered per list). */
 private val FILTERS = listOf("open", "mine", "todo", "doing", "waiting", "needs_you", "review", "done")
@@ -145,7 +147,7 @@ fun TaskPage(vm: ChatViewModel, taskId: String, onBack: () -> Unit, onTask: (Str
             t.doneWhen?.let { Section(L.teams.tasksUi.doneWhen) { Text(it, style = MaterialTheme.typography.bodyMedium) } }
             if (t.needs.isNotEmpty()) Section(L.teams.tasksUi.startsAfter) {
                 t.needs.mapNotNull { TeamCore.db.task(it) }.forEach { n ->
-                    Text("#${n.num} ${n.title} · ${TaskEngine.statusWord(n.status)}", modifier = Modifier.clickable { onTask(n.id) }.padding(vertical = 2.dp))
+                    Text("#${n.num} ${n.title} · ${TaskEngine.statusWord(n.status)}", modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).clickable { onTask(n.id) }.padding(vertical = 2.dp))
                 }
             }
             t.question?.takeIf { t.status == TaskStatus.NEEDS_YOU }?.let { q ->
@@ -167,7 +169,7 @@ fun TaskPage(vm: ChatViewModel, taskId: String, onBack: () -> Unit, onTask: (Str
             }
             if (kids.isNotEmpty()) Section(L.teams.tasksUi.handedOut) {
                 kids.forEach { k ->
-                    Row(Modifier.fillMaxWidth().clickable { onTask(k.id) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().a11yMinTouchTarget(LocalTalkBackOn.current).clickable { onTask(k.id) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         TeamCore.member(k.owner)?.let { MemberFace(it, 24.dp) }
                         Spacer(Modifier.width(8.dp))
                         Text("#${k.num} ${k.title} · ${TaskEngine.nameOf(k.owner)} · ${TaskEngine.statusWord(k.status)}", maxLines = 1, overflow = TextOverflow.Ellipsis)

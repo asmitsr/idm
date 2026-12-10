@@ -598,7 +598,7 @@ fun LocalTerminalContent(
                             if (onToggleMaximize != null) {
                                 IconButton(
                                     onClick = onToggleMaximize,
-                                    modifier = Modifier.size(30.dp)
+                                    modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(30.dp)
                                 ) {
                                     Icon(
                                         imageVector = if (isMaximized) Icons.Default.FullscreenExit else Icons.Default.Fullscreen,
@@ -613,7 +613,7 @@ fun LocalTerminalContent(
                             if (onRetry != null) {
                                 IconButton(
                                     onClick = onRetry,
-                                    modifier = Modifier.size(30.dp)
+                                    modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(30.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.Refresh,
@@ -627,7 +627,7 @@ fun LocalTerminalContent(
 
                             IconButton(
                                 onClick = onClose,
-                                modifier = Modifier.size(30.dp)
+                                modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(30.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Default.Close,
@@ -1061,7 +1061,7 @@ fun LocalTerminalContent(
                                                 sessionToClose = sess
                                                 isTabsMenuExpanded = false
                                             },
-                                            modifier = Modifier.size(20.dp)
+                                            modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(20.dp)
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Default.Close,
@@ -1140,7 +1140,7 @@ fun LocalTerminalContent(
                 // Close / Hide Button
                 IconButton(
                     onClick = onClose,
-                    modifier = Modifier.size(24.dp)
+                    modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(24.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
@@ -1466,7 +1466,7 @@ private fun TerminalTextInputBox(
                     .focusRequester(focusRequester)
             )
         }
-        IconButton(onClick = onSend, modifier = Modifier.size(40.dp)) {
+        IconButton(onClick = onSend, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(40.dp)) {
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardReturn,
                 contentDescription = L.components.localTerminal.putInTheTerminalEnter,

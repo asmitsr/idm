@@ -90,6 +90,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import ai.antigem.ui.components.LocalTalkBackOn
+import ai.antigem.ui.components.a11yMinTouchTarget
 
 /** Reads and changes Settings → Pets (one JSON preference, edited atomically). */
 private class PetPrefsState(val prefs: AuthPreferences, val enabled: Boolean, val settings: PetSettings?)
@@ -485,7 +487,7 @@ private fun PetCard(
     ) {
         Box(Modifier.fillMaxWidth().height(110.dp)) {
             PetPreview(kind, look, zoom = 1.05f, modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 0.dp), live = visible, startDelayMs = startDelayMs)
-            IconButton(onClick = onEdit, modifier = Modifier.align(Alignment.TopEnd).size(36.dp)) {
+            IconButton(onClick = onEdit, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).align(Alignment.TopEnd).size(36.dp)) {
                 Icon(Icons.Outlined.Settings, contentDescription = L.pets.settings.customize, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
             }
             if (selected) {
@@ -504,7 +506,7 @@ private fun PetCard(
                 modifier = Modifier.height(32.dp).padding(top = 7.dp)
             )
         } else {
-            OutlinedButton(onClick = onUse, modifier = Modifier.height(32.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp)) {
+            OutlinedButton(onClick = onUse, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).height(32.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp)) {
                 Text(L.pets.settings.use, fontSize = 12.5.sp)
             }
         }
@@ -875,7 +877,7 @@ private fun PackCard(
     ) {
         Box(Modifier.fillMaxWidth().height(110.dp)) {
             PackThumb(info.thumb, info.pixelArt, Modifier.align(Alignment.Center).size(84.dp))
-            IconButton(onClick = onEdit, modifier = Modifier.align(Alignment.TopEnd).size(36.dp)) {
+            IconButton(onClick = onEdit, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).align(Alignment.TopEnd).size(36.dp)) {
                 Icon(Icons.Outlined.Settings, contentDescription = L.pets.settings.customize, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
             }
             if (selected) {
@@ -898,7 +900,7 @@ private fun PackCard(
                 modifier = Modifier.height(32.dp).padding(top = 7.dp)
             )
         } else {
-            OutlinedButton(onClick = onUse, modifier = Modifier.height(32.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp)) {
+            OutlinedButton(onClick = onUse, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).height(32.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 18.dp)) {
                 Text(L.pets.settings.use, fontSize = 12.5.sp)
             }
         }

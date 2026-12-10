@@ -77,6 +77,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import org.json.JSONArray
+import ai.antigem.ui.components.LocalTalkBackOn
+import ai.antigem.ui.components.a11yMinTouchTarget
 
 /** Recent searches and recently opened results, kept on the phone. */
 internal object SettingsSearchRecents {
@@ -299,7 +301,7 @@ internal fun SettingsSearchScreen(
                                         Text(q, fontSize = 13.sp, color = onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.widthIn(max = 180.dp))
                                         Box(
-                                            Modifier.size(28.dp).clip(CircleShape)
+                                            Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp).clip(CircleShape)
                                                 .clickable { SettingsSearchRecents.removeQuery(context, q); recentTick++ },
                                             contentAlignment = Alignment.Center
                                         ) {

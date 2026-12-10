@@ -59,6 +59,8 @@ import ai.antigem.theme.QuotaGreen
 import ai.antigem.theme.QuotaRed
 import ai.antigem.ui.agents.SegmentedSelector
 import ai.antigem.i18n.L
+import ai.antigem.ui.components.LocalTalkBackOn
+import ai.antigem.ui.components.a11yMinTouchTarget
 
 /** Green / amber / red by the share left. */
 fun quotaLeftColor(remaining: Float): Color = when {
@@ -163,7 +165,7 @@ fun PillWindowRow(selected: QuotaPillWindow, accent: Color, modifier: Modifier =
 @Composable
 fun EditGroupsAction(editing: Boolean, accent: Color, onToggle: () -> Unit) {
     val bg by animateColorAsState(if (editing) accent.copy(alpha = 0.16f) else Color.Transparent, label = "edit_groups_bg")
-    IconButton(onClick = onToggle, modifier = Modifier.size(38.dp)) {
+    IconButton(onClick = onToggle, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(38.dp)) {
         Box(Modifier.size(32.dp).clip(CircleShape).background(bg), contentAlignment = Alignment.Center) {
             Icon(
                 if (editing) Icons.Filled.Check else Icons.Outlined.Edit,

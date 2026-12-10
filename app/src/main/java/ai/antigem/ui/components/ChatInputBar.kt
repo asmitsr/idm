@@ -807,7 +807,7 @@ fun ChatInputBar(
                         // 2. Cancel / Discard
                         IconButton(
                             onClick = { cancelAudioRecording() },
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(32.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Close,
@@ -1221,7 +1221,7 @@ fun ChatInputBar(
                                         Spacer(modifier = Modifier.width(2.dp))
                                         IconButton(
                                             onClick = { onRemoveAttachment(att.id) },
-                                            modifier = Modifier.size(24.dp).padding(end = 4.dp)
+                                            modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(24.dp).padding(end = 4.dp)
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Outlined.Close,
@@ -1242,6 +1242,7 @@ fun ChatInputBar(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(horizontal = 6.dp)
+                                .a11yMinTouchTarget(LocalTalkBackOn.current)
                                 .clip(RoundedCornerShape(8.dp))
                                 .clickable(role = Role.Button, onClickLabel = L.components.chatInputBar.switchModel, onClick = onOpenModelSelector)
                                 .padding(horizontal = 4.dp, vertical = 4.dp),

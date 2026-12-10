@@ -115,6 +115,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
+import ai.antigem.ui.components.LocalTalkBackOn
+import ai.antigem.ui.components.a11yMinTouchTarget
 
 private fun providersToast(msg: String, ok: Boolean = true) =
     AppToastHelper.showToast(msg, if (ok) ChatToastType.SUCCESS else ChatToastType.ERROR)
@@ -1215,10 +1217,10 @@ private fun ProvEditor(
                                     enabled = !testing && baseUrl.isNotBlank(), onClick = { runTest(m.id) },
                                     contentPadding = PaddingValues(horizontal = 8.dp)
                                 ) { Text(L.dsh.providers.test, color = DshAccent, fontSize = 12.sp) }
-                                IconButton(onClick = { editingModel = m }, modifier = Modifier.size(32.dp)) {
+                                IconButton(onClick = { editingModel = m }, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(32.dp)) {
                                     Icon(Icons.Outlined.Edit, L.common.edit, Modifier.size(16.dp))
                                 }
-                                IconButton(onClick = { models = models.filter { it.id != m.id } }, modifier = Modifier.size(32.dp)) {
+                                IconButton(onClick = { models = models.filter { it.id != m.id } }, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(32.dp)) {
                                     Icon(Icons.Outlined.Close, L.common.remove, Modifier.size(16.dp))
                                 }
                             }

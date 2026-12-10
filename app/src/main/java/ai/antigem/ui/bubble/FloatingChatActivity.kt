@@ -83,8 +83,13 @@ class FloatingChatActivity : ComponentActivity() {
                 else -> isSystemDark
             }
 
+            // TalkBack on: small buttons get a 48dp touch target (LocalTalkBackOn; nothing changes while it's off)
+            val talkBackOnRoot = ai.antigem.ui.components.rememberTalkBackOn()
             // chat messages divide the app text size out again (Settings → Appearance; see AppFontScale)
-            androidx.compose.runtime.CompositionLocalProvider(ai.antigem.theme.LocalAppFontScale provides appFontScale) {
+            androidx.compose.runtime.CompositionLocalProvider(
+                ai.antigem.theme.LocalAppFontScale provides appFontScale,
+                ai.antigem.ui.components.LocalTalkBackOn provides talkBackOnRoot
+            ) {
             GeminiTheme(darkTheme = useDarkTheme) {
                 FloatingChatWindow(
                     viewModel = chatViewModel,

@@ -140,7 +140,7 @@ fun ActiveContextSummaryCard(
                             Toast.makeText(context, L.common.copied, Toast.LENGTH_SHORT).show()
                         }
                     },
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
                 ) {
                     Icon(
                         imageVector = if (copied) Icons.Default.Check else Icons.Outlined.ContentCopy,
@@ -153,7 +153,7 @@ fun ActiveContextSummaryCard(
                 // Edit Button
                 if (onEditSummary != null) IconButton(
                     onClick = { showEditDialog = true },
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Edit,
@@ -166,7 +166,7 @@ fun ActiveContextSummaryCard(
                 // Delete Button
                 if (onDeleteSummary != null) IconButton(
                     onClick = onDeleteSummary,
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.DeleteOutline,
@@ -282,7 +282,7 @@ fun ContextSummarizeAlertBanner(
                     TextButton(
                         onClick = { showPostponeMenu = true },
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                        modifier = Modifier.height(32.dp)
+                        modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).height(32.dp)
                     ) {
                         Text(L.components.contextSummaryCard.notNow, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
@@ -329,7 +329,7 @@ fun ContextSummarizeAlertBanner(
                     colors = ButtonDefaults.buttonColors(containerColor = ClaudeTerracotta),
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
                     shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.height(32.dp)
+                    modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).height(32.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.AutoAwesome,

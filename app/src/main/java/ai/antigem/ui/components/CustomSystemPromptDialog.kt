@@ -181,7 +181,7 @@ Available slash commands: /goal, /schedule, /browser, /plan, /grill-me, /teamwor
                             onClick = {
                                 if (SafeClipboard.copy(context, "Antigravity System Prompt", defaultSystemPrompt)) Toast.makeText(context, "System prompt copied to clipboard", Toast.LENGTH_SHORT).show()
                             },
-                            modifier = Modifier.size(32.dp)
+                            modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(32.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.ContentCopy,

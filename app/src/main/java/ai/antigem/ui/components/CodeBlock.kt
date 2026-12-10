@@ -322,7 +322,7 @@ fun CodeBlock(
             if (isPreviewable) {
                 IconButton(
                     onClick = { selectedTab = if (selectedTab == 1) 0 else 1 },
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
                 ) {
                     // one button that shows where a tap goes: the eye opens the preview, </> goes back to the code
                     Icon(
@@ -339,7 +339,7 @@ fun CodeBlock(
                 if (selectedTab == 1) {
                     IconButton(
                         onClick = { reloadKey++ },
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Refresh,
@@ -354,7 +354,7 @@ fun CodeBlock(
             // Fullscreen Button (always present for all code blocks and preview modes)
             IconButton(
                 onClick = { isFullscreen = true },
-                modifier = Modifier.size(28.dp)
+                modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
             ) {
                 Icon(
                     imageVector = Icons.Outlined.OpenInFull,
@@ -368,7 +368,7 @@ fun CodeBlock(
             if (isLongCode && selectedTab == 0) {
                 IconButton(
                     onClick = { toggleExpand() },
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
                 ) {
                     Icon(
                         imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
@@ -387,7 +387,7 @@ fun CodeBlock(
                         Toast.makeText(context, L.components.codeBlock.codeCopiedToClipboard, Toast.LENGTH_SHORT).show()
                     }
                 },
-                modifier = Modifier.size(28.dp)
+                modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
             ) {
                 if (isCopied) {
                     Icon(
@@ -410,7 +410,7 @@ fun CodeBlock(
             if (isShellCode) {
                 IconButton(
                     onClick = { showRunDialog = true },
-                    modifier = Modifier.size(28.dp)
+                    modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Filled.PlayArrow,

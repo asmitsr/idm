@@ -50,6 +50,8 @@ import ai.antigem.data.skills.AgentSkillsClient
 import ai.antigem.ui.components.AppToastHelper
 import ai.antigem.ui.components.ChatToastType
 import kotlinx.coroutines.launch
+import ai.antigem.ui.components.LocalTalkBackOn
+import ai.antigem.ui.components.a11yMinTouchTarget
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -110,7 +112,7 @@ fun SkillsAndPluginsSubScreen(
                     ) {
                         Icon(Icons.Default.Warning, contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
                         Text(text = errorMessage, fontSize = 12.5.sp, color = MaterialTheme.colorScheme.error, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
-                        IconButton(onClick = onClearStatus, modifier = Modifier.size(24.dp)) {
+                        IconButton(onClick = onClearStatus, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(24.dp)) {
                             Icon(Icons.Default.Close, contentDescription = L.common.dismiss, modifier = Modifier.size(16.dp))
                         }
                     }
@@ -133,7 +135,7 @@ fun SkillsAndPluginsSubScreen(
                     ) {
                         Icon(Icons.Default.CheckCircle, contentDescription = null, tint = QuotaGreen, modifier = Modifier.size(18.dp))
                         Text(text = statusMessage, fontSize = 12.5.sp, color = QuotaGreen, modifier = Modifier.weight(1f).semantics { liveRegion = LiveRegionMode.Polite })
-                        IconButton(onClick = onClearStatus, modifier = Modifier.size(24.dp)) {
+                        IconButton(onClick = onClearStatus, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(24.dp)) {
                             Icon(Icons.Default.Close, contentDescription = L.common.dismiss, modifier = Modifier.size(16.dp))
                         }
                     }
@@ -336,7 +338,7 @@ private fun SkillsTabView(
                 )
             }
 
-            IconButton(onClick = onRefresh, modifier = Modifier.size(32.dp)) {
+            IconButton(onClick = onRefresh, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(32.dp)) {
                 if (isLoading) {
                     CircularProgressIndicator(modifier = Modifier.size(16.dp).semantics { contentDescription = L.common.loading }, strokeWidth = 2.dp, color = GeminiBlue)
                 } else {
@@ -574,7 +576,7 @@ private fun InstalledPluginsTabView(
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
                 modifier = Modifier.semantics { heading() }
             )
-            IconButton(onClick = onRefresh, modifier = Modifier.size(32.dp)) {
+            IconButton(onClick = onRefresh, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(32.dp)) {
                 if (isLoading) {
                     CircularProgressIndicator(modifier = Modifier.size(16.dp).semantics { contentDescription = L.common.loading }, strokeWidth = 2.dp, color = GeminiBlue)
                 } else {
@@ -769,7 +771,7 @@ private fun InstalledPluginCard(
                 IconButton(
                     onClick = { showDeleteConfirmDialog = true },
                     enabled = !isDeleting,
-                    modifier = Modifier.size(32.dp)
+                    modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(32.dp)
                 ) {
                     if (isDeleting) {
                         CircularProgressIndicator(
@@ -847,7 +849,7 @@ private fun GooglePluginsStoreTabView(
                 color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f),
                 modifier = Modifier.semantics { heading() }
             )
-            IconButton(onClick = onRefresh, modifier = Modifier.size(32.dp)) {
+            IconButton(onClick = onRefresh, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(32.dp)) {
                 if (isLoading) {
                     CircularProgressIndicator(modifier = Modifier.size(16.dp).semantics { contentDescription = L.common.loading }, strokeWidth = 2.dp, color = GeminiBlue)
                 } else {
@@ -978,7 +980,7 @@ private fun GoogleCatalogPluginCard(
                         shape = RoundedCornerShape(8.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = GeminiBlue),
                         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                        modifier = Modifier.height(32.dp)
+                        modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).height(32.dp)
                     ) {
                         if (isInstalling) {
                             CircularProgressIndicator(modifier = Modifier.size(14.dp).semantics { contentDescription = L.common.installing }, strokeWidth = 2.dp, color = Color.White)

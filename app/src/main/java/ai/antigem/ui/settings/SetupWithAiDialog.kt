@@ -53,6 +53,8 @@ import ai.antigem.ui.components.ClaudeAccent
 import ai.antigem.ui.components.CodexAccent
 import ai.antigem.ui.components.OpenCodeAccent
 import ai.antigem.i18n.L
+import ai.antigem.ui.components.LocalTalkBackOn
+import ai.antigem.ui.components.a11yMinTouchTarget
 
 /** What the user wants out of a repository IDM could not install by itself. */
 enum class RepoSetupKind(private val labelText: () -> String) { ALL({ L.settings.setupWithAi.all }), SKILLS({ L.common.skills }), PLUGINS({ L.settings.setupWithAi.pluginMarketplace }) ;
@@ -245,7 +247,7 @@ fun SetupWithAiDialog(source: String, agent: AgentKind, reason: String?, onDismi
                         ) {
                             androidx.compose.material3.IconButton(onClick = {
                                 if (copyText(context, prompt)) copied = true
-                            }, modifier = Modifier.size(36.dp)) {
+                            }, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(36.dp)) {
                                 Icon(if (copied) Icons.Outlined.Check else Icons.Outlined.ContentCopy, L.common.copy, tint = accent, modifier = Modifier.size(18.dp))
                             }
                         }

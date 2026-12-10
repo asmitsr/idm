@@ -62,6 +62,9 @@ import ai.antigem.ui.components.pet.PetKind
 import ai.antigem.ui.components.pet.PetLook
 import kotlinx.coroutines.launch
 import ai.antigem.i18n.L
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import ai.antigem.ui.components.mergedIntoRow
 
 /** A team: the office strip, then Chat · People · Notes (docs/teams/08-ui.md § Team page). */
 @Composable
@@ -204,8 +207,9 @@ fun TeamDialog(existing: ai.antigem.data.teams.Team?, onDismiss: () -> Unit, onC
                 OutlinedTextField(value = purpose, onValueChange = { purpose = it }, label = { Text(L.teams.team.whatThisTeamDoes) }, modifier = Modifier.fillMaxWidth())
                 Text(L.teams.team.members, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 10.dp))
                 members.forEach { m ->
-                    Row(Modifier.fillMaxWidth().clickable { picked = if (m.id in picked) picked - m.id else picked + m.id }, verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = m.id in picked, onCheckedChange = { picked = if (it) picked + m.id else picked - m.id })
+                    // TalkBack: one item (name, checked, checkbox); touch is as before
+                    Row(Modifier.fillMaxWidth().toggleable(value = m.id in picked, role = Role.Checkbox) { picked = if (m.id in picked) picked - m.id else picked + m.id }, verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = m.id in picked, onCheckedChange = { picked = if (it) picked + m.id else picked - m.id }, modifier = Modifier.mergedIntoRow())
                         MemberFace(m, 26.dp)
                         Spacer(Modifier.width(8.dp))
                         Text(m.name)
@@ -249,8 +253,9 @@ fun GroupDialog(onDismiss: () -> Unit, onCreated: (String) -> Unit) {
                 error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 OutlinedTextField(value = title, onValueChange = { title = it }, label = { Text(L.teams.team.nameOptional) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 members.forEach { m ->
-                    Row(Modifier.fillMaxWidth().clickable { picked = if (m.id in picked) picked - m.id else picked + m.id }, verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = m.id in picked, onCheckedChange = { picked = if (it) picked + m.id else picked - m.id })
+                    // TalkBack: one item (name, checked, checkbox); touch is as before
+                    Row(Modifier.fillMaxWidth().toggleable(value = m.id in picked, role = Role.Checkbox) { picked = if (m.id in picked) picked - m.id else picked + m.id }, verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = m.id in picked, onCheckedChange = { picked = if (it) picked + m.id else picked - m.id }, modifier = Modifier.mergedIntoRow())
                         MemberFace(m, 26.dp)
                         Spacer(Modifier.width(8.dp))
                         Text(m.name)

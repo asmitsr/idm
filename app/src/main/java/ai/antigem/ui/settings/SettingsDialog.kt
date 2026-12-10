@@ -104,6 +104,8 @@ import ai.antigem.i18n.L
 import ai.antigem.ui.settings.search.searchTarget
 import ai.antigem.ui.settings.search.SearchableSetting
 import ai.antigem.ui.settings.search.searchableSetting
+import ai.antigem.ui.components.LocalTalkBackOn
+import ai.antigem.ui.components.a11yMinTouchTarget
 
 /**
  * The Settings pages. A new entry is found by Settings search on its own (title and subtitle). A new ROW on any page is
@@ -2061,8 +2063,9 @@ private fun AppearanceSubScreen(
                         Surface(
                             modifier = Modifier
                                 .weight(1f)
+                                .a11yMinTouchTarget(LocalTalkBackOn.current)
                                 .clip(RoundedCornerShape(8.dp))
-                                .clickable { onSetChatFontScale(scale) },
+                                .selectable(selected = isSelected, role = Role.RadioButton) { onSetChatFontScale(scale) },
                             shape = RoundedCornerShape(8.dp),
                             color = if (isSelected) ClaudeTerracotta else MaterialTheme.colorScheme.surface,
                             border = BorderStroke(1.dp, if (isSelected) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f))
@@ -2206,8 +2209,9 @@ private fun AppearanceSubScreen(
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
+                                    .a11yMinTouchTarget(LocalTalkBackOn.current)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .clickable { onSetGroupStepsMin(n) },
+                                    .selectable(selected = isSelected, role = Role.RadioButton) { onSetGroupStepsMin(n) },
                                 shape = RoundedCornerShape(8.dp),
                                 color = if (isSelected) ClaudeTerracotta else MaterialTheme.colorScheme.surface,
                                 border = BorderStroke(1.dp, if (isSelected) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f))
@@ -2526,8 +2530,9 @@ private fun AppearanceSubScreen(
                             Surface(
                                 modifier = Modifier
                                     .weight(1f)
+                                    .a11yMinTouchTarget(LocalTalkBackOn.current)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .clickable { onSetFloatingSwitcherAutoCollapseSec(sec) },
+                                    .selectable(selected = isSelected, role = Role.RadioButton) { onSetFloatingSwitcherAutoCollapseSec(sec) },
                                 shape = RoundedCornerShape(8.dp),
                                 color = if (isSelected) ClaudeTerracotta else MaterialTheme.colorScheme.surface,
                                 border = BorderStroke(1.dp, if (isSelected) ClaudeTerracotta else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.15f))
@@ -2652,7 +2657,7 @@ private fun AppearanceSubScreen(
                                             }
                                         },
                                         enabled = itemOrderIndex > 0,
-                                        modifier = Modifier.size(26.dp)
+                                        modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(26.dp)
                                     ) {
                                         Icon(Icons.Outlined.ExpandLess, contentDescription = L.settings.dialog.moveUp, modifier = Modifier.size(16.dp))
                                     }
@@ -2667,7 +2672,7 @@ private fun AppearanceSubScreen(
                                             }
                                         },
                                         enabled = itemOrderIndex < currentItems.size - 1,
-                                        modifier = Modifier.size(26.dp)
+                                        modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(26.dp)
                                     ) {
                                         Icon(Icons.Outlined.ExpandMore, contentDescription = L.settings.dialog.moveDown, modifier = Modifier.size(16.dp))
                                     }
@@ -3615,7 +3620,7 @@ private fun ChatHeaderIconsCard(
                                         }
                                     },
                                     enabled = index > 0,
-                                    modifier = Modifier.size(26.dp)
+                                    modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(26.dp)
                                 ) {
                                     Icon(Icons.Outlined.ExpandLess, contentDescription = L.settings.dialog.moveUp, modifier = Modifier.size(16.dp))
                                 }
@@ -3628,7 +3633,7 @@ private fun ChatHeaderIconsCard(
                                         }
                                     },
                                     enabled = index < currentItems.size - 1,
-                                    modifier = Modifier.size(26.dp)
+                                    modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(26.dp)
                                 ) {
                                     Icon(Icons.Outlined.ExpandMore, contentDescription = L.settings.dialog.moveDown, modifier = Modifier.size(16.dp))
                                 }
@@ -3726,7 +3731,7 @@ private fun McpSubScreen(
                         )
                         IconButton(
                             onClick = onClearStatus,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(24.dp)
                         ) {
                             Icon(
                                 imageVector = Icons.Default.Close,
@@ -4482,7 +4487,7 @@ private fun McpSubScreen(
                 )
                 IconButton(
                     onClick = onClearStatus,
-                    modifier = Modifier.size(22.dp)
+                    modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(22.dp)
                 ) {
                     Icon(
                         imageVector = Icons.Default.Close,
@@ -5980,7 +5985,7 @@ private fun BackupsSubScreen(
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.2f)),
                             colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
-                            modifier = Modifier.height(36.dp)
+                            modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).height(36.dp)
                         ) {
                             Icon(Icons.Default.Stop, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
@@ -7428,7 +7433,7 @@ private fun ScriptExecutionDialog(
                     }
 
                     if (!isRunning) {
-                        IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
+                        IconButton(onClick = onDismiss, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)) {
                             Icon(Icons.Default.Close, contentDescription = L.common.close, modifier = Modifier.size(18.dp))
                         }
                     }
@@ -7631,7 +7636,7 @@ private fun CommandExecutionDialog(
                     }
 
                     if (!isRunning) {
-                        IconButton(onClick = onDismiss, modifier = Modifier.size(28.dp)) {
+                        IconButton(onClick = onDismiss, modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)) {
                             Icon(Icons.Default.Close, contentDescription = L.common.close, modifier = Modifier.size(18.dp))
                         }
                     }
@@ -8107,7 +8112,7 @@ private fun CommandsSubScreen(
                 }
                 IconButton(
                     onClick = onRefreshSecurityAndProjects,
-                    modifier = Modifier.size(36.dp)
+                    modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(36.dp)
                 ) {
                     if (isGlobalSettingsLoading) {
                         CircularProgressIndicator(
@@ -8237,7 +8242,7 @@ private fun CommandsSubScreen(
             }
             IconButton(
                 onClick = onRefreshSecurityAndProjects,
-                modifier = Modifier.size(36.dp)
+                modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(36.dp)
             ) {
                 if (isGlobalSettingsLoading || isProjectsLoading) {
                     CircularProgressIndicator(
@@ -8317,7 +8322,7 @@ private fun CommandsSubScreen(
                             selected = isAutoReview,
                             onClick = { onSetGlobalArtifactReviewMode("ARTIFACT_REVIEW_MODE_TURBO") },
                             colors = RadioButtonDefaults.colors(selectedColor = ClaudeTerracotta),
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(18.dp)
                         )
                     }
                     Spacer(modifier = Modifier.height(4.dp))
@@ -8361,7 +8366,7 @@ private fun CommandsSubScreen(
                             selected = isAlwaysReview,
                             onClick = { onSetGlobalArtifactReviewMode("ARTIFACT_REVIEW_MODE_ALWAYS") },
                             colors = RadioButtonDefaults.colors(selectedColor = ClaudeTerracotta),
-                            modifier = Modifier.size(18.dp)
+                            modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(18.dp)
                         )
                     }
                     Spacer(modifier = Modifier.height(4.dp))
@@ -8493,7 +8498,7 @@ private fun CommandsSubScreen(
                                 }
                             },
                             colors = RadioButtonDefaults.colors(selectedColor = ClaudeTerracotta),
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(12.dp))
                         Text(
@@ -8851,7 +8856,7 @@ private fun CommandsSubScreen(
 
                                 IconButton(
                                     onClick = { onRemovePermissionRule(rule.rawString) },
-                                    modifier = Modifier.size(28.dp)
+                                    modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
                                 ) {
                                     Icon(
                                         imageVector = Icons.Default.DeleteOutline,
@@ -8880,8 +8885,9 @@ private fun CommandsSubScreen(
                                     Surface(
                                         modifier = Modifier
                                             .weight(1f)
+                                            .a11yMinTouchTarget(LocalTalkBackOn.current)
                                             .clip(RoundedCornerShape(8.dp))
-                                            .clickable {
+                                            .selectable(selected = isSelected, role = Role.RadioButton) {
                                                 if (!isSelected) {
                                                     onChangePermissionRuleDecision(rule.rawString, decKey)
                                                 }
@@ -9312,7 +9318,7 @@ private fun AddPermissionRuleDialog(
                                     selected = isSel,
                                     onClick = { selectedAction = key },
                                     colors = RadioButtonDefaults.colors(selectedColor = ClaudeTerracotta),
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Column {

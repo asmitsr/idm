@@ -86,6 +86,8 @@ import kotlinx.coroutines.delay
 import ai.antigem.i18n.L
 import ai.antigem.ui.components.mergedIntoRow
 import ai.antigem.ui.components.toggleRowSemantics
+import ai.antigem.ui.components.LocalTalkBackOn
+import ai.antigem.ui.components.a11yMinTouchTarget
 
 /** Provider chips of the Claude model sheet besides "@provider": every model, and the Claude plan's own. */
 private const val FILTER_ALL = "all"
@@ -775,7 +777,7 @@ private fun SubagentsChip(subagents: List<ai.antigem.domain.model.Conversation>,
     var open by remember { mutableStateOf(false) }
     Box {
         Surface(
-            modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable { open = true },
+            modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).clip(RoundedCornerShape(14.dp)).clickable { open = true },
             shape = RoundedCornerShape(14.dp),
             color = if (running > 0) green.copy(alpha = 0.14f) else MaterialTheme.colorScheme.background,
             border = BorderStroke(1.dp, if (running > 0) green.copy(alpha = 0.45f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.1f))
@@ -874,6 +876,7 @@ private fun SubagentTreeRow(row: SubagentTreeItem, onClick: () -> Unit) {
         Modifier
             .fillMaxWidth()
             .padding(horizontal = 6.dp)
+            .a11yMinTouchTarget(LocalTalkBackOn.current)
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
             // the tree's guide lines: one per level above this row

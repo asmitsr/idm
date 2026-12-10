@@ -128,78 +128,6 @@ func (m *Manager) handleSessionREST(w http.ResponseWriter, r *http.Request, rest
 			s.Restart()
 			writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "restarted": true})
 		}
-<<<<<<< /home/hatch/workspace/idm-port-8fe846fc/merged/agy_ide_bridge/pkg/claude/handlers.go
-||||||| /home/hatch/workspace/idm-port-8fe846fc/work/pre/agy_ide_bridge/pkg/claude/handlers.go
-	case action == "subagents" && r.Method == http.MethodGet && len(parts) == 2:
-		// the session's subagent runs with their Agent tool calls (the VS Code extension; subagents_by_session.go),
-		// + the transcript's own size / time: a client showing a chat another process writes polls this cheaply
-		resp := map[string]interface{}{"success": true, "subagents": m.Subagents(id)}
-		if t := m.FindTranscript(id); t != "" {
-			if fi, err := os.Stat(t); err == nil {
-				resp["updated_at"] = fi.ModTime().UnixMilli()
-				resp["size_bytes"] = fi.Size()
-			}
-		}
-		writeJSON(w, http.StatusOK, resp)
-	case action == "subagents" && r.Method == http.MethodGet && len(parts) == 4 && parts[3] == "history":
-		// a subagent's own transcript from a byte offset (read-only: subagents are driven by their parent chat)
-		from, _ := strconv.ParseInt(r.URL.Query().Get("from"), 10, 64)
-		entries, next, err := m.SubagentHistory(id, parts[2], from)
-		if err != nil {
-			writeJSON(w, http.StatusNotFound, map[string]interface{}{"success": false, "error": "subagent not found"})
-			return
-		}
-		var sub *SubagentSummary
-		for _, s := range m.Subagents(id) {
-			if s.AgentID == parts[2] {
-				s := s
-				sub = &s
-				break
-			}
-		}
-		writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "entries": entries, "next": next, "subagent": sub})
-=======
-	case action == "subagents" && r.Method == http.MethodGet && len(parts) == 2:
-		// the session's subagent runs with their Agent tool calls (the VS Code extension; subagents_by_session.go),
-		// + the transcript's own size / time: a client showing a chat another process writes polls this cheaply
-		resp := map[string]interface{}{"success": true, "subagents": m.Subagents(id)}
-		if t := m.FindTranscript(id); t != "" {
-			if fi, err := os.Stat(t); err == nil {
-				resp["updated_at"] = fi.ModTime().UnixMilli()
-				resp["size_bytes"] = fi.Size()
-			}
-		}
-		writeJSON(w, http.StatusOK, resp)
-	case action == "subagents" && r.Method == http.MethodGet && len(parts) == 4 && parts[3] == "history":
-		// a subagent's own transcript from a byte offset (read-only: subagents are driven by their parent chat)
-		from, _ := strconv.ParseInt(r.URL.Query().Get("from"), 10, 64)
-		entries, next, err := m.SubagentHistory(id, parts[2], from)
-		if err != nil {
-			writeJSON(w, http.StatusNotFound, map[string]interface{}{"success": false, "error": "subagent not found"})
-			return
-		}
-		var sub *SubagentSummary
-		for _, s := range m.Subagents(id) {
-			if s.AgentID == parts[2] {
-				s := s
-				sub = &s
-				break
-			}
-		}
-		writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "entries": entries, "next": next, "subagent": sub})
-	case action == "tool-result" && r.Method == http.MethodGet:
-		// one tool call's result line in full (a card opened whose page carried a preview, see history_preview.go)
-		raw, err := m.toolResultLine(id, r.URL.Query().Get("tool_use_id"))
-		if err != nil || raw == nil {
-			writeJSON(w, http.StatusNotFound, map[string]interface{}{"success": false, "error": "tool result not found"})
-			return
-		}
-		if r.URL.Query().Get("media") == "refs" {
-			raw = m.historyWithMediaRefs(id, raw)
-		}
-		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprintf(w, `{"success":true,"entry":%s}`, raw)
->>>>>>> /home/hatch/workspace/idm-port-8fe846fc/work/post/agy_ide_bridge/pkg/claude/handlers.go
 	case action == "history" && r.Method == http.MethodGet:
 		// full=1: everything the transcript holds so far, also while the chat's process is live (a read without
 		// attaching: export, Jarvis reading a task's reply). Without it a live process' part is left out, because an
@@ -564,17 +492,6 @@ func (m *Manager) writeHistory(w http.ResponseWriter, id string, plan *historyPl
 		bw.WriteString("}")
 		return
 	}
-<<<<<<< /home/hatch/workspace/idm-port-8fe846fc/merged/agy_ide_bridge/pkg/claude/handlers.go
-	bw.WriteString(`],"success":true}`)
-||||||| /home/hatch/workspace/idm-port-8fe846fc/work/pre/agy_ide_bridge/pkg/claude/handlers.go
-	bw.WriteString(`],"success":true`)
-	if t := m.FindTranscript(id); t != "" {
-		if fi, err := os.Stat(t); err == nil {
-			fmt.Fprintf(bw, `,"updated_at":%d,"size_bytes":%d`, fi.ModTime().UnixMilli(), fi.Size())
-		}
-	}
-	bw.WriteString("}")
-=======
 	bw.WriteString(`],"success":true`)
 	if paged {
 		fmt.Fprintf(bw, `,"has_more":%t,"first_off":%d`, plan.hasMore, plan.firstOff())
@@ -585,7 +502,6 @@ func (m *Manager) writeHistory(w http.ResponseWriter, id string, plan *historyPl
 		}
 	}
 	bw.WriteString("}")
->>>>>>> /home/hatch/workspace/idm-port-8fe846fc/work/post/agy_ide_bridge/pkg/claude/handlers.go
 }
 
 func writeJSON(w http.ResponseWriter, code int, v interface{}) {

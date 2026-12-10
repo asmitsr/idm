@@ -208,9 +208,9 @@ android {
         signingConfigs {
             create("release") {
                 storeFile = releaseStoreFile
-                storePassword = releaseStorePassword
+                storePassword = releaseStorePassword!!
                 keyAlias = signingValue("IDM_KEY_ALIAS", "keyAlias") ?: "idm"
-                keyPassword = releaseKeyPassword
+                keyPassword = releaseKeyPassword!!
             }
         }
     }

@@ -2903,6 +2903,17 @@ fun ChatScreen(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f),
                                             textAlign = TextAlign.Center
                                         )
+                                        Spacer(modifier = Modifier.height(16.dp))
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Button(onClick = {
+                                                requestedSettingsSection = ai.antigem.ui.settings.SettingsSection.ANDROID_DEV
+                                                showSettingsDialog = true
+                                            }) { Text(L.settings.androidDev.createANewApp) }
+                                            OutlinedButton(onClick = {
+                                                requestedSettingsSection = ai.antigem.ui.settings.SettingsSection.ANDROID_DEV
+                                                showSettingsDialog = true
+                                            }) { Text(L.settings.androidDev.buildMyApp) }
+                                        }
                                     }
                                 }
 

@@ -109,8 +109,9 @@ class AppUpdateManager(private val context: Context) {
         versionJsonUrl: String = DEFAULT_VERSION_URL,
         forceCheck: Boolean = false
     ): Result<AppUpdateInfo?> = withContext(Dispatchers.IO) {
-        // a debug build is its own app (ai.antidev, debug key): a release APK can't install over it, so it never checks
-        if (BuildConfig.DEBUG) return@withContext Result.failure(Exception("Update checks are off in debug builds."))
+        // a debug build is its own app (ai.antidev, debug key): a release APK can't install over it,
+        // so it follows the rolling latest-apk debug asset instead of version.json releases
+        if (BuildConfig.DEBUG) return@withContext checkDebugUpdate()
         try {
             val request = Request.Builder()
                 .url(versionJsonUrl)
@@ -169,6 +170,51 @@ class AppUpdateManager(private val context: Context) {
             Log.e(TAG, "Failed to check for updates: ${e.message}", e)
             Result.failure(e)
         }
+    }
+
+    /** Debug builds update from the rolling latest-apk asset: newer means published after this install. */
+    private fun checkDebugUpdate(): Result<AppUpdateInfo?> = try {
+        val request = Request.Builder()
+            .url("https://api.github.com/repos/asmitsr/idm/releases/tags/latest-apk")
+            .header("User-Agent", "IDM-Updater/${BuildConfig.VERSION_NAME}")
+            .header("Accept", "application/vnd.github+json")
+            .build()
+        httpClient.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) return Result.failure(Exception("HTTP ${response.code} (${response.message})"))
+            val assets = JSONObject(response.body?.string() ?: "").optJSONArray("assets")
+            var url = ""
+            var updatedAt = ""
+            for (i in 0 until (assets?.length() ?: 0)) {
+                val asset = assets!!.optJSONObject(i) ?: continue
+                if (asset.optString("name") == "IDM-debug.apk") {
+                    url = asset.optString("browser_download_url")
+                    updatedAt = asset.optString("updated_at")
+                }
+            }
+            val published = runCatching {
+                java.time.Instant.parse(updatedAt).toEpochMilli()
+            }.getOrDefault(0L)
+            val installedAt = runCatching {
+                context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
+            }.getOrDefault(0L)
+            if (url.isNotBlank() && published > installedAt) {
+                Result.success(
+                    AppUpdateInfo(
+                        versionCode = BuildConfig.VERSION_CODE + 1,
+                        versionName = "${BuildConfig.VERSION_NAME} (latest debug)",
+                        currentVersionCode = BuildConfig.VERSION_CODE,
+                        currentVersionName = BuildConfig.VERSION_NAME,
+                        downloadUrl = url,
+                        changelog = listOf(L.updater.appUpdateManager.generalImprovementsAndBugFixes)
+                    )
+                )
+            } else {
+                Result.success(null)
+            }
+        }
+    } catch (e: Exception) {
+        Log.e(TAG, "Debug update check failed: ${e.message}", e)
+        Result.failure(e)
     }
 
     /** One release in version.json: the stable one (top level) or the beta ("beta" block). */

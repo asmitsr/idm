@@ -41,6 +41,8 @@ Requires JDK 21 and Go (see `go.mod`). Debug APK:
 ./scripts/build_all_apks.sh debug
 ```
 
+**Release signing:** release APKs are signed with the owner's own keystore, supplied through CI secrets — no key or password is stored in this repo. Setup: [docs/RELEASE-SIGNING.md](docs/RELEASE-SIGNING.md).
+
 **Your own package name, app name or icon:** the package name must be exactly 10 characters, the length of
 `com.termux`, or the Linux terminal and the agents break. What to change and why:
 [docs/change-package-name-and-icon.md](docs/change-package-name-and-icon.md).

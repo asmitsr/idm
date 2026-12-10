@@ -188,12 +188,22 @@ android {
     // a beta release is "IDM Beta" on the home screen (src/beta/res); debug builds stay "IDM"
     if (isBetaBuild) sourceSets.getByName("release").res.srcDir("src/beta/res")
 
+    // Release signing: the owner's own keystore only. Nothing secret lives in this repo:
+    // CI restores app/release.jks from the RELEASE_KEYSTORE_BASE64 secret and passes the
+    // passwords/alias as environment variables (see docs/RELEASE-SIGNING.md); locally the
+    // same values can go in the git-ignored keystore.properties at the repo root.
+    // Without them a release build fails at signing instead of using a shared password.
+    val keystoreProps = java.util.Properties().apply {
+        rootProject.file("keystore.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
+    }
+    fun signingValue(env: String, prop: String): String? =
+        System.getenv(env)?.takeIf { it.isNotBlank() } ?: keystoreProps.getProperty(prop)?.takeIf { it.isNotBlank() }
     signingConfigs {
         create("release") {
-            storeFile = file("release.jks")
-            storePassword = "123456"
-            keyAlias = "antigem"
-            keyPassword = "123456"
+            storeFile = file(signingValue("IDM_KEYSTORE_PATH", "storeFile") ?: "release.jks")
+            storePassword = signingValue("IDM_KEYSTORE_PASSWORD", "storePassword")
+            keyAlias = signingValue("IDM_KEY_ALIAS", "keyAlias") ?: "idm"
+            keyPassword = signingValue("IDM_KEY_PASSWORD", "keyPassword")
         }
     }
 

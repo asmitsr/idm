@@ -64,7 +64,6 @@ import androidx.compose.foundation.border
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material.icons.automirrored.filled.KeyboardReturn
 import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 import ai.antigem.i18n.L
 

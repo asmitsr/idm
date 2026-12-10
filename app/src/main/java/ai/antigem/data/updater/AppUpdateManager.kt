@@ -39,7 +39,8 @@ object BetaUpdates {
     private fun prefs(context: Context) = context.getSharedPreferences(UPDATE_PREFS, Context.MODE_PRIVATE)
 
     fun isEnabled(context: Context): Boolean =
-        BuildConfig.IS_BETA || prefs(context).getInt(KEY_BETA_ON_AT, -1) == BuildConfig.VERSION_CODE
+        BuildConfig.IS_BETA || prefs(context).getInt(KEY_BETA_ON_AT, -1) == BuildConfig.VERSION_CODE ||
+            ai.antigem.data.debug.DeveloperOptions.alwaysBeta(context)
 
     /** Only on a stable build (on a beta the switch is locked on). */
     fun setEnabled(context: Context, enabled: Boolean) {
@@ -50,7 +51,8 @@ object BetaUpdates {
 
     /** Beta updates were on for an older version and turned off by themselves when this stable version was installed. */
     fun turnedOffByStable(context: Context): Boolean {
-        if (BuildConfig.IS_BETA) return false
+        // Developer options → Always get beta updates: nothing turns them off
+        if (BuildConfig.IS_BETA || ai.antigem.data.debug.DeveloperOptions.alwaysBeta(context)) return false
         val prefs = prefs(context)
         return prefs.contains(KEY_BETA_ON_AT) && prefs.getInt(KEY_BETA_ON_AT, -1) != BuildConfig.VERSION_CODE
     }

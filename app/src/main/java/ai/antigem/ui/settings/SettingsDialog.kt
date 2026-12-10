@@ -106,6 +106,7 @@ import ai.antigem.ui.settings.search.SearchableSetting
 import ai.antigem.ui.settings.search.searchableSetting
 import ai.antigem.ui.components.LocalTalkBackOn
 import ai.antigem.ui.components.a11yMinTouchTarget
+import ai.antigem.ui.components.talkBackFocusMark
 
 /**
  * The Settings pages. A new entry is found by Settings search on its own (title and subtitle). A new ROW on any page is
@@ -190,6 +191,10 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
     TERMUX_API({ "Termux:API" }, { L.settings.dialog.howTermuxApiCommandsAreHandled }),
     X11_DESKTOP({ L.settings.dialog.x11Desktop }, { L.settings.dialog.linuxDesktopAppsWithTermuxX11 }),
     UPDATES({ L.settings.dialog.updates }, { L.settings.dialog.betaUpdatesAndHowOftenAntigem }),
+    /** Unlocked by tapping the version in About 7 times (ai.antigem.data.debug.DeveloperOptions). */
+    DEVELOPER({ L.settings.developer.title }, { L.settings.developer.subtitle }),
+    DEV_LOGS({ L.settings.developer.logsTitle }, { L.settings.developer.logsSubtitle }),
+    DEV_RUNTIME({ L.settings.developer.runtimeTitle }, { L.settings.developer.runtimeSubtitle }),
     TROUBLESHOOT({ L.settings.dialog.troubleshoot }, { L.settings.dialog.troubleshootSubtitle }),
     CHANGELOG({ L.settings.dialog.whatsNew }, { L.settings.dialog.everyAntigemVersionAndWhatChanged }),
     ABOUT({ L.settings.dialog.aboutInfo }, { L.settings.dialog.appVersionPackageDetailsAndBridge });
@@ -228,6 +233,7 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
         CHANGELOG -> ABOUT
         LANGUAGE_TEXTS -> LANGUAGE
         PET_EDIT, PET_STORE -> PETS
+        DIAGNOSTICS, DEV_LOGS, DEV_RUNTIME -> DEVELOPER
         else -> if (jarvisPage != null) JARVIS else MAIN
     }
 }
@@ -243,6 +249,32 @@ private val TERMUX_ONLY_SECTIONS = setOf(
 /** The Ubuntu chroot is this phone's runtime (not server mode): Termux-only pages show a notice instead. */
 private fun chrootRunsPhone(): Boolean =
     !ai.antigem.data.preferences.AuthPreferences.currentRemoteMode && ai.antigem.data.local.chroot.ChrootManager.isActiveNow()
+
+/**
+ * Search opened a result. [page]: that result's page while it is open (Back there goes back to the results; null while
+ * the results show again). The rest is the page search was opened from, as it was: it comes back when search closes,
+ * so Back goes result → results → where the search started (not to the result's page left under the results).
+ */
+private data class SearchReturn(
+    val page: SettingsSection?,
+    val from: SettingsSection,
+    val claudePage: ai.antigem.ui.claude.ClaudeSettingsPage,
+    val openCodePage: ai.antigem.ui.opencode.OpenCodeSettingsPage,
+    val codexPage: ai.antigem.ui.codex.CodexSettingsPage,
+    val dshPage: ai.antigem.ui.dsh.DshSettingsPage,
+    val petEditId: String,
+)
+
+/** This page is [page], or Back leads from it to [page] (a page opened from it, or from one of those). */
+private fun SettingsSection.leadsBackTo(page: SettingsSection): Boolean {
+    var s = this
+    repeat(10) {
+        if (s == page) return true
+        if (s == SettingsSection.MAIN) return false
+        s = s.parent
+    }
+    return false
+}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -439,8 +471,13 @@ fun SettingsDialog(
 
     // ---- search: open over the pages; a result opens its page, and Back from there comes back to the results
     var searchOpen by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-    var searchQuery by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf("") }
-    var searchReturn by remember { mutableStateOf<SettingsSection?>(null) }
+    // the field (text and cursor) and the results' scroll: kept here, as the search screen goes away while a result is open
+    val searchState = ai.antigem.ui.settings.search.rememberSettingsSearchState()
+    // a result opened from search: its page, and the page search was opened from (see SearchReturn)
+    var searchReturn by remember { mutableStateOf<SearchReturn?>(null) }
+    // Developer options (read once): their pages only while they are on
+    remember(context) { ai.antigem.data.debug.DeveloperOptions.init(context) }
+    val developerOn = ai.antigem.data.debug.DeveloperOptions.enabled
     // pages that can be opened now (an agent that is off has no pages)
     val searchAvailable: (SettingsSection) -> Boolean = { s ->
         when (s) {
@@ -452,13 +489,15 @@ fun SettingsDialog(
             SettingsSection.LOCAL -> ai.antigem.domain.model.AgentKind.LOCAL in enabledAgents
             SettingsSection.ANTIGRAVITY, SettingsSection.AGY_CLI, SettingsSection.AGY_CLOUD, SettingsSection.AGY_VOICE,
             SettingsSection.MCP, SettingsSection.SKILLS_PLUGINS, SettingsSection.COMMANDS -> ai.antigem.domain.model.AgentKind.AGY in enabledAgents
+            // Developer options and the pages in it only while they are on
+            SettingsSection.DEVELOPER, SettingsSection.DIAGNOSTICS, SettingsSection.DEV_LOGS, SettingsSection.DEV_RUNTIME -> developerOn
             else -> true
         }
     }
     // built off the main thread when Settings opens (a few ms), again for another language or other agents
     var searchIndex by remember { mutableStateOf<ai.antigem.ui.settings.search.SettingsSearchIndex?>(null) }
     val mcpNames = mcpServers.map { it.name }
-    LaunchedEffect(ai.antigem.i18n.LanguageManager.currentId, ai.antigem.i18n.LanguageManager.version, enabledAgents, mcpNames, claude, openCode, codex, dsh) {
+    LaunchedEffect(ai.antigem.i18n.LanguageManager.currentId, ai.antigem.i18n.LanguageManager.version, enabledAgents, mcpNames, claude, openCode, codex, dsh, developerOn) {
         searchIndex = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
             runCatching {
                 val search = ai.antigem.ui.settings.search.SettingsSearchData
@@ -505,21 +544,55 @@ fun SettingsDialog(
         )
     }
 
-    // Intercept system Back button
-    BackHandler(enabled = true) {
+    /** Search closes. After a result, the page search was opened from comes back as it was, not the result's page. */
+    fun closeSearch() {
+        searchReturn?.let { r ->
+            claudePage = r.claudePage
+            openCodePage = r.openCodePage
+            codexPage = r.codexPage
+            dshPage = r.dshPage
+            petEditId = r.petEditId
+            currentSection = r.from
+        }
+        searchReturn = null
+        searchOpen = false
+    }
+
+    /** Back: the system's, or the top bar's arrow. */
+    fun goBack() {
+        val r = searchReturn
         when {
-            searchOpen -> searchOpen = false
-            // a search result's page: back to the results
-            searchReturn == currentSection -> leave { searchReturn = null; searchOpen = true }
+            searchOpen -> closeSearch()
+            // a search result's page: back to the results (TalkBack goes back onto that result there)
+            r != null && r.page == currentSection -> leave {
+                searchReturn = r.copy(page = null)
+                ai.antigem.ui.settings.search.SettingsSearchNav.backToResults = true
+                searchOpen = true
+            }
+            // (a page opened from a result's page: Back walks to that page, then to the results; see the effect below)
             else -> leave {
-                searchReturn = null
                 if (currentSection != SettingsSection.MAIN) {
                     currentSection = currentSection.parent
                 } else {
+                    searchReturn = null
                     onDismiss()
                 }
             }
         }
+    }
+
+    // Intercept system Back button
+    BackHandler(enabled = true) { goBack() }
+
+    // a result's page left for a page Back doesn't lead from to it (a link to another part of Settings): the way back to
+    // the results ends there
+    LaunchedEffect(currentSection) {
+        val page = searchReturn?.page ?: return@LaunchedEffect
+        if (!currentSection.leadsBackTo(page)) searchReturn = null
+    }
+    // search opened anew on a result's page (its search button, not Back): a new search, from that page
+    LaunchedEffect(searchOpen) {
+        if (searchOpen && searchReturn?.page != null) searchReturn = null
     }
 
     val searchTalkBackOn = ai.antigem.ui.components.rememberTalkBackOn()
@@ -528,6 +601,8 @@ fun SettingsDialog(
     /** Opens a search result: its page (and sub-page), then the row scrolls into view and flashes. */
     fun openSearchResult(e: ai.antigem.ui.settings.search.SettingsIndexEntry) {
         leave {
+            // the page search was opened from, as it is now (the first result's; later results keep it)
+            val from = searchReturn ?: SearchReturn(null, currentSection, claudePage, openCodePage, codexPage, dshPage, petEditId)
             when (e.section) {
                 SettingsSection.CLAUDE_PAGE -> e.page?.let { p -> ai.antigem.ui.claude.ClaudeSettingsPage.entries.firstOrNull { it.name == p }?.let { claudePage = it } }
                 SettingsSection.OPENCODE_PAGE -> e.page?.let { p -> ai.antigem.ui.opencode.OpenCodeSettingsPage.entries.firstOrNull { it.name == p }?.let { openCodePage = it } }
@@ -539,12 +614,19 @@ fun SettingsDialog(
             val nav = ai.antigem.ui.settings.search.SettingsSearchNav
             val isPage = e.kind == ai.antigem.ui.settings.search.SettingsIndexEntry.Kind.PAGE
             nav.target = if (isPage) null else ai.antigem.ui.settings.search.SearchTarget(e.section, e.title, System.nanoTime())
-            // TalkBack: a page opened from search says its name (a row says its own once it is scrolled to)
-            @Suppress("DEPRECATION")
-            if (isPage && searchTalkBackOn) searchView.announceForAccessibility(e.title)
+            // TalkBack: a page opened from search puts TalkBack on its title once it is shown (it reads it out, and the next
+            // swipe goes into the page), or says its name if that can't be done; a row is focused once it is scrolled to
+            if (isPage && searchTalkBackOn) {
+                val pageTitle = e.title
+                searchView.postDelayed({
+                    val moved = ai.antigem.ui.components.moveTalkBackFocus(searchView, ai.antigem.ui.settings.search.SettingsSearchNav.PAGE_TITLE_MARK)
+                    @Suppress("DEPRECATION")
+                    if (!moved) searchView.announceForAccessibility(pageTitle)
+                }, 400)
+            }
             searchOpen = false
             currentSection = e.section
-            searchReturn = e.section
+            searchReturn = from.copy(page = e.section)
         }
     }
     // a target whose row never showed (a long list that only builds what is on screen) doesn't wait for ever
@@ -594,7 +676,11 @@ fun SettingsDialog(
                             fontWeight = FontWeight.Bold,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            overflow = TextOverflow.Ellipsis,
+                            // TalkBack only: a page opened from search puts TalkBack here
+                            modifier = if (ai.antigem.ui.components.LocalTalkBackOn.current) {
+                                Modifier.talkBackFocusMark(ai.antigem.ui.settings.search.SettingsSearchNav.PAGE_TITLE_MARK)
+                            } else Modifier
                         )
                         if (currentSection != SettingsSection.MAIN) {
                             Text(
@@ -609,18 +695,7 @@ fun SettingsDialog(
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = {
-                        if (searchReturn == currentSection) {
-                            leave { searchReturn = null; searchOpen = true }
-                        } else leave {
-                            searchReturn = null
-                            if (currentSection != SettingsSection.MAIN) {
-                                currentSection = currentSection.parent
-                            } else {
-                                onDismiss()
-                            }
-                        }
-                    }) {
+                    IconButton(onClick = { goBack() }) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = L.common.back,
@@ -658,7 +733,8 @@ fun SettingsDialog(
             AnimatedContent(
                 targetState = currentSection,
                 transitionSpec = {
-                    if (targetState != initialState.parent) {
+                    // back: to the page's parent, or further up (search closing onto the page it was opened from)
+                    if (!initialState.leadsBackTo(targetState)) {
                         (slideInHorizontally { width -> width } + fadeIn(animationSpec = tween(220)))
                             .togetherWith(slideOutHorizontally { width -> -width / 4 } + fadeOut(animationSpec = tween(180)))
                     } else {
@@ -1115,6 +1191,17 @@ fun SettingsDialog(
                         cardBg = cardBg,
                         cardBorder = cardBorder
                     )
+                    SettingsSection.DEVELOPER -> DeveloperOptionsScreen(
+                        cardBg = cardBg,
+                        cardBorder = cardBorder,
+                        hudOn = isFloatingDiagnosticsEnabled,
+                        onNavigate = { currentSection = it },
+                        // turned off: the page is gone, back to the main list
+                        onTurnedOff = { currentSection = SettingsSection.MAIN },
+                        onCloseSettings = onDismiss
+                    )
+                    SettingsSection.DEV_LOGS -> DeveloperLogScreen(cardBg = cardBg, cardBorder = cardBorder)
+                    SettingsSection.DEV_RUNTIME -> DeveloperRuntimeScreen(cardBg = cardBg, cardBorder = cardBorder)
                     SettingsSection.TROUBLESHOOT -> TroubleshootScreen(
                         cardBg = cardBg,
                         cardBorder = cardBorder,
@@ -1141,11 +1228,10 @@ fun SettingsDialog(
                     .windowInsetsPadding(WindowInsets.imeAnimationTarget)
             ) {
                 ai.antigem.ui.settings.search.SettingsSearchScreen(
-                    query = searchQuery,
-                    onQueryChange = { searchQuery = it },
+                    state = searchState,
                     index = searchIndex,
                     onOpen = { openSearchResult(it) },
-                    onClose = { searchOpen = false }
+                    onClose = { closeSearch() }
                 )
             }
         }
@@ -1339,9 +1425,7 @@ private fun MainSettingsMenu(
                 if (chrootRunsPhone()) rememberX11Row(onNavigate)
                 else row(SettingsSection.TERMUX_SUPPORT, Icons.Outlined.Cable, c.accentIndigo),
                 // Utilities only shows once it has something in it (its old items are rows of their own now)
-                if (utilityRows(onNavigate).isNotEmpty()) row(SettingsSection.UTILITIES, Icons.Outlined.Handyman, c.accentTeal) else null,
-                row(SettingsSection.DIAGNOSTICS, Icons.Outlined.Speed, c.success,
-                    if (isFloatingDiagnosticsEnabled) L.settings.dialog.hudOn else null, if (isFloatingDiagnosticsEnabled) QuotaGreen else null)
+                if (utilityRows(onNavigate).isNotEmpty()) row(SettingsSection.UTILITIES, Icons.Outlined.Handyman, c.accentTeal) else null
             ),
             listOfNotNull(
                 // backups are of the phone's own Linux environment, so only with it installed and not in server mode
@@ -1349,10 +1433,13 @@ private fun MainSettingsMenu(
                     row(SettingsSection.BACKUPS, Icons.Outlined.Backup, c.info) else null,
                 row(SettingsSection.DATA_PROTECTION, Icons.Outlined.Security, c.success)
             ),
-            listOf(
+            listOfNotNull(
                 row(SettingsSection.UPDATES, Icons.Outlined.SystemUpdateAlt, c.info),
                 row(SettingsSection.TROUBLESHOOT, Icons.Outlined.HealthAndSafety, c.warning),
-                row(SettingsSection.ABOUT, Icons.Outlined.Info, c.accentAlt, "v${BuildConfig.VERSION_NAME}")
+                row(SettingsSection.ABOUT, Icons.Outlined.Info, c.accentAlt, "v${BuildConfig.VERSION_NAME}"),
+                // unlocked in About (the version, 7 taps); Diagnostics & Performance is in it
+                if (ai.antigem.data.debug.DeveloperOptions.enabled) row(SettingsSection.DEVELOPER, Icons.Outlined.DeveloperMode, c.accentIndigo,
+                    if (isFloatingDiagnosticsEnabled) L.settings.dialog.hudOn else null, if (isFloatingDiagnosticsEnabled) QuotaGreen else null) else null
             )
         )
     )
@@ -9951,6 +10038,45 @@ private fun AboutSubScreen(
         )
     }
 
+    // Developer options: the version tapped 7 times (a toast counts down from the 3rd tap)
+    var versionTaps by remember { mutableStateOf(0) }
+    var lastVersionTap by remember { mutableStateOf(0L) }
+    val tapToast = remember { arrayOfNulls<android.widget.Toast>(1) }
+    fun toast(text: String) {
+        tapToast[0]?.cancel()
+        tapToast[0] = android.widget.Toast.makeText(context, text, android.widget.Toast.LENGTH_SHORT).also { it.show() }
+    }
+    fun onVersionTap() {
+        val options = ai.antigem.data.debug.DeveloperOptions
+        if (options.isOn(context)) {
+            toast(L.settings.developer.alreadyOn)
+            return
+        }
+        val now = android.os.SystemClock.uptimeMillis()
+        // a pause of a few seconds starts the count again
+        versionTaps = if (now - lastVersionTap > 3000) 1 else versionTaps + 1
+        lastVersionTap = now
+        val left = options.TAPS_TO_UNLOCK - versionTaps
+        when {
+            left <= 0 -> {
+                versionTaps = 0
+                coroutineScope.launch {
+                    val inspectorBack = options.unlock(context)
+                    toast(if (inspectorBack) "${L.settings.developer.unlocked}\n${L.settings.developer.inspectorBack}" else L.settings.developer.unlocked)
+                }
+            }
+            versionTaps >= 3 -> toast(L.settings.developer.tapsLeft(left))
+        }
+    }
+    // the easter egg: the icon tapped 5 times (it spins, gems rain, a message)
+    var iconTaps by remember { mutableStateOf(0) }
+    var lastIconTap by remember { mutableStateOf(0L) }
+    var eggOn by remember { mutableStateOf(false) }
+    // after the egg: the Gem Vault game, full screen
+    var vaultOpen by remember { mutableStateOf(false) }
+    val iconSpin = remember { androidx.compose.animation.core.Animatable(0f) }
+
+    Box(Modifier.fillMaxSize()) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -9975,7 +10101,25 @@ private fun AboutSubScreen(
                     contentDescription = "IDM",
                     modifier = Modifier
                         .size(64.dp)
+                        .graphicsLayer { rotationZ = iconSpin.value }
                         .clip(RoundedCornerShape(16.dp))
+                        // plain taps, not a button: the easter egg stays hidden (also from TalkBack)
+                        .pointerInput(Unit) {
+                            detectTapGestures {
+                                val now = android.os.SystemClock.uptimeMillis()
+                                iconTaps = if (now - lastIconTap > 1500) 1 else iconTaps + 1
+                                lastIconTap = now
+                                if (iconTaps >= 5 && !eggOn && !vaultOpen) {
+                                    iconTaps = 0
+                                    eggOn = true
+                                    coroutineScope.launch {
+                                        iconSpin.snapTo(0f)
+                                        iconSpin.animateTo(720f, androidx.compose.animation.core.tween(1100))
+                                        iconSpin.snapTo(0f)
+                                    }
+                                }
+                            }
+                        }
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
@@ -9993,6 +10137,9 @@ private fun AboutSubScreen(
                 Spacer(modifier = Modifier.height(10.dp))
                 val variantColor = QuotaGreen
                 Surface(
+                    onClick = { onVersionTap() },
+                    // 48dp to tap (the chip itself stays small)
+                    modifier = Modifier.minimumInteractiveComponentSize(),
                     shape = RoundedCornerShape(20.dp),
                     color = variantColor.copy(alpha = 0.12f),
                     border = BorderStroke(1.dp, variantColor.copy(alpha = 0.3f))
@@ -10583,5 +10730,9 @@ private fun AboutSubScreen(
                 }
             }
         }
+    }
+    // over the page while it plays; touches pass through to the page (only the message takes a tap)
+    if (eggOn) GemRainEasterEgg(onDone = { eggOn = false; vaultOpen = true })
+    if (vaultOpen) GemVaultGame(onClose = { vaultOpen = false })
     }
 }

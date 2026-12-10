@@ -47,7 +47,6 @@ object MemorySync {
     private val thinkingTag = Regex("<thinking>[\\s\\S]*?</thinking>", RegexOption.IGNORE_CASE)
     private val errorCard = Regex("<!--\\s*error[^>]*-->[\\s\\S]*?<!--\\s*/error\\s*-->")
     private val comment = Regex("<!--[\\s\\S]*?-->")
-    private val chatTitle = Regex("<chat_title>[\\s\\S]*?</chat_title>\\s*", RegexOption.IGNORE_CASE)
 
     @Synchronized
     fun start(viewModel: ChatViewModel) {
@@ -161,7 +160,6 @@ object MemorySync {
         s = thoughtTag.replace(s, "")
         s = thinkingTag.replace(s, "")
         s = comment.replace(s, "")
-        s = chatTitle.replace(s, "")
         return s.replace(Regex("[ \\t]+\\n"), "\n").replace(Regex("\\n{3,}"), "\n\n").trim()
     }
 }

@@ -19,6 +19,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.unit.dp
+import ai.antigem.ui.components.talkBackFocusMark
 import kotlinx.coroutines.delay
 
 /*
@@ -50,6 +51,15 @@ internal object SettingsSearchNav {
     fun consume(token: Long) {
         if (target?.token == token) target = null
     }
+
+    /** Set by Settings when Back on a result's page goes back to the results; the search screen reads it once. */
+    var backToResults = false
+
+    fun takeBackToResults(): Boolean = backToResults.also { backToResults = false }
+
+    /** TalkBack names (see talkBackFocusMark): the row a result opened, and a page's title in the top bar. */
+    const val TARGET_MARK = "settings-search-target"
+    const val PAGE_TITLE_MARK = "settings-page-title"
 }
 
 /** This row in the search index (read at build time) and the target of its search result. */
@@ -95,9 +105,13 @@ fun Modifier.searchTarget(section: SettingsSection, title: String): Modifier {
             // the row with some room above and below, close to the middle instead of at an edge
             val h = height[0]
             runCatching { requester.bringIntoView(Rect(0f, -h * 1.5f, 1f, h * 2.5f)) }
-            // TalkBack: the flash isn't seen, so the row's name is said (it is now in the middle of the screen)
-            @Suppress("DEPRECATION")
-            if (talkBackOn) view.announceForAccessibility(title)
+            // TalkBack: the flash isn't seen, so TalkBack is put on the row (it reads it out, and the next swipe goes on
+            // from there); if that can't be done, the row's name is said as before
+            if (talkBackOn) {
+                delay(60) // the scrolled page laid out first
+                @Suppress("DEPRECATION")
+                if (!ai.antigem.ui.components.moveTalkBackFocus(view, SettingsSearchNav.TARGET_MARK)) view.announceForAccessibility(title)
+            }
             repeat(2) {
                 flash.animateTo(1f, tween(220))
                 flash.animateTo(0f, tween(380))
@@ -106,6 +120,7 @@ fun Modifier.searchTarget(section: SettingsSection, title: String): Modifier {
         }
         this
             .bringIntoViewRequester(requester)
+            .then(if (talkBackOn) Modifier.talkBackFocusMark(SettingsSearchNav.TARGET_MARK) else Modifier)
             .drawWithContent {
                 height[0] = size.height
                 drawContent()

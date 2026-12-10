@@ -1178,6 +1178,11 @@ class MainActivity : ComponentActivity() {
                                     )
                                 }
 
+                                // Developer options → CPU & processes (nothing at all while it is off)
+                                if (ai.antigem.data.debug.PerfMeter.enabled) {
+                                    ai.antigem.ui.components.PerfMeterOverlay()
+                                }
+
                                 // Floating Network Inspector Bubble (In-app draggable bubble across all screens)
                                 if (isNetworkInspectorEnabled && isFloatingNetworkInspectorEnabled) {
                                     ai.antigem.ui.components.FloatingNetworkInspectorBubble(

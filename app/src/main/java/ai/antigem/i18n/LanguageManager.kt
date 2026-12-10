@@ -135,6 +135,9 @@ object LanguageManager {
     /** The current language is written right to left. */
     var isRtl by mutableStateOf(false)
         private set
+    /** Developer options → Pseudo-language: every text accented and longer (not saved: off after a restart). */
+    var pseudo by mutableStateOf(false)
+        private set
     /** Every language with its progress; filled by [refreshList] (off the main thread). */
     var languages by mutableStateOf<List<Info>>(emptyList())
         private set
@@ -337,6 +340,7 @@ object LanguageManager {
 
     /** Shows the app in [id] (English: [ENGLISH]); false when it can't be loaded. */
     fun apply(id: String): Boolean {
+        pseudo = false
         val ok = if (id == ENGLISH) {
             I18n.table = null
             I18n.pluralOf = { if (it == 1) I18n.ONE else I18n.OTHER }
@@ -366,6 +370,59 @@ object LanguageManager {
     }
 
     private class Table(val table: Array<Any?>, val code: String, val rtl: Boolean)
+
+    /**
+     * Developer options → Pseudo-language: every text of [L] shown accented, in brackets and about a third longer
+     * ("[Šéţţîñĝš ·····]"), so a text still in plain English is one that isn't in en.json yet, and a cut bracket is a
+     * layout too tight for longer languages. {placeholders} stay as they are. Off: the language picked before.
+     */
+    fun showPseudo(on: Boolean) {
+        if (on == pseudo) return
+        if (on) {
+            val src = source()
+            I18n.table = Array(L.COUNT) { i ->
+                when (val v = src.values.getOrNull(i)) {
+                    is Map<*, *> -> Array(I18n.PLURAL_FORMS.size) { f -> (v[I18n.PLURAL_FORMS[f]] as? String)?.let(::pseudoText) }
+                    is String -> pseudoText(v)
+                    else -> null
+                }
+            }
+            I18n.pluralOf = { if (it == 1) I18n.ONE else I18n.OTHER }
+            pseudo = true
+        } else {
+            pseudo = false
+            if (currentId == ENGLISH || !activate(currentId)) {
+                I18n.table = null
+                I18n.pluralOf = { if (it == 1) I18n.ONE else I18n.OTHER }
+            }
+        }
+        refreshNow()
+    }
+
+    private const val PSEUDO_FROM = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
+    private const val PSEUDO_TO = "åƀçđéƒĝĥîĵķłɱñöþǫŕšţûṽŵẋýžÅƁÇĐÉƑĜĤÎĴĶŁṀÑÖÞǪŔŠŢÛṼŴẊÝŽ"
+
+    private fun pseudoText(text: String): String {
+        if (text.isEmpty()) return text
+        val out = StringBuilder(text.length * 3 / 2 + 4).append('[')
+        var inPlaceholder = false
+        var letters = 0
+        for (c in text) {
+            when {
+                c == '{' -> { inPlaceholder = true; out.append(c) }
+                c == '}' -> { inPlaceholder = false; out.append(c) }
+                inPlaceholder -> out.append(c)
+                else -> {
+                    val k = PSEUDO_FROM.indexOf(c)
+                    if (k >= 0) { out.append(PSEUDO_TO[k]); letters++ } else out.append(c)
+                }
+            }
+        }
+        // about a third longer, like German or Finnish
+        val pad = (letters + 2) / 3
+        if (pad > 0) out.append(' ').append("·".repeat(pad))
+        return out.append(']').toString()
+    }
 
     private fun buildTable(lang: Language, src: Source): Array<Any?> {
         check(src.keys.size == L.COUNT) { "en.json has ${src.keys.size} texts, the app ${L.COUNT}" }
@@ -556,6 +613,7 @@ object LanguageManager {
         )
         save(updated)
         if (currentId == id) {
+            pseudo = false
             I18n.table = buildTable(updated, src)
             I18n.pluralOf = pluralRule(updated.code)
             isRtl = updated.rtl

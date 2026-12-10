@@ -23,7 +23,12 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.SemanticsPropertyKey
+import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
@@ -170,6 +175,59 @@ fun rememberTalkBackOn(): Boolean {
  * app instead of one per item; elsewhere (other activities) it stays false, so nothing changes there.
  */
 val LocalTalkBackOn = compositionLocalOf { false }
+
+/** The name [talkBackFocusMark] gives a node, for [moveTalkBackFocus] to find it by. */
+private val TalkBackFocusMarkKey = SemanticsPropertyKey<String>("AntigemTalkBackFocusMark")
+private var SemanticsPropertyReceiver.focusMark by TalkBackFocusMarkKey
+
+/**
+ * Names this node for [moveTalkBackFocus]. Semantics only: nothing is drawn differently and touch is untouched; add it
+ * only while TalkBack is on (`if (talkBackOn) Modifier.talkBackFocusMark(…) else Modifier`) so it isn't there otherwise.
+ */
+fun Modifier.talkBackFocusMark(mark: String): Modifier = semantics { focusMark = mark }
+
+/**
+ * Puts TalkBack on the node named [mark] by [talkBackFocusMark] (or on the item it is part of: the row TalkBack reads as
+ * one; for a wrapper around a row, the first item inside it), and TalkBack reads it out. For when what TalkBack was on
+ * goes away: a search result that opened its page, a button that hides itself once pressed. Call it on the main thread,
+ * once that node is on screen. False when TalkBack is off or the node isn't there: say something instead then.
+ */
+fun moveTalkBackFocus(view: android.view.View, mark: String): Boolean {
+    val owner = (view as? androidx.compose.ui.node.RootForTest)?.semanticsOwner ?: return false
+    return try {
+        val target = findMarked(owner.unmergedRootSemanticsNode, mark)?.let { talkBackItemFor(it) }
+        target != null && !target.isRoot && view.accessibilityNodeProvider?.performAction(
+            target.id, android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null
+        ) == true
+    } catch (e: Exception) {
+        false
+    }
+}
+
+private fun findMarked(node: SemanticsNode, mark: String): SemanticsNode? {
+    if (node.config.getOrNull(TalkBackFocusMarkKey) == mark) return node
+    for (child in node.children) findMarked(child, mark)?.let { return it }
+    return null
+}
+
+/** What TalkBack stops on for [marked]: the closest node that reads its insides as one item, else the first one inside. */
+private fun talkBackItemFor(marked: SemanticsNode): SemanticsNode? {
+    var n: SemanticsNode? = marked
+    while (n != null) {
+        if (n.config.isMergingSemanticsOfDescendants) return n
+        n = n.parent
+    }
+    return firstItemIn(marked)
+}
+
+private fun firstItemIn(node: SemanticsNode): SemanticsNode? {
+    val c = node.config
+    if (c.isMergingSemanticsOfDescendants || c.contains(SemanticsProperties.Text) ||
+        c.contains(SemanticsProperties.EditableText) || c.contains(SemanticsProperties.ContentDescription)
+    ) return node
+    for (child in node.children) firstItemIn(child)?.let { return it }
+    return null
+}
 
 /**
  * At least 48 × 48dp while [talkBackOn]; nothing changes otherwise. Put it BEFORE size() / height() in the chain

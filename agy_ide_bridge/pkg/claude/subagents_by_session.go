@@ -40,6 +40,8 @@ type SubagentSummary struct {
 	CreatedAt     int64  `json:"created_at"`
 	UpdatedAt     int64  `json:"updated_at"`
 	SizeBytes     int64  `json:"size_bytes"`
+	// Title is the name the user gave it (POST /sessions/agent-<id>/title), "" = none
+	Title string `json:"title,omitempty"`
 }
 
 type cachedSubagentMeta struct {
@@ -181,7 +183,14 @@ func (m *Manager) Subagents(id string) []SubagentSummary {
 	if t == "" {
 		return nil
 	}
-	return subagentSummaries(t)
+	out := subagentSummaries(t)
+	if len(out) > 0 {
+		titles := m.subagentTitles()
+		for i := range out {
+			out[i].Title = titles[subagentPrefix+out[i].AgentID]
+		}
+	}
+	return out
 }
 
 // SubagentHistory returns a subagent's transcript entries (user / assistant / system) in file order, starting at

@@ -5401,6 +5401,10 @@
     "settings.agentSkills.addSkillsFromGithub": "Add skills from GitHub",
     "settings.agentSkills.skillsHub": "Skills Hub",
     "settings.agentSkills.skillsHubHint": "One-tap skills from the official Anthropic skills repository (anthropics/skills). A skill downloads only when you add it.",
+    "settings.agentSkills.starterPack": "Starter pack",
+    "settings.agentSkills.starterPackHint": "Frontend Design, Webapp Testing, PDF, Word Documents, Spreadsheets and Presentations in one tap. Only the ones you do not have yet are added.",
+    "settings.agentSkills.pluginsCatalog": "Plugins catalog",
+    "settings.agentSkills.pluginsCatalogHint": "Curated plugin repositories. On Antigravity they install directly; on Claude Code and Codex, Find checks the repository and points you to the Plugins page.",
     "settings.agentSkills.ownerRepoOrGithubComLink": "owner/repo or github.com link",
     "settings.agentSkills.find": "Find",
     "settings.agentSkills.lookingForSkillsInTheRepository": "Looking for skills in the repository…",
@@ -11309,7 +11313,15 @@
     },
     "settings.dialog.appTextSize": "App text size",
     "settings.dialog.chatTextSize": "Chat text size",
-    "settings.dialog.thisSavesOnlyTheLinuxSide": "This saves only the Linux side: installed packages and your home folder (projects, agents' chats and settings, Teams). It doesn't save the app's own data: Notes (export them in Notes), Private Space (it has its own backup), app settings and on-device chats."
+    "settings.dialog.thisSavesOnlyTheLinuxSide": "This saves only the Linux side: installed packages and your home folder (projects, agents' chats and settings, Teams). It doesn't save the app's own data: Notes (export them in Notes), Private Space (it has its own backup), app settings and on-device chats.",
+    "lily.title": "Lily",
+    "lily.subtitle": "Chat with Lily, a friendly assistant. No sign-in or key needed.",
+    "lily.greeting": "নমস্কার! I am Lily. Ask me anything.",
+    "lily.messageHint": "Message Lily…",
+    "lily.thinking": "Lily is thinking…",
+    "lily.clearChat": "Clear Lily chat",
+    "lily.clearChatHint": "Remove the messages on the Lily page and start again.",
+    "lily.error": "Sorry, Lily could not reply. Check your connection and try again."
   },
   "notes": {
     "settings.language.aiOff": "Segmented button: the agent picks its reply language",

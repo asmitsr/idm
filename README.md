@@ -10,6 +10,7 @@ IDM puts real AI coding agents, a full Linux terminal, a code editor and an agen
 - **Claude Code** — Anthropic's coding agent
 - **OpenCode** — open-source agent with bring-your-own-model support
 - **Codex** — OpenAI's coding agent
+- **Gemini CLI** — Google's coding agent (needs your own Gemini API key)
 - **DeepSeek Harness**
 
 ## What makes this build different
@@ -17,9 +18,11 @@ IDM puts real AI coding agents, a full Linux terminal, a code editor and an agen
 This project is being actively developed to go beyond the original:
 
 - **FreeModel preset** — run agents on free OpenAI-compatible models, so a finished quota never stops your work
-- **Gemini CLI agent** — an extra official, free agent in the list
-- **Lily** — a personal AI assistant built into the app
+- **Gemini CLI agent** — an extra official agent in the list (bring your own API key)
+- **Lily** — a personal AI assistant built into the app (Settings → Lily)
 - **Skills & Plugins Hub** — browse a curated catalog and add the skill or plugin you need in one tap; anything from GitHub can be added manually too
+- **Bangla voice prompt** — dictate prompts in Bengali from the composer
+- **One-tap APK builder** — build a debug APK of your open Android project from Settings
 - **Bengali UI option** — English stays primary; Bengali is there for those who want it
 
 ## Privacy
@@ -28,7 +31,7 @@ IDM has no analytics or tracking and sends nothing about you or how you use it.
 
 ## Status
 
-In active development. Debug builds run on GitHub Actions for every change.
+v1 scope in active development. Debug builds run on GitHub Actions for every change.
 
 ## Build
 

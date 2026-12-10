@@ -104,7 +104,26 @@ private val SKILLS_HUB_CATALOG = listOf(
     CatalogSkill("pdf", "PDF", "Read, create, merge, split and fill PDF files.", "skills/pdf"),
     CatalogSkill("docx", "Word Documents", "Create and edit Word documents and templates.", "skills/docx"),
     CatalogSkill("xlsx", "Spreadsheets", "Create and edit spreadsheets and CSV files.", "skills/xlsx"),
-    CatalogSkill("mcp-builder", "MCP Builder", "Build MCP servers for external APIs and services.", "skills/mcp-builder")
+    CatalogSkill("mcp-builder", "MCP Builder", "Build MCP servers for external APIs and services.", "skills/mcp-builder"),
+    CatalogSkill("pptx", "Presentations", "Create and edit slide decks and presentation files.", "skills/pptx"),
+    CatalogSkill("skill-creator", "Skill Creator", "Write, test and improve your own agent skills.", "skills/skill-creator"),
+    CatalogSkill("web-artifacts-builder", "Web Artifacts Builder", "Build rich multi-component web artifacts and pages.", "skills/web-artifacts-builder"),
+    CatalogSkill("canvas-design", "Canvas Design", "Design posters and visual artwork as images or PDF.", "skills/canvas-design"),
+    CatalogSkill("theme-factory", "Theme Factory", "Apply ready-made colour and font themes to artifacts.", "skills/theme-factory"),
+    CatalogSkill("brand-guidelines", "Brand Guidelines", "Apply a brand's colours and typography consistently.", "skills/brand-guidelines"),
+    CatalogSkill("doc-coauthoring", "Doc Co-authoring", "Draft proposals, specs and decision documents together.", "skills/doc-coauthoring"),
+    CatalogSkill("algorithmic-art", "Algorithmic Art", "Create generative art with code and seeded randomness.", "skills/algorithmic-art")
+)
+
+/** Starter pack: a curated one-tap subset of the catalog. Nothing is bundled; each skill downloads on add. */
+private val SKILLS_HUB_STARTER_IDS = listOf("frontend-design", "webapp-testing", "pdf", "docx", "xlsx", "pptx")
+
+/** One curated Plugins catalog entry: a verified public plugin or marketplace repository. */
+private data class CatalogPlugin(val id: String, val name: String, val description: String, val repo: String)
+
+private val PLUGINS_CATALOG = listOf(
+    CatalogPlugin("anthropic-skills-marketplace", "Anthropic Skills Marketplace", "Official Anthropic skills packaged as installable plugins.", "anthropics/skills"),
+    CatalogPlugin("superpowers", "Superpowers", "A development-methodology plugin: planning, testing and review workflows.", "obra/superpowers")
 )
 
 /**
@@ -131,6 +150,7 @@ fun AgentSkillsPanel(agent: AgentKind, accent: Color, onChanged: () -> Unit = {}
     val picked = remember { mutableStateMapOf<String, Boolean>() } // repository path → add it
     var installing by remember { mutableStateOf(false) }
     var installingCatalog by remember { mutableStateOf<String?>(null) }
+    var installingPlugin by remember { mutableStateOf<String?>(null) }
 
     suspend fun reload() {
         loading = true
@@ -156,8 +176,8 @@ fun AgentSkillsPanel(agent: AgentKind, accent: Color, onChanged: () -> Unit = {}
         }
     }
 
-    fun find() {
-        val text = source.trim()
+    fun find(input: String = source) {
+        val text = input.trim()
         if (text.isBlank() || inspecting) return
         inspecting = true
         found = null
@@ -196,10 +216,66 @@ fun AgentSkillsPanel(agent: AgentKind, accent: Color, onChanged: () -> Unit = {}
         }
     }
 
+    fun addStarterPack() {
+        if (installing || installingCatalog != null) return
+        val missing = SKILLS_HUB_CATALOG.filter { it.id in SKILLS_HUB_STARTER_IDS && skills?.any { s -> s.id == it.id } != true }
+        if (missing.isEmpty()) return
+        installingCatalog = "starter-pack"
+        scope.launch {
+            AgentSkillsClient.install(agent, "anthropics/skills", missing.map { it.path }, replace = false)
+                .onSuccess {
+                    toast(L.settings.agentSkills.addedSkills(missing.size) + L.settings.agentSkills.startANewChatToUseThem)
+                    reload()
+                    onChanged()
+                }
+                .onFailure { toast(it.message ?: L.settings.agentSkills.couldNotAddTheSkills, ok = false) }
+            installingCatalog = null
+        }
+    }
+
+    // Antigravity installs a catalog plugin directly with agy's own installer; Claude/Codex go through the
+    // manual inspect flow below, which points at their Plugins page. Other agents have no plugin flow here.
+    fun addCatalogPlugin(entry: CatalogPlugin) {
+        if (agent != AgentKind.AGY) {
+            source = entry.repo
+            find(entry.repo)
+            return
+        }
+        if (installingPlugin != null) return
+        installingPlugin = entry.id
+        scope.launch {
+            AgentSkillsClient.installAgyPlugin(entry.repo)
+                .onSuccess {
+                    toast(L.settings.agentSkills.pluginInstalledStartANewChat)
+                    reload()
+                    onChanged()
+                }
+                .onFailure { toast(it.message ?: L.settings.agentSkills.agyCouldNotInstallIt, ok = false) }
+            installingPlugin = null
+        }
+    }
+
     // ---- Skills Hub: curated one-tap catalog
     ClaudeCard {
         PanelTitle(L.settings.agentSkills.skillsHub)
         PanelHint(L.settings.agentSkills.skillsHubHint)
+        val starterInstalled = SKILLS_HUB_STARTER_IDS.all { id -> skills?.any { it.id == id } == true }
+        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 6.dp)) {
+            Column(Modifier.weight(1f)) {
+                Text(L.settings.agentSkills.starterPack, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                Text(L.settings.agentSkills.starterPackHint, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
+            }
+            Spacer(Modifier.width(8.dp))
+            Button(
+                onClick = { addStarterPack() },
+                enabled = !starterInstalled && !installing && installingCatalog == null,
+                colors = ButtonDefaults.buttonColors(containerColor = accent)
+            ) {
+                if (installingCatalog == "starter-pack") {
+                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
+                } else Text(if (starterInstalled) L.common.installed else L.common.add)
+            }
+        }
         SKILLS_HUB_CATALOG.forEach { entry ->
             val installed = skills?.any { it.id == entry.id } == true
             HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
@@ -219,6 +295,35 @@ fun AgentSkillsPanel(agent: AgentKind, accent: Color, onChanged: () -> Unit = {}
                     if (installingCatalog == entry.id) {
                         CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
                     } else Text(if (installed) L.common.installed else L.common.add)
+                }
+            }
+        }
+    }
+
+    // ---- Plugins catalog: direct install on Antigravity, manual inspect flow on Claude/Codex
+    if (agent == AgentKind.AGY || agent == AgentKind.CLAUDE || agent == AgentKind.CODEX) {
+        ClaudeCard {
+            PanelTitle(L.settings.agentSkills.pluginsCatalog)
+            PanelHint(L.settings.agentSkills.pluginsCatalogHint)
+            PLUGINS_CATALOG.forEach { entry ->
+                HorizontalDivider(Modifier.padding(vertical = 4.dp), color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f).padding(vertical = 6.dp)) {
+                        Text(entry.name, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        Text(entry.description, fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f))
+                        Text(entry.repo, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f))
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Button(
+                        onClick = { addCatalogPlugin(entry) },
+                        enabled = installingPlugin == null && !inspecting,
+                        colors = ButtonDefaults.buttonColors(containerColor = accent)
+                    ) {
+                        if (installingPlugin == entry.id) {
+                            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Color.White)
+                        } else Text(if (agent == AgentKind.AGY) L.common.install else L.settings.agentSkills.find)
+                    }
                 }
             }
         }

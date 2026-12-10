@@ -201,14 +201,17 @@ android {
     val releaseStoreFile = file(signingValue("IDM_KEYSTORE_PATH", "storeFile") ?: "release.jks")
     val releaseStorePassword = signingValue("IDM_KEYSTORE_PASSWORD", "storePassword")
     val releaseKeyPassword = signingValue("IDM_KEY_PASSWORD", "keyPassword")
-    signingConfigs {
-        create("release") {
-            storeFile = releaseStoreFile
-            // Only set a password that exists: assigning null here breaks configuration of every
-            // build (debug included) when the release secrets are absent.
-            releaseStorePassword?.let { storePassword = it }
-            keyAlias = signingValue("IDM_KEY_ALIAS", "keyAlias") ?: "idm"
-            releaseKeyPassword?.let { keyPassword = it }
+    // Only create the release signing config when the owner's secrets exist: an incomplete
+    // signing config fails configuration of every build (debug included).
+    val hasReleaseSigning = releaseStoreFile.isFile && releaseStorePassword != null && releaseKeyPassword != null
+    if (hasReleaseSigning) {
+        signingConfigs {
+            create("release") {
+                storeFile = releaseStoreFile
+                storePassword = releaseStorePassword
+                keyAlias = signingValue("IDM_KEY_ALIAS", "keyAlias") ?: "idm"
+                keyPassword = releaseKeyPassword
+            }
         }
     }
     // A release build without the owner's signing secrets fails clearly here instead of
@@ -257,7 +260,7 @@ android {
             buildConfigField("boolean", "HAS_CHROOT", "${hasChroot("release")}")
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("release")
+            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

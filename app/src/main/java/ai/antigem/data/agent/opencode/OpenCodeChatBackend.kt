@@ -172,6 +172,8 @@ class OpenCodeChatBackend(
 
     /** About how many chars of a chat's newest messages are loaded (absent: [PAGE_CHARS]); [loadOlder] raises it. */
     private val charsWanted = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    /** About how many chars the last full load of a chat brought: [loadOlder] wants more than that (as Codex). */
+    private val charsLoaded = java.util.concurrent.ConcurrentHashMap<String, Int>()
     @Volatile private var loadingOlder = false
 
     override fun trimToNewest() {
@@ -182,6 +184,7 @@ class OpenCodeChatBackend(
             try {
                 if (attachedId != id || transcript.isTurnActive) return@launch
                 charsWanted.remove(id)
+                charsLoaded.remove(id)
                 reload(id)
             } finally {
                 loadingOlder = false
@@ -216,7 +219,7 @@ class OpenCodeChatBackend(
         backendScope.launch(worker) {
             try {
                 if (attachedId != id) return@launch
-                charsWanted[id] = (charsWanted[id] ?: PAGE_CHARS) + PAGE_CHARS
+                charsWanted[id] = maxOf((charsWanted[id] ?: PAGE_CHARS) + PAGE_CHARS, (charsLoaded[id] ?: 0) + PAGE_CHARS)
                 reload(id)
             } finally {
                 loadingOlder = false
@@ -659,6 +662,7 @@ class OpenCodeChatBackend(
         _messages.value = emptyList()
         // opened again: its newest messages only, as on a first open
         charsWanted.remove(id)
+        charsLoaded.remove(id)
         backendScope.launch(worker) {
             attachedId = id
             transcript.reset(id)
@@ -721,6 +725,7 @@ class OpenCodeChatBackend(
             res = client.getSized("/session/$id/message?limit=$step&cursor=${java.net.URLEncoder.encode(next, "UTF-8")}$previewParam")
         }
         // older messages are left: the loaded part starts at a prompt (a reply is never shown half loaded; newest first)
+        if (!merge) charsLoaded[id] = size
         if (olderLeft && !merge) {
             val oldestPrompt = items.indexOfLast { it.str("type") == "user" }
             if (oldestPrompt > 0) while (items.size > oldestPrompt + 1) items.removeAt(items.lastIndex)

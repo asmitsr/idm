@@ -233,6 +233,12 @@ class CodexChatBackend(
 
     /** About how many chars of a chat's newest turns are loaded (absent: [PAGE_CHARS]); [loadOlder] raises it. */
     private val charsWanted = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    /**
+     * About how many chars the last full load of a chat brought: [loadOlder] wants more than that. A target grown by a
+     * fixed step from the start never got past a newest turn bigger than it (the first request alone passed the target
+     * every time, so no older page was ever asked for).
+     */
+    private val charsLoaded = java.util.concurrent.ConcurrentHashMap<String, Int>()
     @Volatile private var loadingOlder = false
 
     override fun trimToNewest() {
@@ -243,6 +249,7 @@ class CodexChatBackend(
             try {
                 if (attachedId != id || transcript.isTurnActive) return@launch
                 charsWanted.remove(id)
+                charsLoaded.remove(id)
                 reload(id)
             } finally {
                 loadingOlder = false
@@ -289,7 +296,7 @@ class CodexChatBackend(
         backendScope.launch(worker) {
             try {
                 if (attachedId != id) return@launch
-                charsWanted[id] = (charsWanted[id] ?: PAGE_CHARS) + PAGE_CHARS
+                charsWanted[id] = maxOf((charsWanted[id] ?: PAGE_CHARS) + PAGE_CHARS, (charsLoaded[id] ?: 0) + PAGE_CHARS)
                 reload(id)
             } finally {
                 loadingOlder = false
@@ -820,6 +827,7 @@ class CodexChatBackend(
         wantedId = id
         // opened again: its newest turns only, as on a first open
         charsWanted.remove(id)
+        charsLoaded.remove(id)
         _conversationError.value = null
         _isLoadingConversation.value = true
         _pendingApprovals.value = emptyList()
@@ -892,6 +900,7 @@ class CodexChatBackend(
             pages++
         } while (cursor != null && size < wanted)
         if (attachedId != id) return
+        if (!merge) charsLoaded[id] = size
         val active = read.o("status").str("type") == "active"
         // a turn started while this was loading: the snapshot is older than what is on screen, its end reloads again
         if (!active && transcript.isTurnActive && turnStartedAt > reloadStartedAt) return

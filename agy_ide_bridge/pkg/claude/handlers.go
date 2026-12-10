@@ -494,7 +494,9 @@ func (m *Manager) writeHistory(w http.ResponseWriter, id string, plan *historyPl
 	}
 	bw.WriteString(`],"success":true`)
 	if paged {
-		fmt.Fprintf(bw, `,"has_more":%t,"first_off":%d`, plan.hasMore, plan.firstOff())
+		// page_bytes + prev_turn_bytes: what a request for one more page asks for (a turn bigger than a page budget
+		// never fitted a budget grown by a fixed step: a 12 MB reply kept the turn before it out for good)
+		fmt.Fprintf(bw, `,"has_more":%t,"first_off":%d,"page_bytes":%d,"prev_turn_bytes":%d`, plan.hasMore, plan.firstOff(), plan.pageBytes, plan.prevTurnBytes)
 	}
 	if t := m.FindTranscript(id); t != "" {
 		if fi, err := os.Stat(t); err == nil {

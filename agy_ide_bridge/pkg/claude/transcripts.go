@@ -334,6 +334,9 @@ type historyPlan struct {
 	prompts []int
 	// hasMore: tail left older entries out
 	hasMore bool
+	// pageBytes: the bytes of the page tail kept; prevTurnBytes: of the turn right before it (with the chat's start
+	// when that turn is the first): a request for one more page asks for at least their sum
+	pageBytes, prevTurnBytes int64
 }
 
 // tail keeps the newest whole turns of the plan whose lines take up to maxBytes (at least the newest turn), from the
@@ -373,6 +376,26 @@ func (p *historyPlan) tail(maxBytes, beforeOff int64) {
 		start = 0
 	}
 	p.hasMore = start > 0
+	p.pageBytes, p.prevTurnBytes = 0, 0
+	for _, l := range p.lines[start:end] {
+		p.pageBytes += l.n
+	}
+	if start > 0 {
+		prev := 0
+		for k := len(p.prompts) - 1; k >= 0; k-- {
+			if p.prompts[k] < start {
+				prev = p.prompts[k]
+				break
+			}
+		}
+		// the first turn comes with what is before it (see above)
+		if len(p.prompts) > 0 && prev == p.prompts[0] {
+			prev = 0
+		}
+		for _, l := range p.lines[prev:start] {
+			p.prevTurnBytes += l.n
+		}
+	}
 	p.lines = p.lines[start:end]
 }
 

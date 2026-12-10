@@ -490,6 +490,18 @@ class ClaudeChatBackend(
     private val olderNotLoaded: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     /** Bytes of a chat's newest turns loaded (absent: [PAGE_BYTES]); [loadOlder] raises it. */
     private val historyBytes = java.util.concurrent.ConcurrentHashMap<String, Long>()
+    /**
+     * The budget that brings at least one more turn than the loaded page: its bytes plus the turn before it (at least
+     * [PAGE_BYTES] more). A budget grown by a fixed step from the start never reached past a turn bigger than the page
+     * (a 12 MB reply kept the 1 MB turn before it out for ~27 requests, each sending the 12 MB turn again).
+     */
+    private val nextPageBytes = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+    /** Notes what the next older page asks for (see [nextPageBytes]); nothing from a bridge without the sizes. */
+    private fun notePage(id: String, h: ClaudeHistoryResponse) {
+        if (h.has_more && h.page_bytes > 0) nextPageBytes[id] = h.page_bytes + maxOf(PAGE_BYTES, h.prev_turn_bytes)
+        else nextPageBytes.remove(id)
+    }
     @Volatile private var loadingOlder = false
 
     override fun hasOlderHistory(id: String): Boolean = id in olderNotLoaded
@@ -521,7 +533,7 @@ class ClaudeChatBackend(
     override fun loadOlder() {
         val id = store.currentConversation.value?.id ?: return
         if (id !in olderNotLoaded) return
-        rereadPage(id, (historyBytes[id] ?: PAGE_BYTES) + PAGE_BYTES)
+        rereadPage(id, maxOf((historyBytes[id] ?: PAGE_BYTES) + PAGE_BYTES, nextPageBytes[id] ?: 0L))
     }
 
     override fun trimToNewest() {
@@ -544,6 +556,7 @@ class ClaudeChatBackend(
                 h.entries.forEach { transcript.applyHistory(it) }
                 transcript.finishHistory()
                 if (h.has_more) olderNotLoaded.add(id) else olderNotLoaded.remove(id)
+                notePage(id, h)
                 emitNow()
             } finally {
                 loadingOlder = false
@@ -1395,6 +1408,7 @@ class ClaudeChatBackend(
             h.entries.forEach { transcript.applyHistory(it) }
             transcript.finishHistory()
             if (h.has_more) olderNotLoaded.add(id) else olderNotLoaded.remove(id)
+            notePage(id, h)
             ai.antigem.ui.chat.ChatPerf.mark("history applied", "entries=${h.entries.size} live=${h.state.live} more=${h.has_more}", id)
             lastSeq = h.state.buffer_start_seq - 1
             processLive = h.state.live

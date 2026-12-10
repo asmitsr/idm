@@ -49,6 +49,8 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import kotlin.math.max
 import kotlin.math.roundToInt
+import androidx.compose.foundation.selection.toggleable
+import ai.antigem.ui.components.mergedIntoRow
 
 /**
  * Settings → Themes: what shows behind the chat and the sidebar. The theme's own wallpaper (themes that have one),
@@ -175,7 +177,8 @@ fun ChatWallpaperCard(cardBg: Color) {
                         )
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(8.dp))
-                        .clickable(role = Role.Switch) { ChatWallpaper.changeSoften(!ChatWallpaper.soften) }
+                        // one TalkBack item with its on/off state (same tap and ripple as before)
+                        .toggleable(value = ChatWallpaper.soften, role = Role.Switch) { ChatWallpaper.changeSoften(it) }
                         .padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -186,7 +189,8 @@ fun ChatWallpaperCard(cardBg: Color) {
                     Switch(
                         checked = ChatWallpaper.soften,
                         onCheckedChange = { ChatWallpaper.changeSoften(it) },
-                        colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = ClaudeTerracotta)
+                        colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = ClaudeTerracotta),
+                        modifier = Modifier.mergedIntoRow()
                     )
                 }
             }

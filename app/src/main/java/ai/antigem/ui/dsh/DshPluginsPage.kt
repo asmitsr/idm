@@ -87,6 +87,11 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import ai.antigem.ui.components.mergedIntoRow
 
 // Settings → DeepSeek Harness → Plugins. dsh's own plugin manager (pnpm installs into AntiGem's dsh profile, bundle and
 // plugin switches) through the bridge's /api/dsh/plugins routes. There is no hot reload: a change applies when dsh
@@ -1125,7 +1130,9 @@ private fun DpBundleCard(
                     checked = b.enabled, onCheckedChange = onToggle,
                     // with a load error (e.g. not for this device) it can only be switched off
                     enabled = b.enabled || b.errorCode == null,
-                    colors = SwitchDefaults.colors(checkedTrackColor = DshAccent)
+                    colors = SwitchDefaults.colors(checkedTrackColor = DshAccent),
+                    // TalkBack: which one this turns on or off
+                    modifier = Modifier.semantics { contentDescription = b.title }
                 )
                 b.readOnlyReason != null -> Switch(checked = b.enabled, onCheckedChange = null, enabled = false)
                 else -> {}
@@ -1181,7 +1188,9 @@ private fun DpBundleCard(
                             checked = entry.enabled,
                             onCheckedChange = { on -> onTogglePlugin(r, id, on) },
                             enabled = entry.readOnlyReason == null,
-                            colors = SwitchDefaults.colors(checkedTrackColor = DshAccent)
+                            colors = SwitchDefaults.colors(checkedTrackColor = DshAccent),
+                            // TalkBack: which one this turns on or off
+                            modifier = Modifier.semantics { contentDescription = r.title }
                         )
                     }
                 }
@@ -1206,12 +1215,13 @@ private fun DpVersionDialog(pick: DpVersionPick, onDismiss: () -> Unit, onUpdate
                 pick.installed?.let { installed -> DpHint(L.dsh.plugins.installedInstalled(installed)) }
                 pick.versions.forEach { v ->
                     Row(
-                        Modifier.fillMaxWidth().clickable(enabled = v.usable) { chosen = v.version }.padding(vertical = 2.dp),
+                        Modifier.fillMaxWidth().selectable(selected = chosen == v.version, enabled = v.usable, role = Role.RadioButton) { chosen = v.version }.padding(vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         RadioButton(
                             selected = chosen == v.version, onClick = { chosen = v.version }, enabled = v.usable,
-                            colors = RadioButtonDefaults.colors(selectedColor = DshAccent)
+                            colors = RadioButtonDefaults.colors(selectedColor = DshAccent),
+                            modifier = Modifier.mergedIntoRow()
                         )
                         Column(Modifier.weight(1f)) {
                             Text(v.version, fontSize = 13.sp, fontWeight = FontWeight.Medium)

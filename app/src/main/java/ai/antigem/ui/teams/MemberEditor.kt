@@ -51,6 +51,8 @@ import ai.antigem.domain.model.AgentKind
 import ai.antigem.ui.chat.ChatViewModel
 import ai.antigem.ui.components.pet.PetKind
 import ai.antigem.i18n.L
+import ai.antigem.ui.components.mergedIntoRow
+import ai.antigem.ui.components.toggleRowSemantics
 
 /** Roles to start from: the soul text they suggest (the user can rewrite it). */
 private val ROLES = listOf(
@@ -156,13 +158,13 @@ fun MemberEditor(vm: ChatViewModel, memberId: String?, onDone: (createdId: Strin
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
             ModelPicker(vm, agent, L.teams.memberEditor.modelForChats, model, effort, { model = it; effort = "" }, { effort = it })
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().toggleRowSemantics(separateWork, { separateWork = it }).padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(L.teams.memberEditor.aDifferentModelForTasks, style = MaterialTheme.typography.bodyMedium)
                     Text(L.teams.memberEditor.talkFastWorkDeepAQuick, style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Switch(checked = separateWork, onCheckedChange = { separateWork = it })
+                Switch(checked = separateWork, onCheckedChange = { separateWork = it }, modifier = Modifier.mergedIntoRow())
             }
             if (separateWork) ModelPicker(vm, agent, L.teams.memberEditor.modelForTasks, workModel, workEffort, { workModel = it; workEffort = "" }, { workEffort = it })
             Label(L.teams.memberEditor.personalitySoul)

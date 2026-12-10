@@ -55,8 +55,6 @@ import ai.antigem.ui.components.ChatToastType
 import ai.antigem.i18n.L
 import ai.antigem.ui.components.mergedIntoRow
 import ai.antigem.ui.components.toggleRowSemantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import java.text.DateFormatSymbols
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -133,7 +131,8 @@ private fun RoutineRow(r: Routine, onEdit: () -> Unit, onDelete: () -> Unit, onC
     val m = TeamCore.member(r.memberId)
     val st = remember(r) { Routines.stats(r) }
     var menu by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+    // TalkBack: the routine's texts and its on/off switch are one item (the ⋮ menu stays its own)
+    Row(Modifier.fillMaxWidth().toggleRowSemantics(!r.paused, { on -> Routines.setPaused(r.id, !on) }).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
         if (m != null) { MemberFace(m, 36.dp); Spacer(Modifier.width(10.dp)) }
         Column(Modifier.weight(1f)) {
             Text(r.title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
@@ -146,9 +145,8 @@ private fun RoutineRow(r: Routine, onEdit: () -> Unit, onDelete: () -> Unit, onC
             val last = st.optString("last").takeIf { it.isNotBlank() }?.let { L.teams.routinesUi.lastWhat(it) }
             Text(listOfNotNull(next, last).joinToString(" · "), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        // TalkBack names the switch after its routine
         Switch(checked = !r.paused, onCheckedChange = { on -> Routines.setPaused(r.id, !on) },
-            modifier = Modifier.semantics { contentDescription = r.title })
+            modifier = Modifier.mergedIntoRow())
         Box {
             IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = L.teams.routinesUi.more) }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -244,9 +242,9 @@ private fun RoutineDialog(existing: Routine?, onDismiss: () -> Unit) {
                     chats.forEach { ch -> FilterChip(selected = postTo == ch.id, onClick = { postTo = ch.id }, label = { Text(ch.title) }) }
                 }
                 SettingSwitch(L.teams.routinesUi.notifyMe, L.teams.routinesUi.resultsComeAsANotificationOtherwise, notify) { notify = it }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().toggleRowSemantics(night, { night = it }), verticalAlignment = Alignment.CenterVertically) {
                     Text(L.teams.routinesUi.alsoDuringQuietHours, modifier = Modifier.weight(1f))
-                    Switch(checked = night, onCheckedChange = { night = it })
+                    Switch(checked = night, onCheckedChange = { night = it }, modifier = Modifier.mergedIntoRow())
                 }
             }
         },

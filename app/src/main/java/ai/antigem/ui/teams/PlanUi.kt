@@ -55,6 +55,10 @@ import ai.antigem.ui.chat.ChatViewModel
 import ai.antigem.ui.components.AppToastHelper
 import ai.antigem.ui.components.ChatToastType
 import ai.antigem.i18n.L
+import ai.antigem.ui.components.mergedIntoRow
+import ai.antigem.ui.components.toggleRowSemantics
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 
 /** The built-in templates (docs/teams/08-ui.md § Creating): (title, description, plan). Souls are the editor's role texts. */
 private fun templates(): List<Triple<String, String, TeamPlan>> {
@@ -123,9 +127,9 @@ fun TeamPlanPage(vm: ChatViewModel, imported: TeamPlan?, onBack: () -> Unit, onC
                         OutlinedTextField(value = purpose, onValueChange = { purpose = it }, label = { Text(L.teams.planUi.purpose) },
                             modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
                     }
-                    if (hasMemory) Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    if (hasMemory) Row(Modifier.fillMaxWidth().toggleRowSemantics(withMemory, { withMemory = it }).padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(L.teams.planUi.bringTheirMemoryAndLessonsToo, modifier = Modifier.weight(1f))
-                        Switch(checked = withMemory, onCheckedChange = { withMemory = it })
+                        Switch(checked = withMemory, onCheckedChange = { withMemory = it }, modifier = Modifier.mergedIntoRow())
                     }
                     if (plan.routines.isNotEmpty()) Text(L.teams.planUi.countRoutinesComePausedTurnThem(plan.routines.size),
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
@@ -134,7 +138,9 @@ fun TeamPlanPage(vm: ChatViewModel, imported: TeamPlan?, onBack: () -> Unit, onC
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(12.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(checked = r.include, onCheckedChange = { rows[i] = r.copy(include = it) })
+                                Checkbox(checked = r.include, onCheckedChange = { rows[i] = r.copy(include = it) },
+                                    // TalkBack: named after the member (its label is the name field next to it)
+                                    modifier = Modifier.semantics { contentDescription = r.name })
                                 OutlinedTextField(value = r.name, onValueChange = { v -> rows[i] = r.copy(name = v) }, label = { Text(L.teams.planUi.name) },
                                     singleLine = true, modifier = Modifier.weight(1f))
                             }
@@ -204,9 +210,9 @@ fun ExportDialog(teamIds: List<String>, title: String, onDismiss: () -> Unit) {
         text = {
             Column {
                 Text(L.teams.planUi.chatsTasksAndActivityAreNever, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().toggleRowSemantics(withMemory, { withMemory = it }).padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(L.teams.planUi.includeMemoryAndLessons, modifier = Modifier.weight(1f))
-                    Switch(checked = withMemory, onCheckedChange = { withMemory = it })
+                    Switch(checked = withMemory, onCheckedChange = { withMemory = it }, modifier = Modifier.mergedIntoRow())
                 }
             }
         },

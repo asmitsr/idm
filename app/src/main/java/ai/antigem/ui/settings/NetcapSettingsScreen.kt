@@ -45,6 +45,12 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import ai.antigem.ui.components.mergedIntoRow
+import ai.antigem.ui.components.toggleRowSemantics
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.toggleable
 
 private data class NetcapApp(val pkg: String, val label: String)
 
@@ -137,7 +143,7 @@ internal fun NetcapSettingsScreen(cardBg: Color, cardBorder: BorderStroke) {
                     Text(L.netcap.preset.title, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     Text(if (featureOn) S.switchOnHint else S.switchOffHint, fontSize = 12.sp, color = dim)
                 }
-                Switch(checked = featureOn, onCheckedChange = { NetcapFeature.setOn(context, it) })
+                Switch(checked = featureOn, onCheckedChange = { NetcapFeature.setOn(context, it) }, modifier = Modifier.semantics { contentDescription = L.netcap.preset.title })
             }
         }
         if (!featureOn) return@Column
@@ -218,7 +224,7 @@ internal fun NetcapSettingsScreen(cardBg: Color, cardBorder: BorderStroke) {
                         Text(L.netcap.ui.floatingWhenLeave, fontSize = 14.sp)
                         Text(S.floatingHint, fontSize = 12.sp, color = dim)
                     }
-                    Switch(checked = floatingOn, onCheckedChange = { floatingOn = it; NetFloating.setEnabled(context, it) })
+                    Switch(checked = floatingOn, onCheckedChange = { floatingOn = it; NetFloating.setEnabled(context, it) }, modifier = Modifier.semantics { contentDescription = L.netcap.ui.floatingWhenLeave })
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
                 Row(Modifier.searchableSetting(SettingsSection.NETWORK_INTERCEPTOR, L.netcap.settings.overlayPermission, keywords = "draw overlay permission"),
@@ -254,7 +260,7 @@ internal fun NetcapSettingsScreen(cardBg: Color, cardBorder: BorderStroke) {
                     Text(S.homeIcon, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Text(S.homeIconHint, fontSize = 12.sp, color = dim)
                 }
-                Switch(checked = iconOn, onCheckedChange = { iconOn = it; InterceptorLauncher.setEnabled(context, it) })
+                Switch(checked = iconOn, onCheckedChange = { iconOn = it; InterceptorLauncher.setEnabled(context, it) }, modifier = Modifier.semantics { contentDescription = S.homeIcon })
             }
         }
 
@@ -270,8 +276,8 @@ internal fun NetcapSettingsScreen(cardBg: Color, cardBorder: BorderStroke) {
                     placeholder = { Text(T.searchApps) }, leadingIcon = { Icon(Icons.Outlined.Search, null) },
                     modifier = Modifier.fillMaxWidth()
                 )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = showSystem, onCheckedChange = { showSystem = it })
+                Row(Modifier.toggleRowSemantics(showSystem, { showSystem = it }, role = Role.Checkbox), verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(checked = showSystem, onCheckedChange = { showSystem = it }, modifier = Modifier.mergedIntoRow())
                     Text(T.showSystemApps, fontSize = 13.sp)
                 }
                 val q = query.trim().lowercase()
@@ -282,11 +288,11 @@ internal fun NetcapSettingsScreen(cardBg: Color, cardBorder: BorderStroke) {
                     val on = app.pkg in selected
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                            .clickable { if (on) selected.remove(app.pkg) else selected.add(app.pkg) }
+                            .toggleable(value = on, role = Role.Checkbox) { if (on) selected.remove(app.pkg) else selected.add(app.pkg) }
                             .padding(vertical = 2.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Checkbox(checked = on, onCheckedChange = { if (it) selected.add(app.pkg) else selected.remove(app.pkg) })
+                        Checkbox(checked = on, onCheckedChange = { if (it) selected.add(app.pkg) else selected.remove(app.pkg) }, modifier = Modifier.mergedIntoRow())
                         Column(Modifier.weight(1f)) {
                             Text(app.label, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(app.pkg, fontSize = 11.sp, color = dim, fontFamily = FontFamily.Monospace, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -452,7 +458,7 @@ internal fun NetcapSettingsScreen(cardBg: Color, cardBorder: BorderStroke) {
                     Switch(checked = agentsMayStart, onCheckedChange = {
                         agentsMayStart = it
                         NetcapManager.Prefs.setAgentsMayStart(context, it)
-                    })
+                    }, modifier = Modifier.semantics { contentDescription = T.allowAgentsStart })
                 }
                 Row(Modifier.searchableSetting(
                     SettingsSection.NETWORK_INTERCEPTOR, L.netcap.screen.showSecrets, hint = L.netcap.screen.showSecretsHint, keywords = "tokens passwords headers ai"
@@ -464,7 +470,7 @@ internal fun NetcapSettingsScreen(cardBg: Color, cardBorder: BorderStroke) {
                     Switch(checked = showSecrets, onCheckedChange = {
                         showSecrets = it
                         NetcapManager.Prefs.setShowSecrets(context, it)
-                    })
+                    }, modifier = Modifier.semantics { contentDescription = T.showSecrets })
                 }
                 Text(T.mcpHint, fontSize = 12.sp, color = dim)
             }

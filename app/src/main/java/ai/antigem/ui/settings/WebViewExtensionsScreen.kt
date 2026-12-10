@@ -113,7 +113,7 @@ fun WebViewExtensionsScreen(onChanged: () -> Unit) {
         manager.extensions.forEach { extension ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.toggleRowSemantics(extension.isEnabled, { enabled -> runOperation { manager.setEnabled(extension.id, enabled); null } }, enabled = !busy), verticalAlignment = Alignment.CenterVertically) {
                         PluginIcon(extension.iconPath)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
@@ -134,7 +134,7 @@ fun WebViewExtensionsScreen(onChanged: () -> Unit) {
                             }
                         }) { Icon(Icons.Outlined.Download, L.settings.webViewExtensions.downloadAsZip) }
                         IconButton(enabled = !busy, onClick = { removing = extension; deleteData = false }) { Icon(Icons.Outlined.Delete, L.common.remove, tint = MaterialTheme.colorScheme.error) }
-                        Switch(checked = extension.isEnabled, enabled = !busy, onCheckedChange = { enabled -> runOperation { manager.setEnabled(extension.id, enabled); null } })
+                        Switch(checked = extension.isEnabled, enabled = !busy, onCheckedChange = { enabled -> runOperation { manager.setEnabled(extension.id, enabled); null } }, modifier = Modifier.mergedIntoRow())
                     }
                     if (extension.description.isNotBlank()) Text(extension.description, style = MaterialTheme.typography.bodySmall)
                     val source = extension.source

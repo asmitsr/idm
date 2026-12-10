@@ -51,6 +51,7 @@ import kotlinx.coroutines.launch
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import ai.antigem.ui.components.mergedIntoRow
+import ai.antigem.ui.components.toggleRowSemantics
 
 /** Settings → Teams (docs/teams/08-ui.md): fresh chats per agent and per model (02-runtime.md § Fresh chats), the chat list. */
 @Composable
@@ -96,13 +97,13 @@ fun TeamsSettingsContent(vm: ChatViewModel, modifier: Modifier = Modifier, onOpe
             Row(Modifier.searchableSetting(
                 SettingsSection.TEAMS, L.teams.settings.showTeamChatsInTheChat, hint = L.teams.settings.chatsMembersMakeThemselvesGroupsTasks,
                 keywords = "list hide show"
-            ).fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            ).fillMaxWidth().toggleRowSemantics(company.showTeamChatsInList, { TeamCore.saveCompany(company.copy(showTeamChatsInList = it)) }).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(L.teams.settings.showTeamChatsInTheChat, style = MaterialTheme.typography.bodyLarge)
                     Text(L.teams.settings.chatsMembersMakeThemselvesGroupsTasks,
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-                Switch(checked = company.showTeamChatsInList, onCheckedChange = { TeamCore.saveCompany(company.copy(showTeamChatsInList = it)) })
+                Switch(checked = company.showTeamChatsInList, onCheckedChange = { TeamCore.saveCompany(company.copy(showTeamChatsInList = it)) }, modifier = Modifier.mergedIntoRow())
             }
             SafetySettings()
             GrowthSettings()
@@ -200,9 +201,9 @@ private fun FreshCardEditor(title: String, card0: FreshCard?, onChange: (FreshCa
             }
             OutlinedTextField(value = card.summaryModel, onValueChange = { onChange(card.copy(summaryModel = it.trim())) },
                 label = { Text(L.teams.settings.modelThatWritesTheSummaryEmpty) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().toggleRowSemantics(card.showInChat, { onChange(card.copy(showInChat = it)) }), verticalAlignment = Alignment.CenterVertically) {
                 Text(L.teams.settings.showWhenAChatStartedFresh, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                Switch(checked = card.showInChat, onCheckedChange = { onChange(card.copy(showInChat = it)) })
+                Switch(checked = card.showInChat, onCheckedChange = { onChange(card.copy(showInChat = it)) }, modifier = Modifier.mergedIntoRow())
             }
             Row {
                 TextButton(onClick = { onChange(null) }) { Text(L.teams.settings.backToDefaults) }
@@ -260,14 +261,14 @@ private fun SafetySettings() {
         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     val q = company.quiet
     Row(Modifier.searchableSetting(SettingsSection.TEAMS, L.teams.settings.quietWhileDoNotDisturbIs, keywords = "dnd silent")
-        .fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        .fillMaxWidth().toggleRowSemantics(q.followDnd, { save(company.copy(quiet = q.copy(followDnd = it))) }).padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Text(L.teams.settings.quietWhileDoNotDisturbIs, modifier = Modifier.weight(1f))
-        Switch(checked = q.followDnd, onCheckedChange = { save(company.copy(quiet = q.copy(followDnd = it))) })
+        Switch(checked = q.followDnd, onCheckedChange = { save(company.copy(quiet = q.copy(followDnd = it))) }, modifier = Modifier.mergedIntoRow())
     }
     Row(Modifier.searchableSetting(SettingsSection.TEAMS, L.teams.settings.myOwnQuietHours, keywords = "schedule night silent")
-        .fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        .fillMaxWidth().toggleRowSemantics(q.ownHours, { save(company.copy(quiet = q.copy(ownHours = it))) }), verticalAlignment = Alignment.CenterVertically) {
         Text(L.teams.settings.myOwnQuietHours, modifier = Modifier.weight(1f))
-        Switch(checked = q.ownHours, onCheckedChange = { save(company.copy(quiet = q.copy(ownHours = it))) })
+        Switch(checked = q.ownHours, onCheckedChange = { save(company.copy(quiet = q.copy(ownHours = it))) }, modifier = Modifier.mergedIntoRow())
     }
     if (q.ownHours) Row {
         OutlinedTextField(value = q.from, onValueChange = { v -> if (Regex("\\d{0,2}:?\\d{0,2}").matches(v)) save(company.copy(quiet = q.copy(from = v))) },
@@ -278,25 +279,25 @@ private fun SafetySettings() {
     }
     Row(Modifier.searchableSetting(
         SettingsSection.TEAMS, L.teams.settings.stillTellMeWhenWorkWaits, hint = L.teams.settings.duringQuietHoursEverythingElseWaits, keywords = "blocked approval"
-    ).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    ).fillMaxWidth().toggleRowSemantics(q.stillBlocked, { save(company.copy(quiet = q.copy(stillBlocked = it))) }), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(L.teams.settings.stillTellMeWhenWorkWaits)
             Text(L.teams.settings.duringQuietHoursEverythingElseWaits, style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = q.stillBlocked, onCheckedChange = { save(company.copy(quiet = q.copy(stillBlocked = it))) })
+        Switch(checked = q.stillBlocked, onCheckedChange = { save(company.copy(quiet = q.copy(stillBlocked = it))) }, modifier = Modifier.mergedIntoRow())
     }
     // off unless the user turns it on (docs/teams/06-notifications.md § Step 5)
     val ms = company.morning
     Row(Modifier.searchableSetting(
         SettingsSection.TEAMS, L.teams.settings.morningSummary, hint = L.teams.settings.oneQuietNotificationAtThisTime, keywords = "daily digest"
-    ).fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+    ).fillMaxWidth().toggleRowSemantics(ms.on, { save(company.copy(morning = ms.copy(on = it))) }).padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(L.teams.settings.morningSummary)
             Text(L.teams.settings.oneQuietNotificationAtThisTime, style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = ms.on, onCheckedChange = { save(company.copy(morning = ms.copy(on = it))) })
+        Switch(checked = ms.on, onCheckedChange = { save(company.copy(morning = ms.copy(on = it))) }, modifier = Modifier.mergedIntoRow())
     }
     if (ms.on) OutlinedTextField(value = ms.at, onValueChange = { v -> if (Regex("\\d{0,2}:?\\d{0,2}").matches(v)) save(company.copy(morning = ms.copy(at = v))) },
         label = { Text(L.teams.settings.timeHhMm) }, singleLine = true, modifier = Modifier.fillMaxWidth())

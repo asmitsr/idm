@@ -98,8 +98,10 @@ import ai.antigem.ui.components.mergedIntoRow
 import ai.antigem.ui.components.toggleRowSemantics
 import ai.antigem.ui.settings.SettingsSection
 import ai.antigem.ui.settings.search.searchableSetting
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 
-/** Subscriptions people sign in with most, shown as quick tiles (id → tile title and hint). */
+/** Subscriptions people sign in with most, shown as quick tiles (id → tile title and hint, modifier = Modifier.semantics { contentDescription = models.first().baseName }). */
 private val QUICK get() = listOf(
     Triple("openai", "ChatGPT / OpenAI", L.opencode.providers.chatgptPlusProOrAnApi),
     Triple("github-copilot", L.opencode.providers.githubCopilot, L.opencode.providers.yourCopilotSubscription),

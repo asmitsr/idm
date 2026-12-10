@@ -81,6 +81,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import ai.antigem.i18n.L
 import ai.antigem.ui.settings.SettingsSection
 import ai.antigem.ui.settings.search.searchableSetting
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 
 /** A server being added or edited: remote (URL + headers) or local (a command OpenCode starts). */
 private data class McpDraft(
@@ -293,7 +295,9 @@ fun OpenCodeMcpPage(backend: OpenCodeChatBackend, onOpenRea: () -> Unit = {}, on
                         }
                     },
                     enabled = toggling == null,
-                    colors = SwitchDefaults.colors(checkedTrackColor = OpenCodeAccent)
+                    colors = SwitchDefaults.colors(checkedTrackColor = OpenCodeAccent),
+                    // TalkBack: which one this turns on or off
+                    modifier = Modifier.semantics { contentDescription = srv.name }
                 )
                 if (srv.saved) {
                     TextButton(onClick = {

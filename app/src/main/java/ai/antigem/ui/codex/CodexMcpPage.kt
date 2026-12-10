@@ -80,6 +80,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import ai.antigem.i18n.L
 import ai.antigem.ui.settings.SettingsSection
 import ai.antigem.ui.settings.search.searchableSetting
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 
 /** A server being added or edited: remote (URL + headers) or local (a command Codex starts). */
 private data class McpDraft(
@@ -296,7 +298,9 @@ fun CodexMcpPage(backend: CodexChatBackend, onOpenRea: () -> Unit = {}, onOpenRe
                             }
                         },
                         enabled = toggling == null,
-                        colors = SwitchDefaults.colors(checkedTrackColor = CodexAccent)
+                        colors = SwitchDefaults.colors(checkedTrackColor = CodexAccent),
+                        // TalkBack: which one this turns on or off
+                        modifier = Modifier.semantics { contentDescription = srv.name }
                     )
                     TextButton(onClick = {
                         draft = if (c.str("url") == null) McpDraft(

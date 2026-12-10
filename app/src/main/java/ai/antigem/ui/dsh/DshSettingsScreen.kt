@@ -63,6 +63,11 @@ import kotlinx.coroutines.launch
 import ai.antigem.i18n.L
 import ai.antigem.ui.settings.SettingsSection
 import ai.antigem.ui.settings.search.searchableSetting
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import ai.antigem.ui.components.mergedIntoRow
+import ai.antigem.ui.components.toggleRowSemantics
+import androidx.compose.ui.semantics.Role
 
 /** The pages of Settings → DeepSeek Harness (each opens from its row list). */
 enum class DshSettingsPage(private val titleText: () -> String, private val subtitleText: () -> String) {
@@ -353,8 +358,8 @@ private fun DshServerPage(backend: DshChatBackend) {
         text = {
             Column {
                 Text(L.dsh.settings.dshIsStoppedAndItsPackages)
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp)) {
-                    Checkbox(checked = deleteSettings, onCheckedChange = { deleteSettings = it })
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp).toggleRowSemantics(deleteSettings, { deleteSettings = it }, role = Role.Checkbox)) {
+                    Checkbox(checked = deleteSettings, onCheckedChange = { deleteSettings = it }, modifier = Modifier.mergedIntoRow())
                     Text(L.dsh.settings.alsoDeleteItsSettingsAndKeys, fontSize = 13.sp)
                 }
             }
@@ -402,7 +407,9 @@ private fun DshBrowserPage(backend: DshChatBackend) {
                             err?.let { ai.antigem.ui.components.AppToastHelper.showToast(it, ai.antigem.ui.components.ChatToastType.ERROR) }
                         }
                     },
-                    colors = SwitchDefaults.colors(checkedTrackColor = DshAccent)
+                    colors = SwitchDefaults.colors(checkedTrackColor = DshAccent),
+                    // TalkBack: which one this turns on or off
+                    modifier = Modifier.semantics { contentDescription = L.dsh.settings.browserAccess }
                 )
             }
             config?.web_port?.takeIf { on && it > 0 }?.let { Muted(L.dsh.settings.address127001Value(it), Modifier.padding(top = 6.dp)) }

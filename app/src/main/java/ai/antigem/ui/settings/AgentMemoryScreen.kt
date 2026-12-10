@@ -594,11 +594,11 @@ private fun MemoryOption(title: String, subtitle: String, selected: Boolean, onS
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .selectable(selected = selected, onClick = onSelect)
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        RadioButton(selected = selected, onClick = onSelect)
+        RadioButton(selected = selected, onClick = onSelect, modifier = Modifier.mergedIntoRow())
         Column(Modifier.weight(1f)) {
             Text(title, fontSize = 14.sp)
             Text(subtitle, fontSize = 11.5.sp, lineHeight = 15.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)

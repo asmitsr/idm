@@ -67,6 +67,8 @@ import kotlinx.serialization.json.put
 import ai.antigem.i18n.L
 import ai.antigem.ui.settings.SettingsSection
 import ai.antigem.ui.settings.search.searchableSetting
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 
 private fun toast(msg: String, ok: Boolean = true) =
     AppToastHelper.showToast(msg, if (ok) ChatToastType.SUCCESS else ChatToastType.ERROR)
@@ -408,7 +410,9 @@ private fun PluginCard(p: CxPlugin, op: String?, onToggle: ((Boolean) -> Unit)? 
             if (op != null) Progress(op)
             else if (p.installed && onToggle != null) Switch(
                 checked = p.enabled, onCheckedChange = onToggle,
-                colors = SwitchDefaults.colors(checkedTrackColor = CodexAccent)
+                colors = SwitchDefaults.colors(checkedTrackColor = CodexAccent),
+                // TalkBack: which one this turns on or off
+                modifier = Modifier.semantics { contentDescription = p.title }
             )
             else if (p.installed) Text(L.common.installed, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = QuotaGreen)
         }

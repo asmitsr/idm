@@ -109,6 +109,7 @@ import androidx.compose.ui.semantics.toggleableState
 import androidx.compose.ui.state.ToggleableState
 import ai.antigem.ui.settings.SettingsSection
 import ai.antigem.ui.settings.search.searchableSetting
+import androidx.compose.foundation.selection.selectable
 
 /** FreeModel (freemodel.in): a free OpenAI-compatible gateway; its preset below fills name and address. */
 private const val FREEMODEL_BASE_URL = "https://freemodel.in/v1"
@@ -364,10 +365,10 @@ fun OpenCodeSettingsScreen(
         )) {
             listOf(OpenCodePreferences.MODE_ASK, OpenCodePreferences.MODE_AUTO, OpenCodePreferences.MODE_DEFAULT).forEach { m ->
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable { backend.setPermissionMode(m) }.padding(vertical = 4.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).selectable(selected = mode == m, role = Role.RadioButton) { backend.setPermissionMode(m) }.padding(vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    RadioButton(selected = mode == m, onClick = { backend.setPermissionMode(m) })
+                    RadioButton(selected = mode == m, onClick = { backend.setPermissionMode(m) }, modifier = Modifier.mergedIntoRow())
                     Column {
                         Text(openCodeModeLabel(m), fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
                         Text(openCodeModeDescription(m), fontSize = 11.5.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))

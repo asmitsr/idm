@@ -60,6 +60,8 @@ import ai.antigem.data.teams.ChatLine
 import ai.antigem.data.teams.TeamCore
 import ai.antigem.data.teams.chats.ChatEngine
 import ai.antigem.i18n.L
+import ai.antigem.ui.components.mergedIntoRow
+import ai.antigem.ui.components.toggleRowSemantics
 
 /** A group, team chat or side chat on its own page (docs/teams/08-ui.md § Team chat screen). */
 @Composable
@@ -114,11 +116,11 @@ private fun HoldsDialog(chatId: String, onDismiss: () -> Unit) {
                 Text(L.teams.teamChat.aMemberSwitchedOffIsOn, style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
                 chat.memberIds.mapNotNull { TeamCore.member(it) }.forEach { m ->
-                    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().toggleRowSemantics(m.id !in chat.holds, { on -> ChatEngine.hold(chatId, m.id, !on) }).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         MemberFace(m, 30.dp)
                         Spacer(Modifier.width(10.dp))
                         Text(if (m.id == chat.hostId) L.teams.teamChat.nameHost(m.name) else m.name, modifier = Modifier.weight(1f))
-                        Switch(checked = m.id !in chat.holds, onCheckedChange = { on -> ChatEngine.hold(chatId, m.id, !on) })
+                        Switch(checked = m.id !in chat.holds, onCheckedChange = { on -> ChatEngine.hold(chatId, m.id, !on) }, modifier = Modifier.mergedIntoRow())
                     }
                 }
             }

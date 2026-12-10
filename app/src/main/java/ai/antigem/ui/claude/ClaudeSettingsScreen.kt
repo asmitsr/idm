@@ -119,6 +119,10 @@ import ai.antigem.ui.components.toggleRowSemantics
 import ai.antigem.ui.settings.SettingsSection
 import ai.antigem.ui.settings.search.SearchableSetting
 import ai.antigem.ui.settings.search.searchableSetting
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
 
 /** Pages of the Claude Code settings. */
 enum class ClaudeSettingsPage(private val titleText: () -> String, private val subtitleText: () -> String) {
@@ -453,11 +457,11 @@ private fun DefaultsPage(deps: ClaudeSettingsDeps) {
         Spacer(Modifier.height(6.dp))
         ClaudeChatBackend.PERMISSION_MODES.forEach { (value, label) ->
             Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { deps.config.setDefaultMode(value) }
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).selectable(selected = value == mode, role = Role.RadioButton) { deps.config.setDefaultMode(value) }
                     .padding(vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                androidx.compose.material3.RadioButton(selected = value == mode, onClick = { deps.config.setDefaultMode(value) })
+                androidx.compose.material3.RadioButton(selected = value == mode, onClick = { deps.config.setDefaultMode(value) }, modifier = Modifier.mergedIntoRow())
                 Column {
                     Text(label, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
                     Hint(permissionModeDescription(value))
@@ -778,7 +782,9 @@ private fun McpPage(deps: ClaudeSettingsDeps, onOpenRea: () -> Unit, onOpenReaGr
                         if (srv.scope in setOf("user", "project", "local") || srv.status == "disabled") Switch(
                             checked = srv.status != "disabled",
                             onCheckedChange = { deps.config.setMcpEnabled(srv.name, it, cwd) },
-                            colors = SwitchDefaults.colors(checkedTrackColor = ClaudeAccent)
+                            colors = SwitchDefaults.colors(checkedTrackColor = ClaudeAccent),
+                            // TalkBack: which one this turns on or off
+                            modifier = Modifier.semantics { contentDescription = srv.name }
                         )
                         if (srv.scope in setOf("user", "project", "local")) IconButton(onClick = { toDelete = srv }) {
                             Icon(Icons.Outlined.Delete, L.common.remove, tint = QuotaRed.copy(alpha = 0.8f))
@@ -1060,7 +1066,9 @@ private fun PluginsPage(deps: ClaudeSettingsDeps) {
                                 else if (p.enabled != null) Switch(
                                     checked = p.enabled,
                                     onCheckedChange = { deps.config.pluginAction(if (it) "enable" else "disable", ClaudePluginAction(plugin = p.key, scope = p.scope)) },
-                                    colors = SwitchDefaults.colors(checkedTrackColor = ClaudeAccent)
+                                    colors = SwitchDefaults.colors(checkedTrackColor = ClaudeAccent),
+                                    // TalkBack: which one this turns on or off
+                                    modifier = Modifier.semantics { contentDescription = p.name.ifBlank { p.key } }
                                 )
                             }
                             if (p.description.isNotBlank()) Text(p.description, fontSize = 11.5.sp, maxLines = 3, overflow = TextOverflow.Ellipsis,

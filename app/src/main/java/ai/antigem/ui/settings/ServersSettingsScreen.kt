@@ -1441,7 +1441,7 @@ private fun PortForwardsCard(cardBg: Color, cardBorder: BorderStroke, subtle: Co
                     !ssh.connected -> L.settings.serversSettings.waitingForSsh
                     else -> "opening…"
                 }
-                Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().toggleRowSemantics(f.enabled, { on -> persist(list.toMutableList().also { it[index] = f.copy(enabled = on) }) }).padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Surface(Modifier.size(8.dp), shape = CircleShape, color = dot) {}
                     Spacer(Modifier.width(8.dp))
                     Column(Modifier.weight(1f)) {
@@ -1454,7 +1454,8 @@ private fun PortForwardsCard(cardBg: Color, cardBorder: BorderStroke, subtle: Co
                     Switch(
                         checked = f.enabled,
                         onCheckedChange = { on -> persist(list.toMutableList().also { it[index] = f.copy(enabled = on) }) },
-                        colors = SwitchDefaults.colors(checkedTrackColor = QuotaGreen)
+                        colors = SwitchDefaults.colors(checkedTrackColor = QuotaGreen),
+                        modifier = Modifier.mergedIntoRow()
                     )
                     androidx.compose.material3.IconButton(onClick = { persist(list.filterIndexed { i, _ -> i != index }) }) {
                         Icon(Icons.Outlined.DeleteOutline, L.common.remove, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(19.dp))

@@ -81,6 +81,8 @@ import ai.antigem.ui.components.DshAccent
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 
 /** dsh's transports (the bridge's McpServer.Transport). */
 private const val DSH_MCP_STDIO = "stdio"
@@ -408,7 +410,9 @@ fun DshMcpPage(backend: ai.antigem.data.agent.dsh.DshChatBackend, onOpenRea: () 
                         checked = !srv.disabled,
                         onCheckedChange = { on -> setEnabled(srv, on) },
                         enabled = busy == null,
-                        colors = SwitchDefaults.colors(checkedTrackColor = DshAccent)
+                        colors = SwitchDefaults.colors(checkedTrackColor = DshAccent),
+                        // TalkBack: which one this turns on or off
+                        modifier = Modifier.semantics { contentDescription = srv.name }
                     )
                     TextButton(onClick = { draft = srv.toDraft() }, enabled = busy == null) { Text(L.common.edit) }
                     IconButton(onClick = { toRemove = srv }, enabled = busy == null) {

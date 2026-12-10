@@ -35,6 +35,8 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 
 /** The `network_security_config` a developer adds so their debug build trusts user certificates. */
 private const val DEV_SNIPPET = """<!-- res/xml/network_security_config.xml -->
@@ -194,7 +196,7 @@ internal fun NetcapCertSection(cardBg: Color, cardBorder: BorderStroke, refreshK
                         Text(C.autoTitle, fontSize = 13.5.sp)
                         Text(C.autoHint, fontSize = 12.sp, color = dim)
                     }
-                    Switch(checked = certAuto, onCheckedChange = { certAuto = it; NetcapManager.Prefs.setCertAuto(context, it) })
+                    Switch(checked = certAuto, onCheckedChange = { certAuto = it; NetcapManager.Prefs.setCertAuto(context, it) }, modifier = Modifier.semantics { contentDescription = C.autoTitle })
                 }
             }
         }

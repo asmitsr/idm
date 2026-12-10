@@ -11,7 +11,8 @@ import kotlinx.serialization.encodeToString
 class ClaudePreferences(context: Context) {
     private val prefs = context.getSharedPreferences("claude_code_prefs", Context.MODE_PRIVATE)
 
-    private val _voiceLanguage = MutableStateFlow(prefs.getString(KEY_VOICE_LANGUAGE, "en") ?: "en")
+    /** Blank = follow the app language picker. */
+    private val _voiceLanguage = MutableStateFlow(prefs.getString(KEY_VOICE_LANGUAGE, "") ?: "")
     val voiceLanguage: StateFlow<String> = _voiceLanguage.asStateFlow()
 
     private val _newChatAgent = MutableStateFlow(

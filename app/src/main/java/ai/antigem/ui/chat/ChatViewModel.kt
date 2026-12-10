@@ -74,7 +74,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     /** Claude configuration: settings.json, permission rules, MCP, plugins, memory, CLI install. */
     val claudeConfig = ai.antigem.data.agent.claude.ClaudeConfigManager(viewModelScope, claudeClient)
     /** Dictation for Claude chats (Claude's speech-to-text through the bridge). */
-    val claudeVoice = ai.antigem.data.agent.claude.ClaudeVoiceTranscriber(claudeClient) { claudePrefs.voiceLanguage.value }
+    val claudeVoice = ai.antigem.data.agent.claude.ClaudeVoiceTranscriber(claudeClient) { claudePrefs.voiceLanguage.value.ifBlank { ai.antigem.i18n.LanguageManager.voiceLanguageTag() } }
 
     /** OpenCode: one `opencode serve` on the bridge for all its chats (any provider, OpenAI-compatible ones included). */
     val openCodePrefs = ai.antigem.data.agent.opencode.OpenCodePreferences(application)
@@ -83,9 +83,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     /** Codex: one `codex app-server` on the bridge for all its chats (OpenAI's Codex CLI, ChatGPT sign-in). */
     val codexPrefs = ai.antigem.data.agent.codex.CodexPreferences(application)
     val codexBackend = ai.antigem.data.agent.codex.CodexChatBackend(application, viewModelScope, store, codexPrefs, toolPreviews = true)
-    /** Dictation for Codex chats: the phone's own speech recognizer, in the device's language (Codex has none of its own). */
+    /** Dictation for Codex chats: the phone's own speech recognizer, in the app language (Codex has none of its own). */
     val codexVoice = ai.antigem.data.jarvis.AndroidSpeechTranscriber(application) {
-        ai.antigem.data.audio.DictationLanguage.languageTag(java.util.Locale.getDefault().toLanguageTag())
+        ai.antigem.data.audio.DictationLanguage.languageTag(ai.antigem.i18n.LanguageManager.voiceLanguageTag())
     }
 
     /** Local: on-device models run by the app (LiteRT-LM), plain chat without tools or app context. */

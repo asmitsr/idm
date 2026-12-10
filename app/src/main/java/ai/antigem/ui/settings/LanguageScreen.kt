@@ -284,6 +284,13 @@ fun LanguageScreen(onOpenTexts: (String) -> Unit) {
         }
     }
     val updates = remember(packs, states) { packs.count { states[it.id] == LanguageRepo.State.UPDATE } }
+    // the picker now offers many world languages: the search at the top filters it (and the community list)
+    val shownLanguages = remember(languages, query) {
+        val q = query.trim()
+        if (q.isEmpty()) languages else languages.filter { info ->
+            listOf(info.name, info.nativeName, info.code, info.variant).any { it.contains(q, true) }
+        }
+    }
     // nothing known yet: "Looking for languages…" from the first frame until the list is in, instead of a blank first
     val checking = packs.isEmpty() && error == null && (loadingList || LanguageRepo.fetchedAt == 0L)
     val communityNote = when {
@@ -312,13 +319,23 @@ fun LanguageScreen(onOpenTexts: (String) -> Unit) {
                 SectionTitle(Icons.Outlined.Translate, L.settings.language.appLanguage, L.settings.language.appLanguageAbout)
             }
         }
+        if (languages.size > 6) item(key = "search", contentType = "search") {
+            OutlinedTextField(
+                value = query, onValueChange = { query = it }, singleLine = true,
+                leadingIcon = { Icon(Icons.Outlined.Search, null) },
+                trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { query = "" }) { Icon(Icons.Outlined.Close, null) } },
+                placeholder = { Text(L.settings.language.searchLanguages) },
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
         if (languages.isEmpty()) item(key = "loading", contentType = "loading") {
             // the height of a row, so the page doesn't jump when the list comes in
             Box(Modifier.fillMaxWidth().height(76.dp), contentAlignment = Alignment.Center) {
                 if (loading && slowLoad) CircularProgressIndicator(Modifier.size(28.dp))
             }
         }
-        items(languages, key = { "lang:${it.id}" }, contentType = { "language" }) { info ->
+        items(shownLanguages, key = { "lang:${it.id}" }, contentType = { "language" }) { info ->
             val update = if (info.origin == LanguageManager.Origin.REPO && states[info.packId] == LanguageRepo.State.UPDATE)
                 packs.firstOrNull { it.id == info.packId } else null
             LanguageRow(
@@ -382,7 +399,7 @@ fun LanguageScreen(onOpenTexts: (String) -> Unit) {
             CommunityHeader(
                 updates = updates,
                 checking = checking,
-                showSearch = available.size > 6,
+                showSearch = false, // the search at the top of the page filters both lists
                 query = query,
                 onQuery = { query = it },
                 onUpdateAll = ::updateAll

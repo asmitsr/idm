@@ -198,12 +198,36 @@ android {
     }
     fun signingValue(env: String, prop: String): String? =
         System.getenv(env)?.takeIf { it.isNotBlank() } ?: keystoreProps.getProperty(prop)?.takeIf { it.isNotBlank() }
+    val releaseStoreFile = file(signingValue("IDM_KEYSTORE_PATH", "storeFile") ?: "release.jks")
+    val releaseStorePassword = signingValue("IDM_KEYSTORE_PASSWORD", "storePassword")
+    val releaseKeyPassword = signingValue("IDM_KEY_PASSWORD", "keyPassword")
     signingConfigs {
         create("release") {
-            storeFile = file(signingValue("IDM_KEYSTORE_PATH", "storeFile") ?: "release.jks")
-            storePassword = signingValue("IDM_KEYSTORE_PASSWORD", "storePassword")
+            storeFile = releaseStoreFile
+            // Only set a password that exists: assigning null here breaks configuration of every
+            // build (debug included) when the release secrets are absent.
+            releaseStorePassword?.let { storePassword = it }
             keyAlias = signingValue("IDM_KEY_ALIAS", "keyAlias") ?: "idm"
-            keyPassword = signingValue("IDM_KEY_PASSWORD", "keyPassword")
+            releaseKeyPassword?.let { keyPassword = it }
+        }
+    }
+    // A release build without the owner's signing secrets fails clearly here instead of
+    // silently producing an unsigned APK. Debug builds never reach this check.
+    gradle.taskGraph.whenReady {
+        val releaseRequested = allTasks.any {
+            it.path.startsWith(":app:") && it.name in setOf("assembleRelease", "bundleRelease", "packageRelease", "signReleaseBundle")
+        }
+        if (releaseRequested) {
+            val missing = buildList {
+                if (!releaseStoreFile.isFile) add("keystore file ${releaseStoreFile.path} (IDM_KEYSTORE_PATH)")
+                if (releaseStorePassword == null) add("IDM_KEYSTORE_PASSWORD")
+                if (releaseKeyPassword == null) add("IDM_KEY_PASSWORD")
+            }
+            if (missing.isNotEmpty()) throw GradleException(
+                "Release signing is not configured: missing " + missing.joinToString(", ") +
+                    ". Set the CI secrets / keystore.properties (see docs/RELEASE-SIGNING.md); " +
+                    "debug builds do not need them."
+            )
         }
     }
 

@@ -201,7 +201,11 @@ class TermuxApiReceiver : BroadcastReceiver() {
                     ttsPendingText = null
                     if (status == TextToSpeech.SUCCESS) {
                         ttsReady = true
-                        ttsInstance?.language = Locale.getDefault()
+                        val locale = ai.antigem.i18n.LanguageManager.currentLocale()
+                        val result = ttsInstance?.setLanguage(locale)
+                        if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                            ttsInstance?.language = Locale.ENGLISH
+                        }
                         pending?.let { ttsInstance?.speak(it, TextToSpeech.QUEUE_FLUSH, null, "termux_tts") }
                     } else {
                         initFailed = true
@@ -216,6 +220,11 @@ class TermuxApiReceiver : BroadcastReceiver() {
             } else if (!ttsReady) {
                 ttsPendingText = text
             } else {
+                val locale = ai.antigem.i18n.LanguageManager.currentLocale()
+                val result = ttsInstance?.setLanguage(locale)
+                if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    ttsInstance?.language = Locale.ENGLISH
+                }
                 ttsInstance?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "termux_tts")
             }
         }

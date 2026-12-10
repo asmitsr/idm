@@ -70,14 +70,16 @@ object AgyVoicePreferences {
 
     /**
      * The Accept-Language header a call sends: the hub takes the caller's language from it (as from a browser's).
-     * A chosen language goes first, with English after it for words like code names; "auto" sends the phone's list.
+     * A chosen language goes first, with English after it for words like code names; "auto" follows the
+     * app language picker, then the phone's list.
      */
     fun acceptLanguage(tag: String): String {
         if (tag != LANGUAGE_AUTO) return if (tag.startsWith("en")) tag else "$tag,en;q=0.5"
-        val tags = runCatching {
+        val appTag = ai.antigem.i18n.LanguageManager.voiceLanguageTag()
+        val tags = (listOf(appTag) + runCatching {
             val list = android.os.LocaleList.getAdjustedDefault()
             (0 until list.size()).map { list[it].toLanguageTag() }
-        }.getOrDefault(emptyList()).filter { it.isNotBlank() && it != "und" }.distinct().take(5)
+        }.getOrDefault(emptyList())).filter { it.isNotBlank() && it != "und" }.distinct().take(5)
         if (tags.isEmpty()) return "en-US"
         return tags.mapIndexed { i, t -> if (i == 0) t else "$t;q=${"%.1f".format(java.util.Locale.US, 1.0 - i * 0.1)}" }.joinToString(",")
     }

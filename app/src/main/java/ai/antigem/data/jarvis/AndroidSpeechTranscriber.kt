@@ -33,6 +33,8 @@ class AndroidSpeechTranscriber(
     @Volatile private var active = false
     @Volatile private var paused = false
     @Volatile private var lastPartial = ""
+    /** The chosen language has no recognizer pack on this device: dictation retries in English. */
+    @Volatile private var fallbackToEnglish = false
     private var onPartial: (String) -> Unit = {}
     private var onFinal: (String) -> Unit = {}
     private var onError: (String) -> Unit = {}
@@ -51,6 +53,7 @@ class AndroidSpeechTranscriber(
         this.onError = onError
         active = true
         paused = false
+        fallbackToEnglish = false
         lastPartial = ""
         main.post { begin() }
     }
@@ -71,7 +74,7 @@ class AndroidSpeechTranscriber(
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, language().ifBlank { "en" })
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (fallbackToEnglish) "en" else language().ifBlank { "en" })
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, app.packageName)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
         }
@@ -120,6 +123,16 @@ class AndroidSpeechTranscriber(
                     main.postDelayed({ listen() }, 250)
                 }
                 SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> main.postDelayed({ begin() }, 600)
+                // no language pack for the app language on this device: fall back to English once
+                SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED, SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE -> {
+                    if (!fallbackToEnglish) {
+                        fallbackToEnglish = true
+                        main.postDelayed({ if (active) begin() }, 300)
+                    } else {
+                        active = false
+                        this@AndroidSpeechTranscriber.onError("Speech recognition is not available for this language on this device.")
+                    }
+                }
                 SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
                     active = false
                     this@AndroidSpeechTranscriber.onError("Microphone permission is missing.")

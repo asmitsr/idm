@@ -14,10 +14,12 @@ import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
+import java.util.Locale
 
 /**
  * The app's languages ([Origin]): English (the texts in the code, keys in assets/i18n/en.json), languages shipped in
- * the APK (assets/i18n/<id>.json; none today: English is the only one), community languages downloaded from the
+ * the APK (assets/i18n/<id>.json, e.g. Bengali), world-language catalog entries with no texts yet
+ * ([catalogCodes]: English shows until a pack exists), community languages downloaded from the
  * antigem_languages repository ([LanguageRepo], files/i18n/repo/<pack id>.json, id "repo.<pack id>") and the user's
  * own (files/i18n/languages/<id>.json, made in Settings → Language or by a model through language_mcp). All use the
  * same file format, so a user's file can be sent to the repository as it is. Only the user's own can be edited: the
@@ -135,6 +137,26 @@ object LanguageManager {
     /** The current language is written right to left. */
     var isRtl by mutableStateOf(false)
         private set
+    /** BCP 47 code of the language on screen ("en", "bn", "ar", …): voice dictation and TTS follow it. */
+    var currentCode by mutableStateOf(ENGLISH)
+        private set
+
+    /**
+     * The locale voice input/output should use: the picker's language, with its likely region
+     * filled in ("bn" → bn-BD) so recognizers/TTS engines find their language pack. English when
+     * the code is not a usable language tag.
+     */
+    fun currentLocale(): Locale {
+        val base = Locale.forLanguageTag(currentCode)
+        if (base.language.isBlank() || base.language == "und") return Locale.ENGLISH
+        if (base.country.isNotBlank()) return base
+        return runCatching {
+            android.icu.util.ULocale.addLikelySubtags(android.icu.util.ULocale.forLanguageTag(currentCode)).toLocale()
+        }.getOrDefault(base).takeIf { it.language.isNotBlank() } ?: base
+    }
+
+    /** [currentLocale] as a BCP 47 tag for speech recognizers and TTS engines. */
+    fun voiceLanguageTag(): String = currentLocale().toLanguageTag().ifBlank { ENGLISH }
     /** Developer options → Pseudo-language: every text accented and longer (not saved: off after a restart). */
     var pseudo by mutableStateOf(false)
         private set
@@ -232,7 +254,37 @@ object LanguageManager {
 
     fun english() = Language(ENGLISH, ENGLISH, "English", "English", rtl = false, origin = Origin.ENGLISH)
 
-    private fun allIds(): List<String> = (builtInIds() + repoPackIds().map(::repoId) + userIds()).distinct()
+    /**
+     * World languages offered in the picker even before anyone translates them: selecting one sets
+     * the app language (RTL and plural rules follow its code, voice follows it too) and every
+     * untranslated text falls back to English until a built-in, community or user pack for it
+     * exists — that pack then wins over this entry. English is primary; Bengali ships as bn.json.
+     */
+    private val catalogCodes = listOf(
+        "hi", "ur", "ar", "es", "fr", "de", "pt", "ru", "ja", "ko", "zh-Hans", "zh-Hant", "it", "nl", "tr",
+        "fa", "he", "ps", "pa", "ta", "te", "mr", "gu", "kn", "ml", "or", "as", "ne", "si", "my", "th", "vi",
+        "id", "ms", "fil", "sw", "ha", "yo", "ig", "am", "zu", "xh", "af", "uk", "pl", "cs", "sk", "hu", "ro",
+        "bg", "el", "sr", "hr", "bs", "sl", "mk", "sq", "sv", "da", "nb", "fi", "et", "lv", "lt", "ca", "eu",
+        "gl", "ga", "cy", "is", "mt", "ka", "hy", "az", "kk", "ky", "uz", "tg", "mn", "km", "lo", "ckb", "ku",
+        "sd", "ug", "dv", "yi", "ht", "lb", "be", "tt"
+    )
+    private val rtlCodes = setOf("ar", "fa", "ur", "he", "ps", "sd", "ug", "dv", "yi", "ckb")
+
+    /** A catalog language with no texts yet (English shows for every string). */
+    private fun catalogLanguage(code: String): Language {
+        val locale = Locale.forLanguageTag(code)
+        val name = locale.getDisplayLanguage(Locale.ENGLISH).ifBlank { code }
+            .replaceFirstChar { it.titlecase(Locale.ENGLISH) }
+        val native = locale.getDisplayLanguage(locale).ifBlank { name }
+        return Language(
+            id = code, code = code, name = name, nativeName = native,
+            rtl = code.substringBefore('-') in rtlCodes, origin = Origin.APP,
+            description = "Not translated yet: English is shown until a language pack for it is added."
+        )
+    }
+
+    private fun allIds(): List<String> =
+        (builtInIds() + repoPackIds().map(::repoId) + userIds() + catalogCodes).distinct()
 
     /** Parses a language file (cached until it changes). A user file wins over a built-in one with the same id. */
     fun load(id: String): Language? = synchronized(lock) {
@@ -244,6 +296,7 @@ object LanguageManager {
                 val file = userFile(id)
                 if (file.exists()) parse(JSONObject(file.readText()), id, Origin.USER)
                 else if (id in builtInIds()) parse(JSONObject(ctx().assets.open("i18n/$id.json").bufferedReader().use { it.readText() }), id, Origin.APP)
+                else if (id in catalogCodes) catalogLanguage(id)
                 else null
             }
         }.onFailure { android.util.Log.w("LanguageManager", "can't read language $id", it) }.getOrNull()
@@ -324,8 +377,17 @@ object LanguageManager {
     /** Reads every language and its progress into [languages]. Call off the main thread. */
     fun refreshList(): List<Info> {
         val src = source()
-        val list = listOf(info(english(), src)) + allIds().mapNotNull { load(it) }.map { info(it, src) }
-            .sortedWith(compareBy<Info>({ it.origin.ordinal }, { it.name.lowercase() }, { it.variant.lowercase() }))
+        val loaded = allIds().mapNotNull { load(it) }
+        // a real pack (built-in, downloaded or the user's) replaces the empty catalog entry for its code
+        val packedCodes = loaded.filter { it.strings.isNotEmpty() || it.origin != Origin.APP }
+            .map { it.code.lowercase() }.toSet()
+        val shown = loaded.filter { !(it.id in catalogCodes && it.strings.isEmpty() && it.code.lowercase() in packedCodes && loaded.any { o -> o !== it && o.code.equals(it.code, true) }) }
+        fun rank(info: Info) = when {
+            info.origin == Origin.APP && info.translated == 0 -> 4 // empty catalog entries last
+            else -> info.origin.ordinal
+        }
+        val list = listOf(info(english(), src)) + shown.map { info(it, src) }
+            .sortedWith(compareBy<Info>({ rank(it) }, { it.name.lowercase() }, { it.variant.lowercase() }))
         languages = list
         return list
     }
@@ -345,6 +407,7 @@ object LanguageManager {
             I18n.table = null
             I18n.pluralOf = { if (it == 1) I18n.ONE else I18n.OTHER }
             currentId = ENGLISH
+            currentCode = ENGLISH
             isRtl = false
             true
         } else activate(id)
@@ -365,6 +428,7 @@ object LanguageManager {
         I18n.table = t.table
         I18n.pluralOf = pluralRule(t.code)
         currentId = id
+        currentCode = t.code
         isRtl = t.rtl
         return true
     }
@@ -616,6 +680,7 @@ object LanguageManager {
             pseudo = false
             I18n.table = buildTable(updated, src)
             I18n.pluralOf = pluralRule(updated.code)
+            currentCode = updated.code
             isRtl = updated.rtl
             writeCache(id, updated, I18n.table!!)
             if (redraw) refreshSoon() else pendingRedraw = true

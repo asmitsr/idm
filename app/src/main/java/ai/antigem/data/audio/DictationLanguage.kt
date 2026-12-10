@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** The chat composer's Bangla voice-prompt switch: dictation in bn-BD instead of the device language. */
+/** The chat composer's Bangla voice-prompt switch: dictation in bn-BD instead of the app language. */
 object DictationLanguage {
     private const val PREFS = "dictation_language"
     private const val KEY_BANGLA = "bangla_voice_prompt"
@@ -27,6 +27,6 @@ object DictationLanguage {
         _bangla.value = on
     }
 
-    /** The recognizer language: Bangla (Bangladesh) when the switch is on, else [fallback]. */
+    /** The recognizer language: Bangla (Bangladesh) when the switch is on, else [fallback] (the app language). */
     fun languageTag(fallback: String): String = if (_bangla.value) "bn-BD" else fallback
 }

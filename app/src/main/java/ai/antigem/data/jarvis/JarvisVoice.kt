@@ -239,10 +239,18 @@ object JarvisVoice {
             engine.setSpeechRate(JarvisPreferences.ttsRate.value.coerceIn(0.4f, 2.5f))
             engine.setPitch(JarvisPreferences.ttsPitch.value.coerceIn(0.4f, 2f))
             val voiceName = JarvisPreferences.ttsVoice.value
-            val lang = JarvisPreferences.ttsLanguage.value
+            // blank = follow the app language picker; an explicit Jarvis language still wins
+            val lang = JarvisPreferences.ttsLanguage.value.ifBlank { ai.antigem.i18n.LanguageManager.voiceLanguageTag() }
             val chosen = if (voiceName.isNotBlank()) engine.voices?.firstOrNull { it.name == voiceName } else null
             if (chosen != null) engine.voice = chosen
-            else if (lang.isNotBlank()) engine.language = Locale.forLanguageTag(lang)
+            else {
+                val locale = Locale.forLanguageTag(lang)
+                val result = if (locale.language.isBlank()) TextToSpeech.LANG_NOT_SUPPORTED else engine.setLanguage(locale)
+                // no voice pack for that language on this device: speak in English instead of failing
+                if (result == TextToSpeech.LANG_MISSING_DATA || result == TextToSpeech.LANG_NOT_SUPPORTED) {
+                    engine.language = Locale.ENGLISH
+                }
+            }
         }
         val id = "jarvis-" + System.nanoTime()
         val done = CompletableDeferred<Unit>()
@@ -313,7 +321,7 @@ object JarvisVoice {
     }
 
     private fun googleCloud(text: String, key: String): ByteArray? {
-        val lang = JarvisPreferences.ttsLanguage.value.ifBlank { "en-US" }
+        val lang = JarvisPreferences.ttsLanguage.value.ifBlank { ai.antigem.i18n.LanguageManager.voiceLanguageTag() }
         val voice = JarvisPreferences.ttsVoice.value
         val body = JSONObject().apply {
             put("input", JSONObject().put("text", text))

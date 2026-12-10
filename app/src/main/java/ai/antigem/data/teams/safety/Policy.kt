@@ -57,13 +57,22 @@ object Policy {
         }
     }
 
-    /** "Always allow" key: the command's first two words for shell commands ("git push"), else the tool name. */
+    /**
+     * "Always allow" key: the command's first two words for shell commands ("git push"), else the tool name. A leading
+     * "cd <dir> &&" is skipped (changing folder is not the action). A chained, piped, redirected, substituted or
+     * multi-line command is remembered exactly: a key of its first words would let "git status; <anything>" or
+     * "cd x && <anything>" run unasked later.
+     */
     fun keyOf(tool: String, text: String): String {
         val t = tool.lowercase()
-        return if (t.contains("bash") || t.contains("shell") || t.contains("run") || t.contains("command") || t.contains("exec"))
-            "Bash(" + text.trim().split(Regex("\\s+")).take(2).joinToString(" ") + ")"
-        else "Tool(${tool.trim()})"
+        if (!(t.contains("bash") || t.contains("shell") || t.contains("run") || t.contains("command") || t.contains("exec"))) return "Tool(${tool.trim()})"
+        val cmd = text.trim().replace(leadingCd, "")
+        if (compound.containsMatchIn(cmd)) return "Bash($cmd)"
+        return "Bash(" + cmd.split(Regex("\\s+")).take(2).joinToString(" ") + ")"
     }
+
+    private val leadingCd = Regex("^(\\s*cd\\s+[^\\s;&|<>`]+\\s*&&)+\\s*")
+    private val compound = Regex("[;&|<>`\\n]|\\$\\(")
 
     /** Outward commands a member's Claude must ask for even in auto modes (permissions.ask via the bridge's crew setup). */
     val CLAUDE_ASK_RULES = listOf(

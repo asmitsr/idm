@@ -53,7 +53,8 @@ object Broker {
                 val row = c.db.sessionByNative(ch.id) ?: continue
                 val m = c.member(row.memberId) ?: continue
                 val why = whyOf(row)
-                val decision = Policy.decide(effectiveAccess(m.id), item.kind, item.tool, item.text, c.db.allowKeys(m.id))
+                // the whole command, not the clipped line the pet and notifications show
+                val decision = Policy.decide(effectiveAccess(m.id), item.kind, item.tool, item.whole, c.db.allowKeys(m.id))
                 c.db.addActivity("access", "${m.name} wants ${item.tool} ${item.text.take(80)} → ${decision.name.lowercase()}", memberId = m.id, taskId = row.taskId)
                 when (decision) {
                     Policy.Decision.ALLOW -> c.scope.launch { AttentionHub.answer(ch.id, item.id, "approve") }
@@ -61,7 +62,7 @@ object Broker {
                         AttentionHub.answer(ch.id, item.id, "deny", message = "Not allowed at your access level (${effectiveAccess(m.id)}). Do without it, or ask your requester.")
                     }
                     Policy.Decision.ASK -> TeamNeeds.add(id = "n_" + key.hashCode().toUInt().toString(36), kind = if (item.kind == "approval") "approval" else "question",
-                        memberId = m.id, taskId = row.taskId, chatId = ch.id, itemId = item.id, text = item.text, tool = item.tool, why = why,
+                        memberId = m.id, taskId = row.taskId, chatId = ch.id, itemId = item.id, text = item.whole.take(4_000), tool = item.tool, why = why,
                         options = item.options)
                 }
             }

@@ -50,6 +50,8 @@ const (
 	// maxChats: finished chats beyond this many are forgotten, oldest first
 	maxChats = 200
 	maxText  = 300
+	// maxFull: the whole command kept beside a clipped Text
+	maxFull = 16000
 )
 
 // Item is one thing waiting for the user.
@@ -57,8 +59,11 @@ type Item struct {
 	ID   string `json:"id"`
 	Kind string `json:"kind"`
 	Tool string `json:"tool,omitempty"`
-	// Text: the command, file, address or question
+	// Text: the command, file, address or question (one line, clipped for showing)
 	Text string `json:"text"`
+	// Full: the whole text when Text had to be clipped (a command of several lines or a long one). Teams' approval policy
+	// judges this, not Text: "git commit -m …" on line one can end in "&& git push" further down.
+	Full string `json:"full,omitempty"`
 	// Detail: why the agent asks, when it says
 	Detail string `json:"detail,omitempty"`
 	// Options: the answers of a simple question (one question, one choice); empty means "open the chat to answer"
@@ -272,7 +277,14 @@ func (s *Store) AddWaiting(agent, id string, it Item) {
 	if id == "" || it.ID == "" {
 		return
 	}
-	it.Text = Clip(it.Text)
+	clipped := Clip(it.Text)
+	if clipped != strings.TrimSpace(it.Text) && it.Full == "" {
+		it.Full = strings.TrimSpace(it.Text)
+		if r := []rune(it.Full); len(r) > maxFull {
+			it.Full = string(r[:maxFull]) + "…"
+		}
+	}
+	it.Text = clipped
 	it.Detail = Clip(it.Detail)
 	if it.Since == 0 {
 		it.Since = now()

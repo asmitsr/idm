@@ -45,6 +45,7 @@ object ChatWallpaper {
     private const val KEY_FADE = "chat_wallpaper_fade"
     private const val KEY_BLUR = "chat_wallpaper_blur"
     private const val KEY_TERMINAL = "chat_wallpaper_terminal"
+    private const val KEY_INTRO = "wallpaper_themes_intro_shown"
     private const val FILE = "chat_wallpaper.jpg"
     private const val THEME_DIR = "theme_wallpapers"
     /** The tiny copy for the soft look: this many times smaller than the picture. */
@@ -55,6 +56,13 @@ object ChatWallpaper {
     private const val MAX_DOWNLOAD = 20L * 1024 * 1024
 
     private var sp: SharedPreferences? = null
+
+    /** The wallpaper themes intro (MainActivity) was not shown yet. */
+    val introDue: Boolean get() = sp?.getBoolean(KEY_INTRO, false) == false
+
+    fun markIntroShown() {
+        sp?.edit()?.putBoolean(KEY_INTRO, true)?.apply()
+    }
     private var appContext: Context? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 

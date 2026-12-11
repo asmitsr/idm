@@ -109,6 +109,7 @@ import ai.antigem.ui.components.LocalTerminalDialog
 import ai.antigem.ui.components.LocalTerminalContent
 import ai.antigem.ui.settings.LocalToolsInstallDialog
 import ai.antigem.data.local.LocalEnvironmentManager
+import ai.antigem.ui.onboarding.FirstSetup
 import ai.antigem.ui.drawer.ChatHistoryDrawer
 import ai.antigem.ui.models.ModelSelectorBottomSheet
 import ai.antigem.ui.models.ThinkingSelectorBottomSheet
@@ -2704,6 +2705,11 @@ fun ChatScreen(
                     val sysStatus = systemConnectionState.status
                     val isServerInitializing = sysStatus == ai.antigem.data.remote.SystemStatus.STARTING || sysStatus == ai.antigem.data.remote.SystemStatus.ACQUIRING_CSRF || (sysStatus == ai.antigem.data.remote.SystemStatus.OFFLINE && isInitialGracePeriod)
                     val isServerStopped = sysStatus == ai.antigem.data.remote.SystemStatus.OFFLINE && !isInitialGracePeriod
+                    val needsSkippedBootstrap = sysStatus == ai.antigem.data.remote.SystemStatus.OFFLINE &&
+                        FirstSetup.linux == FirstSetup.Linux.SKIPPED && !AuthPreferences.isRemoteEndpoint() &&
+                        remember(context, isLocalToolsInstalled, showLocalToolsInstallDialog) {
+                            !LocalEnvironmentManager.isInstalled(context)
+                        }
                     // Jarvis' chats are not in `conversations` (they are hidden and listed apart, under Jarvis), but they are
                     // existing chats too: while one loads, show the loading skeleton like for any other chat
                     val isExistingConversation = currentConv != null && currentConv?.title != "New Chat" &&
@@ -2716,7 +2722,7 @@ fun ChatScreen(
                         feedNotReady
                     Log.d("CHAT_OPEN_DEBUG", "🖥️ [ChatScreen Render] convId=${currentConv?.id}, title='${currentConv?.title}', isLoading=$isLoadingConversation, isExisting=$isExistingChat, msgCount=${messages.size}, error=$conversationError, isServerStopped=$isServerStopped")
 
-                    if (isAgyChat && isServerStopped && messages.isEmpty()) {
+                    if (isAgyChat && (needsSkippedBootstrap || isServerStopped) && messages.isEmpty()) {
                         BoxWithConstraints(
                             modifier = Modifier.fillMaxSize()
                         ) {
@@ -2732,7 +2738,27 @@ fun ChatScreen(
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = ai.antigem.ui.components.CenteredAbovePinnedLast
                             ) {
-                                ai.antigem.ui.components.ServerStoppedPromptCard()
+                                if (needsSkippedBootstrap) {
+                                    val supportsBootstrap = !LocalEnvironmentManager.isUnsupported32BitDevice()
+                                    ai.antigem.ui.agents.AgentSetupPrompt(
+                                        agent = ai.antigem.domain.model.AgentKind.AGY,
+                                        title = L.chat.screen.linuxSetupWasSkipped,
+                                        message = if (supportsBootstrap) L.chat.screen.antigravityNeedsBootstrap
+                                            else L.onboarding.linuxSetup.unsupportedText,
+                                        actionLabel = if (supportsBootstrap) L.chat.screen.installBootstrap
+                                            else L.settings.dialog.connectToPc,
+                                        onAction = {
+                                            if (supportsBootstrap) {
+                                                showLocalToolsInstallDialog = true
+                                            } else {
+                                                requestedSettingsSection = ai.antigem.ui.settings.SettingsSection.CONNECT_PC
+                                                showSettingsDialog = true
+                                            }
+                                        }
+                                    )
+                                } else {
+                                    ai.antigem.ui.components.ServerStoppedPromptCard()
+                                }
                                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                                     if (isFreshNewChat) {
                                         Column(horizontalAlignment = Alignment.CenterHorizontally) {

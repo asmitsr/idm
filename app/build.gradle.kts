@@ -1,3 +1,4 @@
+import java.util.Properties
 
 // ---------------------------------------------------------------------------------------------------- version.json
 // version.json has the stable release at the top level and, for testers, a beta in "beta" (version_code, version_name
@@ -193,7 +194,7 @@ android {
     // passwords/alias as environment variables (see docs/RELEASE-SIGNING.md); locally the
     // same values can go in the git-ignored keystore.properties at the repo root.
     // Without them a release build fails at signing instead of using a shared password.
-    val keystoreProps = java.util.Properties().apply {
+    val keystoreProps = Properties().apply {
         rootProject.file("keystore.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
     }
     fun signingValue(env: String, prop: String): String? =

@@ -43,7 +43,7 @@ The provider is exported (shell must reach it) but accepts the call only when `B
 
 Transaction `CREATE(width, height, densityDpi, surface)`. The app sends the `Surface` of its `ImageReader`
 (`Surface` is `Parcelable`). The helper builds the flags per `SDK_INT` (table in 01) and calls `createVirtualDisplay`
-through a `DisplayManager` made with a minimal fake context (the scrcpy approach), name `"AntiGem virtual screen"`.
+through a `DisplayManager` made with a minimal fake context (the scrcpy approach), name `"IDM virtual screen"`.
 
 On 11–12, `TRUSTED` is tried first; if Android refuses it (`SecurityException`), the helper retries without it and
 reports `trusted=false`. Then Phase 0/5 decides what still works there (01 § verify).

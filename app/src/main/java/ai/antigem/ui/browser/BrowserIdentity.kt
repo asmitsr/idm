@@ -25,6 +25,10 @@ object BrowserIdentity {
     @Volatile
     private var defaultMetadata: UserAgentMetadata? = null
 
+    /** Set when the WebView advertises USER_AGENT_METADATA but reading/writing it still throws. */
+    @Volatile
+    private var clientHintsUnavailable = false
+
     /** Pages where nothing may be injected and no DevTools session may be attached. */
     fun isGoogleSignInUrl(url: String?): Boolean {
         if (url.isNullOrBlank()) return false
@@ -57,16 +61,20 @@ object BrowserIdentity {
         "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${chromeMajorVersion(context)}.0.0.0 Safari/537.36"
 
     /** True when client hints (header and navigator.userAgentData) can be set natively. */
-    fun canSetClientHints() = WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)
+    fun canSetClientHints() = !clientHintsUnavailable && WebViewFeature.isFeatureSupported(WebViewFeature.USER_AGENT_METADATA)
 
     /** Applies the UA string, matching client hints and the X-Requested-With removal to one WebView. */
     fun applyTo(settings: WebSettings, context: Context, desktop: Boolean) {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.REQUESTED_WITH_HEADER_ALLOW_LIST)) {
-            WebSettingsCompat.setRequestedWithHeaderOriginAllowList(settings, emptySet())
+            runCatching { WebSettingsCompat.setRequestedWithHeaderOriginAllowList(settings, emptySet()) }
         }
         if (canSetClientHints()) {
-            val base = defaultMetadata ?: WebSettingsCompat.getUserAgentMetadata(settings).also { defaultMetadata = it }
-            runCatching { WebSettingsCompat.setUserAgentMetadata(settings, chromeMetadata(base, desktop)) }
+            runCatching {
+                val base = defaultMetadata ?: WebSettingsCompat.getUserAgentMetadata(settings).also { defaultMetadata = it }
+                WebSettingsCompat.setUserAgentMetadata(settings, chromeMetadata(base, desktop))
+            }.onFailure {
+                clientHintsUnavailable = true
+            }
         }
         settings.userAgentString = if (desktop) desktopUserAgent(context) else mobileUserAgent(context)
     }

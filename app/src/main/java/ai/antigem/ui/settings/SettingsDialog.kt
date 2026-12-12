@@ -363,7 +363,7 @@ fun SettingsDialog(
     floatingSwitcherItems: List<String> = listOf("chat", "ide", "terminal", "browser", "notes", "files"),
     floatingSwitcherAutoCollapseSec: Int = 0,
     onSetFloatingSwitcherOrientation: (String) -> Unit = {},
-    floatingSwitcherHandleIcon: String = "grid",
+    floatingSwitcherHandleIcon: String = "spark",
     onSetFloatingSwitcherHandleIcon: (String) -> Unit = {},
     onSetFloatingSwitcherItems: (List<String>) -> Unit = {},
     onSetFloatingSwitcherAutoCollapseSec: (Int) -> Unit = {},

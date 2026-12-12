@@ -1198,9 +1198,9 @@ class AuthPreferences(private val context: Context) {
 
     /** Icon of the collapsed floating switcher pill (an id from FloatingSwitcherHandleIcons). */
     val floatingSwitcherHandleIcon: Flow<String> = context.dataStore.data
-        .map { it[FLOATING_SWITCHER_HANDLE_ICON] ?: "grid" }
+        .map { it[FLOATING_SWITCHER_HANDLE_ICON] ?: "spark" }
 
-    fun getFloatingSwitcherHandleIconSync(): String = syncPrefs.getString("floating_switcher_handle_icon", "grid") ?: "grid"
+    fun getFloatingSwitcherHandleIconSync(): String = syncPrefs.getString("floating_switcher_handle_icon", "spark") ?: "spark"
 
     suspend fun saveFloatingSwitcherHandleIcon(icon: String) {
         syncPrefs.edit().putString("floating_switcher_handle_icon", icon).apply()

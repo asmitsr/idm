@@ -80,6 +80,7 @@ private const val ORIENTATION_HOLD_MS = 500L
 
 /** Icons the collapsed pill can show (Settings → Appearance), by saved id. The first one is the default. */
 val FloatingSwitcherHandleIcons: List<Pair<String, ImageVector>> = listOf(
+    "spark" to Icons.Outlined.AutoAwesome,
     "grid" to Icons.Outlined.GridView,
     "apps" to Icons.Outlined.Apps,
     "dashboard" to Icons.Outlined.Dashboard,
@@ -87,7 +88,6 @@ val FloatingSwitcherHandleIcons: List<Pair<String, ImageVector>> = listOf(
     "layers" to Icons.Outlined.Layers,
     "hub" to Icons.Outlined.Hub,
     "drag" to Icons.Outlined.DragIndicator,
-    "spark" to Icons.Outlined.AutoAwesome,
     // the first switcher's pill: an arrow toward where the bar opens (this one is only its sample in the picker)
     FLOATING_SWITCHER_ARROW_ICON to Icons.Outlined.ChevronLeft
 )
@@ -117,7 +117,7 @@ fun FloatingSwitcherWidget(
     autoCollapseTimeoutSec: Int, // 0 = never, >0 = seconds
     savedPosXRatio: Float, // 0.0 .. 1.0 (default ~0.95f)
     savedPosYRatio: Float, // 0.0 .. 1.0 (default ~0.50f)
-    handleIcon: String = "grid", // collapsed pill icon id, see FloatingSwitcherHandleIcons
+    handleIcon: String = "spark", // collapsed pill icon id, see FloatingSwitcherHandleIcons
     handleIconOverride: ImageVector? = null, // a fixed pill icon instead of handleIcon (the overview pill)
     scale: Float = 1f, // size of the pill and its panel together (Settings → Appearance), 1 = normal
     tapOpensOverview: Boolean = false, // a tap calls onOpenOverview instead of opening the icon panel

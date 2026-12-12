@@ -218,7 +218,7 @@ internal class HubWebSocket(hubHttpUrl: String, private val client: OkHttpClient
         }
         if (conn.calls.isNotEmpty()) Log.w(TAG, "socket closed with ${conn.calls.size} calls open: $reason")
         val error = GrpcException(GrpcStatus.UNAVAILABLE, "WebSocket to the hub closed: $reason", null, url)
-        for (id in conn.calls.keys.toList()) conn.calls.remove(id)?.let { runCatching { it.onSocketClosed(error) } }
+        for (id in conn.calls.keys) conn.calls.remove(id)?.let { runCatching { it.onSocketClosed(error) } }
     }
 
     /** Reads a frame's envelope (the payload is only located here; its call decodes it). */

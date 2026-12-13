@@ -3,8 +3,10 @@ package ai.antigem.ui.settings
 import ai.antigem.ui.components.bouncyVerticalScroll
 import ai.antigem.ui.components.mergedIntoRow
 import ai.antigem.ui.components.toggleRowSemantics
+import android.content.ActivityNotFoundException
 import android.net.Uri
 import android.provider.OpenableColumns
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -67,8 +69,11 @@ fun WebViewExtensionsScreen(onChanged: () -> Unit) {
         if (previousVersion != null) "Updated ${installed.folderName}: ${PluginVersions.label(previousVersion)} → ${PluginVersions.label(installed.version)}"
             else L.settings.webViewExtensions.installedFoldernameLabel(installed.folderName, PluginVersions.label(installed.version))
     }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri == null) return@rememberLauncherForActivityResult
+    fun onZipPicked(uri: Uri?) {
+        if (uri == null) {
+            update = null
+            return
+        }
         asNew = false
         val filename = runCatching { context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } }.getOrNull()
         folder = update?.folderName ?: filename.orEmpty().substringBeforeLast('.').replace(Regex("[^A-Za-z0-9._-]"), "-").take(64).ifBlank { "my-extension" }
@@ -83,6 +88,23 @@ fun WebViewExtensionsScreen(onChanged: () -> Unit) {
             zip = uri
         }
     }
+    val documentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), onResult = ::onZipPicked)
+    val contentPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent(), onResult = ::onZipPicked)
+
+    fun pickZip(extension: BrowserExtension? = null) {
+        update = extension
+        try {
+            documentPicker.launch(arrayOf("*/*"))
+        } catch (_: ActivityNotFoundException) {
+            try {
+                contentPicker.launch("*/*")
+            } catch (_: ActivityNotFoundException) {
+                update = null
+                Toast.makeText(context, L.settings.webViewExtensions.noFilePickerAvailable, Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
     LaunchedEffect(Unit) { runCatching { manager.refreshExtensions() }.onFailure { error = it.message } }
     // Repository listings also drive the "update available" line on installed plugins
     LaunchedEffect(Unit) { PluginRepositories.refreshAll() }
@@ -107,7 +129,7 @@ fun WebViewExtensionsScreen(onChanged: () -> Unit) {
             Button(modifier = Modifier.searchableSetting(
                 SettingsSection.WEBVIEW_EXTENSIONS, L.settings.webViewExtensions.installZip, hint = L.settings.webViewExtensions.installCustomAntigemPluginsFromZip,
                 keywords = "plugin file add"
-            ), enabled = !busy, onClick = { update = null; picker.launch(arrayOf("*/*")) }) { Text(L.settings.webViewExtensions.installZip) }
+            ), enabled = !busy, onClick = { pickZip() }) { Text(L.settings.webViewExtensions.installZip) }
             OutlinedButton(enabled = !busy, onClick = { runOperation { manager.refreshExtensions(); null } }) { Text(L.common.refresh) }
             if (busy) CircularProgressIndicator(Modifier.size(24.dp))
         }
@@ -149,7 +171,7 @@ fun WebViewExtensionsScreen(onChanged: () -> Unit) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                         // the details dialog (who made it, what this version asks for) comes first, then the update
                         if (repo != null && offered != null) TextButton(enabled = !busy, onClick = { repoUpdate = Triple(repo, offered, extension) }) { Text(L.common.update) }
-                        TextButton(enabled = !busy, onClick = { update = extension; picker.launch(arrayOf("*/*")) }) { Text(L.settings.webViewExtensions.updateZip) }
+                        TextButton(enabled = !busy, onClick = { pickZip(extension) }) { Text(L.settings.webViewExtensions.updateZip) }
                         TextButton(enabled = !busy && extension.isEnabled, onClick = { runOperation { manager.reload(extension.id); null } }) { Text(L.common.reload) }
                     }
                 }

@@ -1010,8 +1010,10 @@ private fun MakePetWithAiDialog(onDismiss: () -> Unit, onStarted: () -> Unit) {
         confirmButton = {
             Button(enabled = agent != null, onClick = {
                 val a = agent ?: return@Button
-                vm.setDraft("new", androidx.compose.ui.text.input.TextFieldValue(petPrompt(idea)))
                 vm.startNewChat(a)
+                vm.currentConversation.value?.id?.let { id ->
+                    vm.setDraft(id, androidx.compose.ui.text.input.TextFieldValue(petPrompt(idea)))
+                }
                 vm.requestViewMode("CHAT")
                 onStarted()
             }) { Text(L.pets.packs.aiStart) }

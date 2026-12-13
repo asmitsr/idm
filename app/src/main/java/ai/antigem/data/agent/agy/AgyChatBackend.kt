@@ -1363,6 +1363,7 @@ class AgyChatBackend(
             workspaceUri = if (cloudProject != null) "" else defaultWorkspaceUri,
             cloudProjectId = cloudProject
         )
+        store.newChatDraftId.value = newConv.id
         _currentConversation.value = newConv
         resetEngineNow(newConv.id)
         ai.antigem.ui.components.ToolCallExpansionCache.setChat(newConv.id)

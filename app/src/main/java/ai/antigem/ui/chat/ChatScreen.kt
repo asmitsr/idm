@@ -1167,45 +1167,53 @@ fun ChatScreen(
             viewModel.addAttachmentsFromUris(uris, context)
         }
     }
-    var activeConversationKey by remember { mutableStateOf(currentConv?.id ?: "new") }
+    val conversationKey = currentConv?.id ?: "new"
+    val newChatDraftId by viewModel.newChatDraftId.collectAsState()
+    val draftKey = if (conversationKey == newChatDraftId) "new" else conversationKey
+    var activeConversationKey by remember { mutableStateOf(conversationKey) }
+    var activeDraftKey by remember { mutableStateOf(draftKey) }
     // The keyboard edits this buffer directly (like a native EditText). Holding the text as a TextFieldValue here made
     // every key press round-trip through this screen; with long text that lagged and some keyboards (e.g. Samsung)
     // lost track of the word being typed, merging words ("I a" -> "Ia").
     val inputState = remember {
-        viewModel.getDraft(currentConv?.id ?: "new").let { TextFieldState(it.text, it.selection) }
+        viewModel.getDraft(draftKey).let { TextFieldState(it.text, it.selection) }
     }
     // the text box expanded over the whole screen (its button shows from the third line); the same inputState, so the
     // text, cursor and keyboard stay as they are
     var inputExpanded by rememberSaveable { mutableStateOf(false) }
 
-    LaunchedEffect(currentConv?.id) {
-        val newKey = currentConv?.id ?: "new"
-        if (newKey != activeConversationKey) {
-            // only into a new chat: a switch that ends up in an existing chat keeps that chat's own draft
-            val carry = carryDraftToNewChat[0] && currentConv?.title == "New Chat"
-            carryDraftToNewChat[0] = false
-            if (carry) {
-                // the new chat started again with another agent: the text stays in the box and becomes this chat's
-                // draft (the left chat is gone, so is its copy)
-                viewModel.clearDraft(activeConversationKey)
-                activeConversationKey = newKey
+    LaunchedEffect(conversationKey, draftKey) {
+        val chatChanged = conversationKey != activeConversationKey
+        if (draftKey != activeDraftKey) {
+            // The first send can keep the conversation ID. Any text already typed for the next turn stays in the box.
+            val carry = if (chatChanged) {
+                carryDraftToNewChat[0] && currentConv?.title == "New Chat"
             } else {
-                viewModel.setDraft(activeConversationKey, TextFieldValue(inputState.text.toString(), inputState.selection))
-                activeConversationKey = newKey
-                val draft = viewModel.getDraft(newKey)
+                activeDraftKey == "new"
+            }
+            if (carry) {
+                viewModel.clearDraft(activeDraftKey)
+            } else {
+                viewModel.setDraft(activeDraftKey, TextFieldValue(inputState.text.toString(), inputState.selection))
+                val draft = viewModel.getDraft(draftKey)
                 inputState.edit {
                     replace(0, length, draft.text)
                     selection = draft.selection
                 }
             }
+            activeDraftKey = draftKey
+        }
+        if (chatChanged) {
+            carryDraftToNewChat[0] = false
+            activeConversationKey = conversationKey
             inputExpanded = false
-            ToolCallExpansionCache.setChat(newKey)
-            CodeBlockExpansionCache.setChat(newKey)
+            ToolCallExpansionCache.setChat(conversationKey)
+            CodeBlockExpansionCache.setChat(conversationKey)
         }
     }
     // Keep the open chat's draft in step with the input, after each frame rather than inside the key press
     LaunchedEffect(inputState) {
-        snapshotFlow { activeConversationKey to TextFieldValue(inputState.text.toString(), inputState.selection) }
+        snapshotFlow { activeDraftKey to TextFieldValue(inputState.text.toString(), inputState.selection) }
             .collect { (key, value) ->
                 viewModel.setDraft(key, value)
                 if (value.text.isNotEmpty()) viewModel.onUserStartedTyping()
@@ -3415,7 +3423,7 @@ fun ChatScreen(
                                         // e.g. /compact: Claude Code runs a command sent as a message
                                         viewModel.sendMessage(item.command)
                                         userSentMessageTrigger++
-                                        viewModel.clearDraft(activeConversationKey)
+                                        viewModel.clearDraft(activeDraftKey)
                                         inputState.clearText()
                                         focusManager.clearFocus(force = true)
                                         keyboardController?.hide()
@@ -3873,7 +3881,7 @@ fun ChatScreen(
                     onSendMessage = { text ->
                         // dsh's "/model", "/settings"…: the app's screens
                         if (attachments.isEmpty() && ai.antigem.ui.dsh.runDshAppCommand(text) { showModelSelector = true }) {
-                            viewModel.clearDraft(activeConversationKey)
+                            viewModel.clearDraft(activeDraftKey)
                             inputState.clearText()
                             inputExpanded = false
                             return@ChatInputBar
@@ -3882,7 +3890,7 @@ fun ChatScreen(
                         val codexCmd = if (isCodexChat && attachments.isEmpty()) viewModel.codexBackend.appCommand(text) else null
                         if (codexCmd != null) {
                             handleCodexCommand(codexCmd)
-                            viewModel.clearDraft(activeConversationKey)
+                            viewModel.clearDraft(activeDraftKey)
                             inputState.clearText()
                             inputExpanded = false
                             return@ChatInputBar
@@ -3891,7 +3899,7 @@ fun ChatScreen(
                         if (isAgyChat && attachments.isEmpty() && text.trim().equals("/${ai.antigem.data.remote.SlashCommandsCache.APP_CONTEXT}", ignoreCase = true) &&
                             !ai.antigem.data.remote.SlashCommandsCache.isHubCommand(ai.antigem.data.remote.SlashCommandsCache.APP_CONTEXT)) {
                             showAgyContext = true
-                            viewModel.clearDraft(activeConversationKey)
+                            viewModel.clearDraft(activeDraftKey)
                             inputState.clearText()
                             inputExpanded = false
                             return@ChatInputBar
@@ -3913,7 +3921,7 @@ fun ChatScreen(
                             viewModel.sendMessage(text)
                             userSentMessageTrigger++
                         }
-                        viewModel.clearDraft(activeConversationKey)
+                        viewModel.clearDraft(activeDraftKey)
                         inputState.clearText()
                         inputExpanded = false
                     },
@@ -3955,7 +3963,7 @@ fun ChatScreen(
                 showCloudProjects = false
                 showCloudCreate = false
                 ai.antigem.data.agent.agy.AgyCloud.select(projectId)
-                viewModel.startNewChat(ai.antigem.domain.model.AgentKind.AGY)
+                viewModel.startNewChat(ai.antigem.domain.model.AgentKind.AGY, useSharedDraft = true)
                 viewModel.agyBackend.setNewChatCloudProject(projectId)
             },
             onDismiss = { showCloudProjects = false; showCloudCreate = false }

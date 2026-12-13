@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class ChatSessionStore {
     val conversations = MutableStateFlow<List<Conversation>>(emptyList())
     val currentConversation = MutableStateFlow<Conversation?>(null)
+    /** The unsent conversation using the shared New Chat draft. */
+    val newChatDraftId = MutableStateFlow<String?>(null)
     val messages = MutableStateFlow<List<ChatMessage>>(emptyList())
     val conversationError = MutableStateFlow<String?>(null)
     val userEmail = MutableStateFlow<String?>(null)

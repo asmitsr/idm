@@ -1780,7 +1780,7 @@ private fun TermuxApiSubScreen(cardBg: Color, cardBorder: BorderStroke) {
                 ) {
                     if (envInstalled) {
                         OutlinedButton(
-                            onClick = { activeCommandExecution = L.settings.dialog.installTermuxApi to "pkg install -y termux-api" },
+                            onClick = { activeCommandExecution = L.settings.dialog.installTermuxApi to "apt-get update && pkg install -y termux-api" },
                             shape = RoundedCornerShape(8.dp),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
                         ) { Text(L.common.install, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }

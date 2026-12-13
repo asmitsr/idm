@@ -207,12 +207,14 @@ func (m *Manager) ensureTermuxPackages(ctx context.Context, j *installJob) error
 	}
 	j.logf("Installing Termux packages: %s", strings.Join(need, ", "))
 	prefix := m.termuxPrefix()
+	// Always refresh the package lists first: a fresh install's lists can point at a stale
+	// mirror whose package files are gone (404), and `pkg install` alone does not refresh them.
+	if err := m.runLogged(ctx, j, "", filepath.Join(prefix, "bin", "apt-get"), "update"); err != nil {
+		return err
+	}
 	bin := filepath.Join(prefix, "bin", "pkg")
 	if _, err := os.Stat(bin); err != nil {
 		bin = filepath.Join(prefix, "bin", "apt-get")
-		if err := m.runLogged(ctx, j, "", bin, "update"); err != nil {
-			return err
-		}
 	}
 	// installing an installed package upgrades it to the newest version
 	if err := m.runLogged(ctx, j, "", bin, append([]string{"install", "-y"}, need...)...); err != nil {

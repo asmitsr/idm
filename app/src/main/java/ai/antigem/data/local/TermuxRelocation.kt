@@ -232,6 +232,7 @@ object TermuxRelocation {
         val pkg = targetPackage(context) ?: return
         val prefixDir = LocalEnvironmentManager.getPrefixDir(context)
         if (!File(prefixDir, "etc/apt").isDirectory) return
+        ensureAptSources(prefixDir)
         // the path dpkg knows its files by (its database lists /data/data/…, not /data/user/0/…)
         val prefix = "/data/data/$pkg/files/usr"
         val relocator = "$prefix/libexec/antigem/relocate-debs"
@@ -265,6 +266,36 @@ object TermuxRelocation {
             ensureAmApk(context, prefixDir, prefix)
         } catch (e: Exception) {
             Log.w(TAG, "am.apk setup failed: ${e.message}")
+        }
+    }
+
+    /**
+     * Points apt at the official Termux repository. Some bootstrap mirrors (aliyun) go stale and
+     * 404 on current packages, which broke first-time installs (Codex, ripgrep) for normal users
+     * who cannot fix sources by hand. Runs with [ensurePackageHooks]: after install, on terminal
+     * and server start, so existing installs heal themselves too. Only the mirror host/path is
+     * rewritten; suites and components the user chose stay untouched.
+     */
+    private fun ensureAptSources(prefixDir: File) {
+        try {
+            val aptDir = File(prefixDir, "etc/apt")
+            val files = mutableListOf(File(aptDir, "sources.list"))
+            File(aptDir, "sources.list.d").listFiles()
+                ?.filter { it.isFile && (it.name.endsWith(".list") || it.name.endsWith(".sources")) }
+                ?.let { files += it }
+            val staleMirror = Regex("""https?://mirrors\.aliyun\.com/termux/(termux-(?:main|root|x11))""")
+            for (file in files) {
+                if (!file.isFile) continue
+                val text = file.readText()
+                val fixed = staleMirror.replace(text) { "https://packages.termux.dev/apt/${it.groupValues[1]}" }
+                if (fixed != text) writeIfChanged(file, fixed, executable = false)
+            }
+            val main = File(aptDir, "sources.list")
+            if (!main.isFile) {
+                writeIfChanged(main, "deb https://packages.termux.dev/apt/termux-main stable main\n", executable = false)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "apt sources repair failed: ${e.message}")
         }
     }
 

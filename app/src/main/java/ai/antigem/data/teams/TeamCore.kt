@@ -1,6 +1,7 @@
 package ai.antigem.data.teams
 
 import android.app.Application
+import android.database.sqlite.SQLiteException
 import android.util.Log
 import ai.antigem.data.agent.AgentTeamLinks
 import ai.antigem.data.agent.HiddenChats
@@ -9,6 +10,7 @@ import ai.antigem.data.teams.engine.EngineRunner
 import ai.antigem.data.teams.engine.EngineSession
 import ai.antigem.data.teams.health.MemberHealth
 import ai.antigem.data.teams.run.Persona
+import ai.antigem.data.teams.safety.TeamNeeds
 import ai.antigem.data.teams.store.TeamFiles
 import ai.antigem.data.teams.chats.ChatRouter as ChatRouterOrder
 import ai.antigem.data.teams.store.TeamsDb
@@ -17,11 +19,13 @@ import ai.antigem.ui.chat.ChatViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 
@@ -43,9 +47,11 @@ object TeamCore {
     internal lateinit var engine: EngineRunner
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    @Volatile
-    var attached = false
-        private set
+    internal enum class StartupState { LOADING, READY, STORAGE_UNAVAILABLE }
+
+    private val _startupState = MutableStateFlow(StartupState.LOADING)
+    internal val startupState = _startupState.asStateFlow()
+    val attached: Boolean get() = _startupState.value == StartupState.READY
 
     private val _members = MutableStateFlow<List<Member>>(emptyList())
     val members: StateFlow<List<Member>> = _members.asStateFlow()
@@ -71,35 +77,62 @@ object TeamCore {
     private val _pending = MutableStateFlow<Map<String, String>>(emptyMap())
     val pending: StateFlow<Map<String, String>> = _pending.asStateFlow()
 
+    @Synchronized
     fun attach(application: Application, viewModel: ChatViewModel) {
-        if (attached) return
+        if (::db.isInitialized) return
         app = application
         vm = viewModel
         TeamSecret.init(app)
         files = TeamFiles.under(LocalEnvironmentManager.getHomeDir(app))
-        files.root.mkdirs()
         db = TeamsDb(app, files.dbFile)
         engine = EngineRunner(app, scope, vm)
         // a member's chat on the normal chat screen keeps its persona and tools
         AgentTeamLinks.claude = { id -> screenSetup(id)?.let { engine.claudeSetup(it) } }
         AgentTeamLinks.codex = { id -> screenSetup(id)?.let { engine.codexSetup(it) } }
-        attached = true
+        start()
+    }
+
+    internal fun retryStartup() {
+        if (_startupState.compareAndSet(StartupState.STORAGE_UNAVAILABLE, StartupState.LOADING)) start()
+    }
+
+    private fun start() {
         scope.launch {
-            runCatching { reload(); refreshHidden() }.onFailure { Log.w(TAG, "load: ${it.message}") }
+            if (!loadStartupData()) {
+                _startupState.value = StartupState.STORAGE_UNAVAILABLE
+                return@launch
+            }
+            _startupState.value = StartupState.READY
+            bump()
             ai.antigem.data.teams.mail.Scheduler.start()
             ai.antigem.data.teams.mail.Scheduler.kick()
-            ai.antigem.data.teams.safety.TeamNeeds.reload()
             ai.antigem.data.teams.safety.Broker.start()
             // routines the user set: the next one's time wakes the clock while IDM runs in the background
             runCatching { ai.antigem.data.teams.timers.RoutineAlarm.schedule(app) }
             // every minute: quiet hours end → one summary; routines due; the morning summary (docs/teams/06, 04 § Recurring)
             while (true) {
-                kotlinx.coroutines.delay(60_000)
+                delay(60_000)
                 runCatching { ai.antigem.data.teams.attention.TeamNotifier.tick() }
                 runCatching { ai.antigem.data.teams.timers.Routines.tick(ai.antigem.data.teams.mail.Scheduler.startedAt) }
                 runCatching { ai.antigem.data.teams.attention.TeamNotifier.morningTick() }
             }
         }
+    }
+
+    private suspend fun loadStartupData(): Boolean = withContext(Dispatchers.IO) {
+        for (attempt in 1..2) {
+            try {
+                files.root.mkdirs()
+                refreshHidden()
+                TeamNeeds.reload(db)
+                reload()
+                return@withContext true
+            } catch (e: SQLiteException) {
+                Log.w(TAG, "Could not load Teams storage (attempt $attempt)", e)
+                if (attempt == 1) delay(500L)
+            }
+        }
+        false
     }
 
     fun reload() {
@@ -129,7 +162,7 @@ object TeamCore {
     fun statusLine(): String? {
         if (!attached) return null
         val w = working.size
-        val n = ai.antigem.data.teams.safety.TeamNeeds.items.value.size
+        val n = TeamNeeds.items.value.size
         if (w == 0 && n == 0) return null
         return ai.antigem.i18n.L.teams.teamCore.teamsValue(listOfNotNull(
             w.takeIf { it > 0 }?.let { ai.antigem.i18n.L.teams.teamCore.countWorking(it) },

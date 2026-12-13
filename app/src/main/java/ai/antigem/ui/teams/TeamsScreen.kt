@@ -80,6 +80,27 @@ sealed interface TeamsRoute {
 /** The Teams page (docs/teams/08-ui.md): People and Chats; a member's page; the member editor; Settings → Teams. */
 @Composable
 fun TeamsScreen(vm: ChatViewModel, isVisible: Boolean, onClose: () -> Unit, onShowChat: () -> Unit) {
+    val startupState by TeamCore.startupState.collectAsState()
+    if (startupState != TeamCore.StartupState.READY) {
+        Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+            Column(Modifier.statusBarsPadding()) {
+                TeamsTopBar(title = L.teams.screen.teams, onBack = onClose)
+                Column(
+                    Modifier.fillMaxSize().padding(24.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    if (startupState == TeamCore.StartupState.STORAGE_UNAVAILABLE) {
+                        Text(L.teams.screen.storageUnavailable)
+                        TextButton(onClick = TeamCore::retryStartup) { Text(L.common.retry) }
+                    } else {
+                        Text(L.common.loading)
+                    }
+                }
+            }
+        }
+        return
+    }
     val stack = remember { mutableStateListOf<TeamsRoute>(TeamsRoute.Home) }
     val route = stack.lastOrNull() ?: TeamsRoute.Home
     // a page leaves only itself, only while it is on top: a page that closes twice (Delete, then "my team is gone")

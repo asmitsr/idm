@@ -25,6 +25,11 @@ import (
 // package @opencode/cli-<target> and puts its binary in ~/.opencode/bin; this does the same in Go, so it also works
 // on Termux (no bash script assumptions) and the sha512 of the download is checked against the registry's.
 
+// The package's binary is copied straight to disk. The tar header can claim any size and the gzip stream can keep
+// producing data after it, so the copy is capped: 512 MB is far above the real binary (~100 MB) and turns a zip bomb
+// or a corrupted download into an error instead of a full disk.
+const maxBinaryBytes = 512 << 20
+
 const latestURL = "https://opencode.ai/update/api/latest/cli/npm"
 
 // installJob is the one install / update that can run at a time; the app polls it.
@@ -251,10 +256,16 @@ func (m *Manager) install(ctx context.Context, j *installJob, update bool) error
 		if err != nil {
 			return err
 		}
-		if _, err := io.Copy(f, tr); err != nil {
+		written, err := io.Copy(f, io.LimitReader(tr, maxBinaryBytes+1))
+		if err != nil {
 			f.Close()
 			os.Remove(tmp)
 			return err
+		}
+		if written > maxBinaryBytes {
+			f.Close()
+			os.Remove(tmp)
+			return fmt.Errorf("the opencode binary in the package is larger than %d MB", maxBinaryBytes>>20)
 		}
 		f.Close()
 		found = true

@@ -15,6 +15,11 @@ import (
 	"time"
 )
 
+// The runtime library is copied out of the downloaded .aar straight to disk. A zip member can declare one size and
+// produce another, so the copy is capped: 512 MB is far above the real .so and turns a malformed archive into an error
+// instead of a full disk.
+const maxRuntimeLibBytes = 512 << 20
+
 // job is one download running in the background; the app polls its progress through /status.
 type job struct {
 	mu      sync.Mutex
@@ -222,10 +227,16 @@ func (m *Manager) installRuntime(ctx context.Context, j *job) error {
 		if err != nil {
 			return err
 		}
-		if _, err := io.Copy(out, rc); err != nil {
+		written, err := io.Copy(out, io.LimitReader(rc, maxRuntimeLibBytes+1))
+		if err != nil {
 			out.Close()
 			os.Remove(tmp)
 			return err
+		}
+		if written > maxRuntimeLibBytes {
+			out.Close()
+			os.Remove(tmp)
+			return fmt.Errorf("%s in the LiteRT-LM archive is larger than %d MB", want, maxRuntimeLibBytes>>20)
 		}
 		if err := out.Close(); err != nil {
 			return err

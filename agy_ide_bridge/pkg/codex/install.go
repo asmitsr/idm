@@ -35,6 +35,11 @@ import (
 
 const latestReleaseURL = "https://api.github.com/repos/openai/codex/releases/latest"
 
+// A release member is written straight to disk as a binary. The tar header can claim any size and the gzip stream
+// can keep producing data after it, so the copy is capped: 512 MB is far above the real binary (~100 MB) and turns a
+// zip bomb or a corrupted download into an error instead of a full disk.
+const maxBinaryBytes = 512 << 20
+
 // officialInstallerURL is Codex's own installer script (releases.openai.com, GitHub Releases as its fallback).
 const officialInstallerURL = "https://chatgpt.com/codex/install.sh"
 
@@ -485,10 +490,16 @@ func (m *Manager) downloadMember(ctx context.Context, j *installJob, asset *rele
 		if err != nil {
 			return err
 		}
-		if _, err := io.Copy(f, tr); err != nil {
+		written, err := io.Copy(f, io.LimitReader(tr, maxBinaryBytes+1))
+		if err != nil {
 			f.Close()
 			os.Remove(out)
 			return err
+		}
+		if written > maxBinaryBytes {
+			f.Close()
+			os.Remove(out)
+			return fmt.Errorf("%s in the release is larger than %d MB", member, maxBinaryBytes>>20)
 		}
 		if err := f.Close(); err != nil {
 			os.Remove(out)

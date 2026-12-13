@@ -678,10 +678,15 @@ func (h *Handler) RestoreConversationHandler(w http.ResponseWriter, r *http.Requ
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to create temp zip: " + err.Error()})
 			return
 		}
-		n, err := io.Copy(out, file)
+		n, err := io.Copy(out, io.LimitReader(file, maxRestoreArchiveBytes+1))
 		out.Close()
 		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to save temp zip: " + err.Error()})
+			return
+		}
+		if n > maxRestoreArchiveBytes {
+			_ = os.Remove(tempZip)
+			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "The archive is larger than a conversation restore allows"})
 			return
 		}
 		f, err := os.Open(tempZip)
@@ -699,10 +704,15 @@ func (h *Handler) RestoreConversationHandler(w http.ResponseWriter, r *http.Requ
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to create temp zip: " + err.Error()})
 			return
 		}
-		n, err := io.Copy(out, r.Body)
+		n, err := io.Copy(out, io.LimitReader(r.Body, maxRestoreArchiveBytes+1))
 		out.Close()
 		if err != nil || n == 0 {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Empty or invalid archive stream"})
+			return
+		}
+		if n > maxRestoreArchiveBytes {
+			_ = os.Remove(tempZip)
+			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "The archive is larger than a conversation restore allows"})
 			return
 		}
 		f, err := os.Open(tempZip)
@@ -783,6 +793,7 @@ func (h *Handler) RestoreConversationHandler(w http.ResponseWriter, r *http.Requ
 	ownsPath := func(rel string) bool {
 		return rel == detectedConvID || strings.HasPrefix(rel, detectedConvID+".") || strings.HasPrefix(rel, detectedConvID+"/")
 	}
+	var extracted int64
 	for _, file := range zipReader.File {
 		cleanName := filepath.Clean(file.Name)
 		if strings.HasPrefix(cleanName, "..") || strings.HasPrefix(cleanName, "/") || strings.HasPrefix(cleanName, "\\") {
@@ -812,10 +823,22 @@ func (h *Handler) RestoreConversationHandler(w http.ResponseWriter, r *http.Requ
 		if mode == 0 {
 			mode = 0644
 		}
+		if int64(file.UncompressedSize64) > maxRestoreEntryBytes {
+			rc.Close()
+			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "The archive holds a file larger than a conversation restore allows"})
+			return
+		}
 		outFile, err := os.OpenFile(destPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, mode)
 		if err == nil {
-			_, _ = io.Copy(outFile, rc)
+			written, copyErr := io.Copy(outFile, io.LimitReader(rc, maxRestoreEntryBytes+1))
 			outFile.Close()
+			extracted += written
+			if copyErr == nil && (written > maxRestoreEntryBytes || extracted > maxRestoreTotalBytes) {
+				_ = os.Remove(destPath)
+				rc.Close()
+				writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "The archive is larger than a conversation restore allows"})
+				return
+			}
 		}
 		rc.Close()
 	}
@@ -1460,6 +1483,17 @@ func expandHome(p string) string {
 
 // fileReadUnsizedCap: files that report no size (/proc, /sys) are read up to this; their size is only known by reading.
 const fileReadUnsizedCap = 16 << 20
+
+// A conversation restore writes an uploaded zip to the app's data dir and then unpacks it. Both steps are capped: a
+// zip can declare small members and still produce a huge stream, and many members can fill the disk just as well as
+// one big one. The limits are per archive, per member and in total.
+// Variables rather than constants so a test can lower them: a 512 MB archive in a unit test would cost more than
+// the check it proves.
+var (
+	maxRestoreArchiveBytes int64 = 512 << 20
+	maxRestoreEntryBytes   int64 = 256 << 20
+	maxRestoreTotalBytes   int64 = 1 << 30
+)
 
 // FileReadHandler sends a file's bytes with what they are: X-File-Category ("text", "image" or "binary", judged from the
 // first bytes), X-File-Mime and X-File-Size. The file is streamed, never held in memory whole: a few reads of a big file

@@ -450,8 +450,9 @@ object PetFloating : LifecycleOwner, SavedStateRegistryOwner {
     /**
      * Double-tap (when set to) and the menu's Open chat / Float: the chat that needs the user most (waiting for an
      * approval or an answer the longest, else the one working that started last; else the chat it was on), in the
-     * floating chat window ([float]) or in IDM. The floating window shows the app's chat, so it needs the app
-     * running (as the home screen's Reply links): otherwise the chat opens in IDM.
+     * floating chat window ([float]) or in IDM. The floating window shares the process-wide [ChatViewModel], so
+     * it can open directly even after [MainActivity] is swiped away from Recents; only when [chat] is null does it
+     * fall back to opening IDM.
      */
     /** The pet's short hop first ([PetSim.onOpenChat]), then [openChat] once it has landed; one at a time. */
     private var openJob: Job? = null
@@ -472,7 +473,7 @@ object PetFloating : LifecycleOwner, SavedStateRegistryOwner {
         val intent = when {
             vm == null -> best?.let { ai.antigem.data.homescreen.HomeLinks.intent(a, ai.antigem.data.homescreen.HomeLinks.Target.Chat(it.second, it.first)) }
                 ?: Intent(a, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            float && MainActivity.currentInstance != null -> {
+            float -> {
                 best?.let { vm.openChatFromOutside(it.first, it.second) }
                 Intent(a, ai.antigem.ui.bubble.FloatingChatActivity::class.java).addFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or

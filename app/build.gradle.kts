@@ -245,8 +245,26 @@ android {
             // the Linux bridge for the Ubuntu chroot is packed (see hasChroot)
             buildConfigField("boolean", "HAS_CHROOT", "${hasChroot("debug")}")
             // Perf: the debug APK is what testers actually install, so shrink it like release
-            // (same R8 rules). Still debuggable + debug-signed + ai.antidev, so it installs
-            // over the old debug build and BuildConfig.DEBUG behaviour is unchanged.
+            // (same R8 rules). Still debuggable + ai.antidev, so BuildConfig.DEBUG
+            // behaviour is unchanged.
+            // Consistent signer: the debug APK is the in-app updater's download, so it must
+            // be signed with the owner's keystore (same secrets as release) — the default
+            // debug keystore is generated fresh on every CI runner, so each build had a
+            // different signer and Android refused to install it over the previous one
+            // ("package conflicts with an existing package"). CI sets
+            // IDM_REQUIRE_CONSISTENT_SIGNING=1 so a missing secret fails the build instead
+            // of silently publishing another random-signed APK. Local debug builds without
+            // the secrets still use the local debug keystore.
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            } else if (System.getenv("IDM_REQUIRE_CONSISTENT_SIGNING") == "1") {
+                throw GradleException(
+                    "Consistent signing is required but the owner's keystore secrets are " +
+                        "missing (RELEASE_KEYSTORE_BASE64 / IDM_KEYSTORE_PASSWORD / " +
+                        "IDM_KEY_PASSWORD). Refusing to publish a random-signed debug APK; " +
+                        "see docs/RELEASE-SIGNING.md."
+                )
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(

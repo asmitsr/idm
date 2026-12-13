@@ -1919,9 +1919,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Remote hub sign-in: hands the pasted localhost redirect address to the server (see AgyBridgeService.forwardLoginCallback). */
-    fun forwardLoginCallback(url: String, onResult: (Result<String>) -> Unit) {
+    fun forwardLoginCallback(browserUrl: String, callbackUrl: String, onResult: (Result<String>) -> Unit) {
+        if (pendingLoginUrl.value != browserUrl) return
         viewModelScope.launch {
-            val result = ai.antigem.data.remote.AgyBridgeService.instance.forwardLoginCallback(url)
+            val result = ai.antigem.data.remote.AgyBridgeService.instance.forwardLoginCallback(callbackUrl)
+            if (pendingLoginUrl.value != browserUrl) return@launch
             if (result.isSuccess) agyBackend.onLoginCallbackForwarded()
             onResult(result)
         }

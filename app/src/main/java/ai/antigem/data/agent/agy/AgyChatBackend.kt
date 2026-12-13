@@ -23,6 +23,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -480,6 +481,7 @@ class AgyChatBackend(
         }
     }
 
+    private var loginJob: Job? = null
     private var loginPollJob: Job? = null
     private var authCheckJob: Job? = null
     private var refreshQuotasJob: Job? = null
@@ -499,11 +501,17 @@ class AgyChatBackend(
         }
     }
 
-    fun cancelAgyLogin() {
+    private fun stopLoginAttempt() {
+        loginJob?.cancel()
+        loginJob = null
         loginPollJob?.cancel()
         loginPollJob = null
-        _isAuthBusy.value = false
         _pendingLoginUrl.value = null
+    }
+
+    fun cancelAgyLogin() {
+        stopLoginAttempt()
+        _isAuthBusy.value = false
         checkAgyAuthStatus(userInitiated = false)
     }
 
@@ -639,11 +647,12 @@ class AgyChatBackend(
             _authFeedbackMessage.tryEmit("Cannot sign in: no internet connection.")
             return
         }
+        stopLoginAttempt()
+        authCheckJob?.cancel()
         _isAuthBusy.value = true
         agyBridgeService.updateAuthChecking(true)
-        loginPollJob?.cancel()
 
-        backendScope.launch {
+        loginJob = backendScope.launch {
             val hubUrl = AuthPreferences.currentHubUrl
 
             // Pre-check: if user is already authenticated, finish immediately!
@@ -661,43 +670,39 @@ class AgyChatBackend(
 
             _authFeedbackMessage.tryEmit("Initiating sign-in with Antigravity...")
 
-            // 1. Poll for successful auth completion concurrently every 800ms
             startLoginPoll(hubUrl)
 
-            // 2. Kick off login RPC on daemon (Login RPC opens browser / triggers auth flow)
-            launch {
-                try {
-                    val authResult = agyHubClient.login(hubUrl).getOrNull()
-                    if (authResult != null && !authResult.has_valid_auth) {
-                        val verificationUrl = authResult.ineligible?.verification_url?.takeIf { it.isNotBlank() }
-                            ?: authResult.verification_required?.verification_url?.takeIf { it.isNotBlank() }
-                        // Google sign-in worked but agy refused the account (e.g. "not eligible: must be 18 or
-                        // older", often with no link): say why instead of polling on until "not signed in".
-                        // (agy 1.5.20 dropped the reason / message fields of ineligible, general_error and
-                        // tos_violation: ui_message is where it says why)
-                        val reason = authResult.ui_message.takeIf { it.isNotBlank() }
-                        if (verificationUrl != null || reason != null) {
-                            loginPollJob?.cancel()
-                            _isAuthBusy.value = false
-                            _pendingLoginUrl.value = null
-                            agyBridgeService.updateAuthChecking(false)
-                            _agyLoginIssue.value = AgyLoginIssue(
-                                message = reason ?: L.agent.agyChatBackend.yourAccountNeedsVerificationBeforeYou,
-                                verificationUrl = verificationUrl
-                            )
-                        }
+            try {
+                // Login supplies the browser URL through the bridge and waits for sign-in to finish.
+                val authResult = agyHubClient.login(hubUrl).getOrNull()
+                currentCoroutineContext().ensureActive()
+                if (authResult != null && !authResult.has_valid_auth) {
+                    val verificationUrl = authResult.ineligible?.verification_url?.takeIf { it.isNotBlank() }
+                        ?: authResult.verification_required?.verification_url?.takeIf { it.isNotBlank() }
+                    val reason = authResult.ui_message.takeIf { it.isNotBlank() }
+                    if (verificationUrl != null || reason != null) {
+                        loginPollJob?.cancel()
+                        _isAuthBusy.value = false
+                        _pendingLoginUrl.value = null
+                        agyBridgeService.updateAuthChecking(false)
+                        _agyLoginIssue.value = AgyLoginIssue(
+                            message = reason ?: L.agent.agyChatBackend.yourAccountNeedsVerificationBeforeYou,
+                            verificationUrl = verificationUrl
+                        )
                     }
-                } catch (e: Exception) {
-                    android.util.Log.d("ChatViewModel", "Hub login RPC finished/interrupted: ${e.message}")
                 }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                android.util.Log.d("ChatViewModel", "Hub login RPC finished/interrupted: ${e.message}")
             }
         }
     }
 
     fun logoutFromAgyHub() {
         if (_isAuthBusy.value) return
+        stopLoginAttempt()
         _isAuthBusy.value = true
-        loginPollJob?.cancel()
 
         backendScope.launch {
             val hubUrl = AuthPreferences.currentHubUrl
@@ -891,7 +896,7 @@ class AgyChatBackend(
         }
 
         backendScope.launch {
-            agyBridgeService.loginUrlEvents.collect { url ->
+            agyBridgeService.loginUrlEvents.distinctUntilChanged().collect { url ->
                 if (url.isNotBlank()) {
                     _pendingLoginUrl.value = url
                     // a sign-in has started (even one the server started): show "Signing in…" until it finishes

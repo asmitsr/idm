@@ -419,34 +419,92 @@ func GetConfig(projectDir string) (*models.GitConfig, error) {
 	}, nil
 }
 
+// validateGitRef rejects empty refs, option-like leading dashes, whitespace/control chars, and invalid ref traversal.
+func validateGitRef(ref string) error {
+	ref = strings.TrimSpace(ref)
+	if ref == "" {
+		return fmt.Errorf("branch name cannot be empty")
+	}
+	if strings.HasPrefix(ref, "-") {
+		return fmt.Errorf("invalid git ref: %q", ref)
+	}
+	if strings.ContainsAny(ref, " \t\r\n\x00") || strings.Contains(ref, "..") || strings.HasPrefix(ref, "/") || strings.HasSuffix(ref, "/") {
+		return fmt.Errorf("invalid git ref: %q", ref)
+	}
+	return nil
+}
+
+// validateCommitHash rejects empty hashes, leading dashes (git option injection), whitespace/control chars, colons, and ranges.
+func validateCommitHash(hash string) error {
+	hash = strings.TrimSpace(hash)
+	if hash == "" {
+		return fmt.Errorf("hash parameter required")
+	}
+	if strings.HasPrefix(hash, "-") || strings.ContainsAny(hash, " \t\r\n\x00:") || strings.Contains(hash, "..") {
+		return fmt.Errorf("invalid commit hash: %q", hash)
+	}
+	return nil
+}
+
+// resolveSafeRepoPath resolves p inside resolvedDir, rejecting path traversal and symlinks escaping resolvedDir.
+func resolveSafeRepoPath(resolvedDir, p string) (string, string, error) {
+	p = unquotePath(strings.TrimSpace(p))
+	if p == "" {
+		return "", "", fmt.Errorf("empty file path")
+	}
+	var fullPath string
+	if filepath.IsAbs(p) {
+		fullPath = filepath.Clean(p)
+	} else {
+		fullPath = filepath.Clean(filepath.Join(resolvedDir, p))
+	}
+	rel, err := filepath.Rel(resolvedDir, fullPath)
+	if err != nil || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return "", "", fmt.Errorf("path escapes repository root: %q", p)
+	}
+	if realRoot, err := filepath.EvalSymlinks(resolvedDir); err == nil {
+		if realTarget, err := filepath.EvalSymlinks(fullPath); err == nil {
+			realRel, relErr := filepath.Rel(realRoot, realTarget)
+			if relErr != nil || realRel == ".." || strings.HasPrefix(realRel, ".."+string(filepath.Separator)) || filepath.IsAbs(realRel) {
+				return "", "", fmt.Errorf("path escapes repository root via symlink: %q", p)
+			}
+		}
+	}
+	return filepath.ToSlash(rel), fullPath, nil
+}
+
 // SetConfig sets git user.name, user.email, pull.rebase, and remote origin URL.
 func SetConfig(projectDir string, req models.GitSetConfigReq) error {
-	scopeArgs := []string{"config"}
-	if req.IsGlobal {
-		scopeArgs = append(scopeArgs, "--global")
+	makeConfigArgs := func(key, value string) []string {
+		args := []string{"config"}
+		if req.IsGlobal {
+			args = append(args, "--global")
+		}
+		return append(args, "--", key, value)
 	}
 
 	if req.UserName != "" {
-		args := append(scopeArgs, "user.name", req.UserName)
-		if _, err := runGitCmd(projectDir, args...); err != nil {
+		if _, err := runGitCmd(projectDir, makeConfigArgs("user.name", req.UserName)...); err != nil {
 			return err
 		}
 	}
 	if req.UserEmail != "" {
-		args := append(scopeArgs, "user.email", req.UserEmail)
-		if _, err := runGitCmd(projectDir, args...); err != nil {
+		if _, err := runGitCmd(projectDir, makeConfigArgs("user.email", req.UserEmail)...); err != nil {
 			return err
 		}
 	}
 	if req.PullRebase != "" {
-		args := append(scopeArgs, "pull.rebase", req.PullRebase)
-		if _, err := runGitCmd(projectDir, args...); err != nil {
+		if _, err := runGitCmd(projectDir, makeConfigArgs("pull.rebase", req.PullRebase)...); err != nil {
 			return err
 		}
 	}
 	if req.RemoteURL != "" {
-		if _, err := runGitCmd(projectDir, "remote", "set-url", "origin", req.RemoteURL); err != nil {
-			_, _ = runGitCmd(projectDir, "remote", "add", "origin", req.RemoteURL)
+		remoteURL := strings.TrimSpace(req.RemoteURL)
+		if strings.HasPrefix(remoteURL, "-") {
+			return fmt.Errorf("invalid remote URL: %q", remoteURL)
+		}
+		if _, err := runGitCmd(projectDir, "remote", "set-url", "--", "origin", remoteURL); err != nil {
+			_, _ = runGitCmd(projectDir, "remote", "add", "--", "origin", remoteURL)
 		}
 	}
 	return nil
@@ -489,8 +547,8 @@ func GetBranches(projectDir string) ([]models.GitBranchInfo, error) {
 // CheckoutBranch switches to an existing branch or creates a new one.
 func CheckoutBranch(projectDir, branchName string, create bool) error {
 	branchName = strings.TrimSpace(branchName)
-	if branchName == "" {
-		return fmt.Errorf("branch name cannot be empty")
+	if err := validateGitRef(branchName); err != nil {
+		return err
 	}
 	if create {
 		_, err := runGitCmd(projectDir, "checkout", "-b", branchName)
@@ -652,8 +710,16 @@ func GetDiff(projectDir, path string, staged bool) (*models.GitDiffResponse, err
 		}, err
 	}
 
-	relPath := cleanRelPath(resolvedDir, path)
-	fullPath := filepath.Join(resolvedDir, relPath)
+	relPath, fullPath, err := resolveSafeRepoPath(resolvedDir, path)
+	if err != nil {
+		return &models.GitDiffResponse{
+			Path:      path,
+			Staged:    staged,
+			Diff:      "",
+			Additions: 0,
+			Deletions: 0,
+		}, err
+	}
 
 	var out string
 	if staged {
@@ -667,7 +733,7 @@ func GetDiff(projectDir, path string, staged bool) (*models.GitDiffResponse, err
 		if out == "" {
 			// For untracked or new files, diff against /dev/null
 			if fi, statErr := os.Stat(fullPath); statErr == nil && !fi.IsDir() {
-				out, _ = runGitDiffCmd(resolvedDir, "diff", "--no-index", "/dev/null", fullPath)
+				out, _ = runGitDiffCmd(resolvedDir, "diff", "--no-index", "--", "/dev/null", fullPath)
 			}
 		}
 	}
@@ -742,8 +808,8 @@ func GetLog(projectDir string, limit int, skip int) ([]models.GitCommitLog, erro
 // GetCommitDetails returns detailed metadata and changed files for a commit.
 func GetCommitDetails(projectDir, hash string) (*models.GitCommitDetails, error) {
 	hash = strings.TrimSpace(hash)
-	if hash == "" {
-		return nil, fmt.Errorf("hash parameter required")
+	if err := validateCommitHash(hash); err != nil {
+		return nil, err
 	}
 
 	headerOut, err := runGitCmd(projectDir, "show", "-s", "--format=%H%x00%h%x00%an%x00%cr%x00%s%x00%b", hash)
@@ -812,12 +878,34 @@ func GetCommitDetails(projectDir, hash string) (*models.GitCommitDetails, error)
 
 // GetCommitFileDiff returns unified diff of a specific file at a commit vs its parent.
 func GetCommitFileDiff(projectDir, hash, filePath string) (string, error) {
-	relPath := cleanRelPath(projectDir, filePath)
-	return runGitDiffCmd(projectDir, "show", "--format=", "--patch", hash, "--", relPath)
+	hash = strings.TrimSpace(hash)
+	if err := validateCommitHash(hash); err != nil {
+		return "", err
+	}
+	resolvedDir, err := cleanDir(projectDir)
+	if err != nil {
+		return "", err
+	}
+	relPath, _, err := resolveSafeRepoPath(resolvedDir, filePath)
+	if err != nil {
+		return "", err
+	}
+	return runGitDiffCmd(resolvedDir, "show", "--format=", "--patch", hash, "--", relPath)
 }
 
 // GetCommitFileContent returns the full content of a file at a specific commit.
 func GetCommitFileContent(projectDir, hash, filePath string) (string, error) {
-	relPath := cleanRelPath(projectDir, filePath)
-	return runGitCmd(projectDir, "show", fmt.Sprintf("%s:%s", hash, relPath))
+	hash = strings.TrimSpace(hash)
+	if err := validateCommitHash(hash); err != nil {
+		return "", err
+	}
+	resolvedDir, err := cleanDir(projectDir)
+	if err != nil {
+		return "", err
+	}
+	relPath, _, err := resolveSafeRepoPath(resolvedDir, filePath)
+	if err != nil {
+		return "", err
+	}
+	return runGitCmd(resolvedDir, "show", fmt.Sprintf("%s:%s", hash, relPath))
 }

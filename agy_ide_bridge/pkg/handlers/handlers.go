@@ -9,6 +9,7 @@ import (
 	"database/sql"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"gemini-server/pkg/buildinfo"
 	"io"
@@ -660,10 +661,19 @@ func (h *Handler) RestoreConversationHandler(w http.ResponseWriter, r *http.Requ
 	var size int64
 
 	if strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+		r.Body = http.MaxBytesReader(w, r.Body, maxRestoreArchiveBytes+(1<<20))
 		err := r.ParseMultipartForm(128 << 20)
 		if err != nil {
+			var maxErr *http.MaxBytesError
+			if errors.As(err, &maxErr) {
+				writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "The archive is larger than a conversation restore allows"})
+				return
+			}
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Failed to parse multipart form: " + err.Error()})
 			return
+		}
+		if r.MultipartForm != nil {
+			defer r.MultipartForm.RemoveAll()
 		}
 		file, _, err := r.FormFile("file")
 		if err != nil {
@@ -789,10 +799,25 @@ func (h *Handler) RestoreConversationHandler(w http.ResponseWriter, r *http.Requ
 		return
 	}
 
-	// 3. Unpack that conversation's files only
+	// 3. Unpack that conversation's files into a staging folder first, then move them into place once every member
+	//    passes the size and integrity checks: a rejected or corrupted archive never leaves partial data behind.
 	ownsPath := func(rel string) bool {
 		return rel == detectedConvID || strings.HasPrefix(rel, detectedConvID+".") || strings.HasPrefix(rel, detectedConvID+"/")
 	}
+	stageDir, err := os.MkdirTemp(targetBaseDir, ".restore-stage-*")
+	if err != nil {
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to create restore staging dir: " + err.Error()})
+		return
+	}
+	defer os.RemoveAll(stageDir)
+
+	type stagedFile struct {
+		src  string
+		dst  string
+		mode os.FileMode
+	}
+	var stagedDirs []string
+	var stagedFiles []stagedFile
 	var extracted int64
 	for _, file := range zipReader.File {
 		cleanName := filepath.Clean(file.Name)
@@ -811,36 +836,71 @@ func (h *Handler) RestoreConversationHandler(w http.ResponseWriter, r *http.Requ
 			continue
 		}
 		if file.FileInfo().IsDir() {
-			_ = os.MkdirAll(destPath, 0755)
+			stagedDirs = append(stagedDirs, destPath)
 			continue
 		}
-		_ = os.MkdirAll(filepath.Dir(destPath), 0755)
+		remaining := maxRestoreTotalBytes - extracted
+		if remaining < 0 {
+			remaining = 0
+		}
+		if file.UncompressedSize64 > uint64(maxRestoreEntryBytes) {
+			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "The archive holds a file larger than a conversation restore allows"})
+			return
+		}
+		if file.UncompressedSize64 > uint64(remaining) {
+			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "The archive is larger than a conversation restore allows"})
+			return
+		}
 		rc, err := file.Open()
 		if err != nil {
-			continue
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Failed to read archive entry: " + err.Error()})
+			return
 		}
 		mode := file.Mode().Perm()
 		if mode == 0 {
 			mode = 0644
 		}
-		if int64(file.UncompressedSize64) > maxRestoreEntryBytes {
+		entryCap := maxRestoreEntryBytes
+		if remaining < entryCap {
+			entryCap = remaining
+		}
+		stagePath := filepath.Join(stageDir, fmt.Sprintf("f_%d", len(stagedFiles)))
+		outFile, err := os.OpenFile(stagePath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, mode)
+		if err != nil {
 			rc.Close()
-			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "The archive holds a file larger than a conversation restore allows"})
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to stage restore file: " + err.Error()})
 			return
 		}
-		outFile, err := os.OpenFile(destPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, mode)
-		if err == nil {
-			written, copyErr := io.Copy(outFile, io.LimitReader(rc, maxRestoreEntryBytes+1))
-			outFile.Close()
-			extracted += written
-			if copyErr == nil && (written > maxRestoreEntryBytes || extracted > maxRestoreTotalBytes) {
-				_ = os.Remove(destPath)
-				rc.Close()
-				writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "The archive is larger than a conversation restore allows"})
-				return
-			}
-		}
+		written, copyErr := io.Copy(outFile, io.LimitReader(rc, entryCap+1))
+		closeErr := outFile.Close()
 		rc.Close()
+		extracted += written
+		if written > maxRestoreEntryBytes || extracted > maxRestoreTotalBytes {
+			writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "The archive is larger than a conversation restore allows"})
+			return
+		}
+		if copyErr != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "Corrupted archive entry: " + copyErr.Error()})
+			return
+		}
+		if closeErr != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to write restore file: " + closeErr.Error()})
+			return
+		}
+		stagedFiles = append(stagedFiles, stagedFile{src: stagePath, dst: destPath, mode: mode})
+	}
+	for _, dir := range stagedDirs {
+		_ = os.MkdirAll(dir, 0755)
+	}
+	for _, sf := range stagedFiles {
+		if err := os.MkdirAll(filepath.Dir(sf.dst), 0755); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to create restore directory: " + err.Error()})
+			return
+		}
+		if err := moveRestoredFile(sf.src, sf.dst, sf.mode); err != nil {
+			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "Failed to install restored file: " + err.Error()})
+			return
+		}
 	}
 
 	now := time.Now().UTC()
@@ -1487,13 +1547,39 @@ const fileReadUnsizedCap = 16 << 20
 // A conversation restore writes an uploaded zip to the app's data dir and then unpacks it. Both steps are capped: a
 // zip can declare small members and still produce a huge stream, and many members can fill the disk just as well as
 // one big one. The limits are per archive, per member and in total.
-// Variables rather than constants so a test can lower them: a 512 MB archive in a unit test would cost more than
+// Variables rather than constants so a test can lower them: a 2 GB archive in a unit test would cost more than
 // the check it proves.
 var (
-	maxRestoreArchiveBytes int64 = 512 << 20
-	maxRestoreEntryBytes   int64 = 256 << 20
-	maxRestoreTotalBytes   int64 = 1 << 30
+	maxRestoreArchiveBytes int64 = 2 << 30
+	maxRestoreEntryBytes   int64 = 2 << 30
+	maxRestoreTotalBytes   int64 = 2 << 30
 )
+
+func moveRestoredFile(src, dst string, mode os.FileMode) error {
+	if err := os.Rename(src, dst); err == nil {
+		return nil
+	}
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, mode)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		_ = os.Remove(dst)
+		return err
+	}
+	if err := out.Close(); err != nil {
+		_ = os.Remove(dst)
+		return err
+	}
+	_ = os.Remove(src)
+	return nil
+}
 
 // FileReadHandler sends a file's bytes with what they are: X-File-Category ("text", "image" or "binary", judged from the
 // first bytes), X-File-Mime and X-File-Size. The file is streamed, never held in memory whole: a few reads of a big file

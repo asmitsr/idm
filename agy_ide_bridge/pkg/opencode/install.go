@@ -25,10 +25,10 @@ import (
 // package @opencode/cli-<target> and puts its binary in ~/.opencode/bin; this does the same in Go, so it also works
 // on Termux (no bash script assumptions) and the sha512 of the download is checked against the registry's.
 
-// The package's binary is copied straight to disk. The tar header can claim any size and the gzip stream can keep
-// producing data after it, so the copy is capped: 512 MB is far above the real binary (~100 MB) and turns a zip bomb
-// or a corrupted download into an error instead of a full disk.
-const maxBinaryBytes = 512 << 20
+// The package's binary is copied straight to disk. A tar header can declare an arbitrarily large size inside a small
+// gzip stream, so the copy is capped: 2 GB leaves ample headroom above the real binary (~255 MB) while turning a
+// gzip/tar bomb or corrupted download into an error instead of a full disk.
+const maxBinaryBytes = 2 << 30
 
 const latestURL = "https://opencode.ai/update/api/latest/cli/npm"
 

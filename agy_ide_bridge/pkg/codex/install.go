@@ -35,10 +35,10 @@ import (
 
 const latestReleaseURL = "https://api.github.com/repos/openai/codex/releases/latest"
 
-// A release member is written straight to disk as a binary. The tar header can claim any size and the gzip stream
-// can keep producing data after it, so the copy is capped: 512 MB is far above the real binary (~100 MB) and turns a
-// zip bomb or a corrupted download into an error instead of a full disk.
-const maxBinaryBytes = 512 << 20
+// A release member is written straight to disk as a binary. A tar header can declare an arbitrarily large size inside
+// a small gzip stream, so the copy is capped: 2 GB leaves ample headroom above the real binary (~285 MB) while turning
+// a gzip/tar bomb or corrupted download into an error instead of a full disk.
+const maxBinaryBytes = 2 << 30
 
 // officialInstallerURL is Codex's own installer script (releases.openai.com, GitHub Releases as its fallback).
 const officialInstallerURL = "https://chatgpt.com/codex/install.sh"

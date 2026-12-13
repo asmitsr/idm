@@ -16,9 +16,9 @@ import (
 )
 
 // The runtime library is copied out of the downloaded .aar straight to disk. A zip member can declare one size and
-// produce another, so the copy is capped: 512 MB is far above the real .so and turns a malformed archive into an error
+// produce another, so the copy is capped: 2 GB is far above the real .so and turns a malformed archive into an error
 // instead of a full disk.
-const maxRuntimeLibBytes = 512 << 20
+const maxRuntimeLibBytes = 2 << 30
 
 // job is one download running in the background; the app polls its progress through /status.
 type job struct {

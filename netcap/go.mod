@@ -1,6 +1,6 @@
 module antigem/netcap
 
-go 1.26.5
+go 1.26.12
 
 require (
 	github.com/andybalholm/brotli v1.3.0

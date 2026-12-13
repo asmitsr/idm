@@ -355,11 +355,12 @@ class MainActivity : ComponentActivity() {
 
             var appUpdateCheckDone by remember { mutableStateOf(false) }
             // beta updates turned off by themselves with this stable version: told once, after the app's update dialog
-            var showBetaOffNotice by remember { mutableStateOf(ai.antigem.data.updater.BetaUpdates.offNoticeDue(this@MainActivity)) }
+            var showBetaOffNotice by remember { mutableStateOf(false) }
             // the settings file was found damaged and rebuilt (AuthPreferences.rebuildSettings): told once, after the update notices
             val settingsResetNotice by ai.antigem.data.preferences.AuthPreferences.settingsResetNotice.collectAsState()
 
             LaunchedEffect(Unit) {
+                showBetaOffNotice = ai.antigem.data.updater.BetaUpdates.offNoticeDue(this@MainActivity)
                 updateManager.checkForUpdates().onSuccess { info ->
                     pendingUpdateInfo = info
                 }

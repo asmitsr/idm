@@ -1,6 +1,6 @@
 
 ## For every AI agent (all models)
-
+- Never use emulator in the system for testing(only if user said you in prompt to start and run inside)
 ### Settings search: tag every new Settings row
 Settings has a search (`app/src/main/java/ai/antigem/ui/settings/search/`). Pages are found automatically (the
 `SettingsSection` enum and the agents' sub-page enums); a single row is found only when it is tagged.

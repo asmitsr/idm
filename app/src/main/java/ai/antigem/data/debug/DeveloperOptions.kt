@@ -15,7 +15,7 @@ import androidx.compose.runtime.setValue
  * results) and makes what is inside inactive, without forgetting it: the Diagnostics switches are parked and switched
  * off, and come back as they were when it is turned on again; "Always get beta updates" only counts while it is on.
  *
- * Costs nothing until used: one small SharedPreferences file, read on first use.
+ * The app loads the saved settings before the first Compose screen.
  */
 object DeveloperOptions {
     private const val PREFS = "developer_options"
@@ -58,7 +58,7 @@ object DeveloperOptions {
         }
     }
 
-    /** Reads the saved state (once); [enabled] is right after it. */
+    /** Loads the saved state once, before any screen reads [enabled]. */
     fun init(context: Context) {
         prefs(context)
     }

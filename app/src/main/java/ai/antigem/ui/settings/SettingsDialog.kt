@@ -475,8 +475,6 @@ fun SettingsDialog(
     val searchState = ai.antigem.ui.settings.search.rememberSettingsSearchState()
     // a result opened from search: its page, and the page search was opened from (see SearchReturn)
     var searchReturn by remember { mutableStateOf<SearchReturn?>(null) }
-    // Developer options (read once): their pages only while they are on
-    remember(context) { ai.antigem.data.debug.DeveloperOptions.init(context) }
     val developerOn = ai.antigem.data.debug.DeveloperOptions.enabled
     // pages that can be opened now (an agent that is off has no pages)
     val searchAvailable: (SettingsSection) -> Boolean = { s ->

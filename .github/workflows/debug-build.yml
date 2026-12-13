@@ -26,7 +26,21 @@ jobs:
           go-version-file: 'agy_ide_bridge/go.mod'
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
+      - name: Restore keystore from secret
+        env:
+          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$RELEASE_KEYSTORE_BASE64" ]; then
+            echo "RELEASE_KEYSTORE_BASE64 secret is missing; refusing to publish a random-signed APK."
+            exit 1
+          fi
+          echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > app/release.jks
       - name: Build Debug APK
+        env:
+          IDM_REQUIRE_CONSISTENT_SIGNING: "1"
+          IDM_KEYSTORE_PASSWORD: ${{ secrets.IDM_KEYSTORE_PASSWORD }}
+          IDM_KEY_ALIAS: ${{ secrets.IDM_KEY_ALIAS }}
+          IDM_KEY_PASSWORD: ${{ secrets.IDM_KEY_PASSWORD }}
         run: |
           chmod +x gradlew scripts/build_all_apks.sh
           ./scripts/build_all_apks.sh

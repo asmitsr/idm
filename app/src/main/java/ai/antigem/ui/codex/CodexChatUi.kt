@@ -375,8 +375,11 @@ fun codexQuotaWindows(limits: ai.antigem.data.agent.codex.CodexRateLimits?): Lis
 /** Codex's model picker: the models the signed-in account can use, under the plan's usage limits. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CodexModelSheet(backend: CodexChatBackend, onOpenSettings: () -> Unit, onDismiss: () -> Unit) {
-    val models by backend.availableModels.collectAsState()
+fun CodexModelSheet(backend: CodexChatBackend, apiModelsOnly: Boolean, onOpenSettings: () -> Unit, onDismiss: () -> Unit) {
+    val availableModels by backend.availableModels.collectAsState()
+    val models = remember(availableModels, apiModelsOnly) {
+        if (apiModelsOnly) availableModels.filter { ai.antigem.data.agent.codex.codexProviderOf(it.id).isNotEmpty() } else availableModels
+    }
     val selected by backend.selectedModelId.collectAsState()
     val refreshing by backend.isRefreshingModels.collectAsState()
     val error by backend.modelsError.collectAsState()

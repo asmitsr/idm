@@ -62,10 +62,19 @@ enum class CodexState(private val labelText: () -> String) {
 
     /** Sending a message cannot work in this state. */
     val isBlocking get() = this == NOT_INSTALLED || this == DISABLED || this == OUTDATED || this == OFFLINE || this == SIGNED_OUT
+
+    internal fun withCustomModels(hasCustomModels: Boolean): CodexState =
+        if (this == SIGNED_OUT && hasCustomModels) READY else this
+
+    /** A saved API route can replace sign-in, but cannot fix an unavailable CLI or server. */
+    internal fun isReadyViaApi(account: CodexAccount?, hasCustomModels: Boolean): Boolean =
+        withCustomModels(hasCustomModels) == READY && (account?.isApiKey ?: hasCustomModels)
 }
 
 /** The signed-in account (`account/read`). */
-data class CodexAccount(val type: String, val email: String?, val plan: String?)
+data class CodexAccount(val type: String, val email: String?, val plan: String?) {
+    val isApiKey: Boolean get() = type == "apiKey"
+}
 
 /** One usage-limit window (`account/rateLimits/read`): share used, its length and when it resets (epoch seconds). */
 data class CodexLimitWindow(val usedPercent: Double, val windowMinutes: Long?, val resetsAt: Long?)
@@ -146,11 +155,10 @@ class CodexChatBackend(
     val pendingProviderSwitch: StateFlow<CodexProviderSwitch?> = _pendingProviderSwitch.asStateFlow()
 
     /**
-     * [state] as a chat sees it: signed out of ChatGPT is no obstacle when custom providers have models (the chat
-     * screen lets you write; a ChatGPT model then answers with Codex's own sign-in error).
+     * [state] as a chat sees it: when custom providers have models, a chat can use one while signed out of ChatGPT.
      */
     val chatState: StateFlow<CodexState> = combine(_state, _providers) { st, ps ->
-        if (st == CodexState.SIGNED_OUT && ps.any { it.models.isNotEmpty() }) CodexState.READY else st
+        st.withCustomModels(ps.any { it.models.isNotEmpty() })
     }.stateIn(backendScope, SharingStarted.Eagerly, CodexState.CHECKING)
     private val _status = MutableStateFlow<CodexStatus?>(null)
     /** The bridge's last status answer (version, binary, error). */

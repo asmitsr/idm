@@ -166,14 +166,15 @@ fun ClaudeSettingsGroup(deps: ClaudeSettingsDeps, cardBg: Color, onOpen: (Claude
         if (settings == null) deps.config.loadSettings()
     }
     val state by deps.account.state.collectAsState()
+    val providers by deps.backend.providers.collectAsState()
     val auth = status?.auth
+    val usingCustomApi = state == ClaudeStatus.SIGNED_OUT && providers.any { it.models.isNotEmpty() }
     val accountBadge = when (state) {
         ClaudeStatus.READY -> auth?.subscriptionType?.let { ai.antigem.ui.agents.claudePlanLabel(it) } ?: L.common.signedIn
         ClaudeStatus.SIGNED_OUT -> L.claude.settings.signedOut
         else -> state.label
     }
-    val accountColor = state.dotColor
-    val providers by deps.backend.providers.collectAsState()
+    val accountColor = if (usingCustomApi) MaterialTheme.colorScheme.onSurfaceVariant else state.dotColor
     val allowCount = settings?.let { deps.config.rules("allow").size } ?: 0
     fun row(page: ClaudeSettingsPage, icon: androidx.compose.ui.graphics.vector.ImageVector, value: String? = null, valueColor: Color? = null) =
         ai.antigem.ui.settings.SettingsRowItem(icon, ClaudeAccent, page.title, value, valueColor) { onOpen(page) }
@@ -258,6 +259,7 @@ private fun AccountPage(deps: ClaudeSettingsDeps) {
     val busy by deps.account.isBusy.collectAsState()
     val job by deps.config.cliJob.collectAsState()
     val state by deps.account.state.collectAsState()
+    val providers by deps.backend.providers.collectAsState()
     var showLogin by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -340,7 +342,10 @@ private fun AccountPage(deps: ClaudeSettingsDeps) {
                 }
             }
         } else {
-            Hint(L.claude.settings.signInWithYourClaudeSubscription)
+            Hint(
+                if (state == ClaudeStatus.SIGNED_OUT && providers.any { it.models.isNotEmpty() }) L.common.notSignedInCustomApiConfigured
+                else L.claude.settings.signInWithYourClaudeSubscription
+            )
             Spacer(Modifier.height(8.dp))
             Button(onClick = { showLogin = true }, enabled = !state.isBlocking && state != ClaudeStatus.CHECKING && (!busy || state == ClaudeStatus.SIGNING_IN),
                 colors = ButtonDefaults.buttonColors(containerColor = ClaudeAccent)) {

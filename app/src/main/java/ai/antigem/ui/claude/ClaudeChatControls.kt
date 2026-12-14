@@ -278,6 +278,7 @@ fun ClaudeControlsStrip(
 fun ClaudeModelSheet(
     backend: ClaudeChatBackend,
     account: ClaudeAccountManager,
+    apiModelsOnly: Boolean,
     onDismiss: () -> Unit
 ) {
     val models by backend.modelInfos.collectAsState()
@@ -327,7 +328,7 @@ fun ClaudeModelSheet(
             // Claude's own models need the Claude login; the providers' models only their key
             val signedOut = accountState == ai.antigem.data.agent.claude.ClaudeStatus.SIGNED_OUT
             val rows = when {
-                signedOut -> emptyList()
+                signedOut || apiModelsOnly -> emptyList()
                 models.isNotEmpty() -> models.map { Triple(it.value, it.displayName.ifBlank { it.value }, it.description) }
                 else -> fallback.filter { ClaudeChatBackend.providerOf(it.id).isEmpty() }.map { Triple(it.id, it.displayName, it.description) }
             }
@@ -338,7 +339,7 @@ fun ClaudeModelSheet(
             // picked comes back; one that is gone falls back to the Claude plan (All while signed out of Claude)
             val chips = if (customSections.isEmpty()) emptyList() else buildList {
                 add(ai.antigem.ui.models.ProviderChip(FILTER_ALL, L.models.providerFilter.all, rows.size + customCount))
-                add(ai.antigem.ui.models.ProviderChip(FILTER_PLAN, L.common.claude, rows.size, ClaudeChatBackend.providerOf(selected).isEmpty()))
+                if (!apiModelsOnly) add(ai.antigem.ui.models.ProviderChip(FILTER_PLAN, L.common.claude, rows.size, ClaudeChatBackend.providerOf(selected).isEmpty()))
                 customSections.forEach { p ->
                     add(ai.antigem.ui.models.ProviderChip("@${p.id}", p.name, p.models.size, ClaudeChatBackend.providerOf(selected) == p.id))
                 }
@@ -346,11 +347,11 @@ fun ClaudeModelSheet(
             val shownFilter = when {
                 chips.isEmpty() -> FILTER_ALL
                 chips.any { it.key == providerFilter } -> providerFilter!!
-                signedOut -> FILTER_ALL
+                signedOut || apiModelsOnly -> FILTER_ALL
                 else -> FILTER_PLAN
             }
             // the Claude plan's models and its usage (5h / 7d, groups) show under All and Claude only
-            val showPlan = shownFilter == FILTER_ALL || shownFilter == FILTER_PLAN
+            val showPlan = !apiModelsOnly && (shownFilter == FILTER_ALL || shownFilter == FILTER_PLAN)
             val shownCustom = when (shownFilter) {
                 FILTER_ALL -> customSections
                 FILTER_PLAN -> emptyList()

@@ -91,6 +91,10 @@ import ai.antigem.data.daemon.FileNode
 import ai.antigem.data.daemon.IdeApiClient
 import ai.antigem.data.daemon.ProjectItem
 import ai.antigem.data.daemon.IdeDaemonManager
+import ai.antigem.data.agent.claude.ClaudeChatBackend
+import ai.antigem.data.agent.claude.ClaudeStatus
+import ai.antigem.data.agent.codex.CodexState
+import ai.antigem.data.agent.codex.codexProviderOf
 import ai.antigem.domain.model.AiModel
 import ai.antigem.domain.model.ChatMessage
 import ai.antigem.domain.model.MessageRole
@@ -600,8 +604,11 @@ fun ChatScreen(
     val codexBackend = viewModel.codexBackend
     val codexPending by codexBackend.pendingApprovals.collectAsState()
     val codexState by codexBackend.chatState.collectAsState()
+    val codexAccountState by codexBackend.state.collectAsState()
     val codexStatus by codexBackend.status.collectAsState()
     val codexAccount by codexBackend.account.collectAsState()
+    val codexProviders by codexBackend.providers.collectAsState()
+    val codexHasCustomModels = codexProviders.any { it.models.isNotEmpty() }
     val codexModelsError by codexBackend.modelsError.collectAsState()
     var openCodexSettings by remember { mutableStateOf(false) }
     // the Codex page Settings opens on (Account & CLI for the Install button and Sign in, MCP for /mcp)
@@ -728,6 +735,11 @@ fun ChatScreen(
     }
 
     var showModelSelector by remember { mutableStateOf(false) }
+    val openChatModelSelector: () -> Unit = {
+        focusManager.clearFocus(force = true)
+        keyboardController?.hide()
+        showModelSelector = true
+    }
     var showThinkingSelector by remember { mutableStateOf(false) }
     var showTerminalInspector by remember { mutableStateOf(false) }
     var showLocalTerminalDialog by rememberSaveable { mutableStateOf(false) }
@@ -929,11 +941,22 @@ fun ChatScreen(
     var showClaudeUsage by remember { mutableStateOf(false) }
     var showClaudeContext by remember { mutableStateOf(false) }
     val claudeState by viewModel.claudeAccount.state.collectAsState()
+    val claudeProviders by claudeBackend.providers.collectAsState()
+    val claudeHasCustomModels = claudeProviders.any { it.models.isNotEmpty() }
     // a chat on a custom provider's model needs no Claude login: it can send (and shows no sign-in prompt) signed out
-    val claudeChatState = if (
-        ai.antigem.data.agent.claude.ClaudeChatBackend.providerOf(selectedModelId).isNotEmpty() &&
-        (claudeState == ai.antigem.data.agent.claude.ClaudeStatus.SIGNED_OUT || claudeState == ai.antigem.data.agent.claude.ClaudeStatus.SIGNING_IN)
-    ) ai.antigem.data.agent.claude.ClaudeStatus.READY else claudeState
+    val claudeProviderId = ClaudeChatBackend.providerOf(selectedModelId)
+    val claudeChatState = claudeState.withCustomModels(claudeProviderId.isNotEmpty())
+    val apiModelsOnly = isFreshNewChat && messages.isEmpty() && when {
+        isCodexChat -> codexAccountState == CodexState.SIGNED_OUT && codexHasCustomModels
+        isClaudeChat -> claudeState.needsSignIn && claudeHasCustomModels
+        else -> false
+    }
+    val needsApiModel = apiModelsOnly && if (isCodexChat) {
+        val providerId = codexProviderOf(selectedModelId)
+        codexProviders.none { it.id == providerId }
+    } else {
+        claudeProviders.none { it.id == claudeProviderId }
+    }
     val claudeStatusError by viewModel.claudeAccount.statusError.collectAsState()
     // a reply failed because the Claude sign-in expired while the app stayed open: once the re-check confirms the
     // sign-out, show the sign-in (as after a fresh start) instead of only the error; custom-provider chats need no login
@@ -986,6 +1009,7 @@ fun ChatScreen(
         ai.antigem.ui.agents.claudeStatusEntry(
             state = claudeState,
             status = claudeStatus,
+            hasCustomModels = claudeHasCustomModels,
             error = claudeStatusError,
             serverRestarting = serverRestarting,
             onSignIn = { showClaudeLogin = true },
@@ -1014,6 +1038,7 @@ fun ChatScreen(
             state = codexState,
             status = codexStatus,
             account = codexAccount,
+            hasCustomModels = codexHasCustomModels,
             serverRestarting = serverRestarting,
             // installs right away; Settings → Codex shows the progress
             onSetup = {
@@ -2896,7 +2921,23 @@ fun ChatScreen(
                                     )
                                 }
 
-                                if (isClaudeChat && claudeChatState != ai.antigem.data.agent.claude.ClaudeStatus.READY) {
+                                if (needsApiModel && !serverRestarting) {
+                                    ai.antigem.ui.agents.AgentSetupPrompt(
+                                        agent = if (isCodexChat) ai.antigem.domain.model.AgentKind.CODEX else ai.antigem.domain.model.AgentKind.CLAUDE,
+                                        title = L.common.apiConfigured,
+                                        message = L.chat.screen.chooseCustomProviderModel,
+                                        statusColor = QuotaGreen,
+                                        actionLabel = L.chat.screen.chooseApiModel,
+                                        onAction = openChatModelSelector,
+                                        secondaryLabel = L.common.accountCli,
+                                        onSecondary = {
+                                            if (isCodexChat) {
+                                                codexSettingsPage = ai.antigem.ui.codex.CodexSettingsPage.ACCOUNT
+                                                showSettingsDialog = true
+                                            } else openClaudeSetup()
+                                        }
+                                    )
+                                } else if (isClaudeChat && claudeChatState != ClaudeStatus.READY) {
                                     ai.antigem.ui.claude.ClaudeStatusPrompt(
                                         state = claudeChatState,
                                         error = claudeStatusError,
@@ -3376,7 +3417,7 @@ fun ChatScreen(
                         (isClaudeChat || ((isCodexChat || ai.antigem.ui.dsh.dshChatOnScreenNow()) && item.type == "command") ||
                             (isAgyChat && item.type == "command" && item.name.equals(ai.antigem.data.remote.SlashCommandsCache.COMPACT, ignoreCase = true))) &&
                             item.type != "app" && item.type != "plugin" && item.type != "custom" && item.argumentHint.isBlank() &&
-                            (slash == null || slash.nothingBefore) && !isActivelyRunning && attachments.isEmpty()
+                            (slash == null || slash.nothingBefore) && !isActivelyRunning && attachments.isEmpty() && !needsApiModel
                     }
                     androidx.compose.animation.AnimatedVisibility(
                         visible = slashSuggestions.isNotEmpty(),
@@ -3838,7 +3879,13 @@ fun ChatScreen(
                         else if (ai.antigem.ui.dsh.isDshChatOnScreen()) !ai.antigem.ui.dsh.dshStateOnScreen().isBlocking
                         else if (isCodexChat) codexState != ai.antigem.data.agent.codex.CodexState.OFFLINE && codexState != ai.antigem.data.agent.codex.CodexState.NOT_INSTALLED && codexState != ai.antigem.data.agent.codex.CodexState.DISABLED && codexState != ai.antigem.data.agent.codex.CodexState.OUTDATED
                         else if (isOpenCodeChat) !openCodeState.isBlocking else if (isClaudeChat) !claudeState.isBlocking else systemConnectionState.canSend,
-                    isAuth = if (ai.antigem.ui.local.isLocalChatOnScreen() || ai.antigem.ui.dsh.isDshChatOnScreen()) true else if (isCodexChat) codexState != ai.antigem.data.agent.codex.CodexState.SIGNED_OUT else if (isOpenCodeChat) true else if (isClaudeChat) claudeChatState != ai.antigem.data.agent.claude.ClaudeStatus.SIGNED_OUT && claudeChatState != ai.antigem.data.agent.claude.ClaudeStatus.SIGNING_IN else systemConnectionState.isAuth,
+                    isAuth = when {
+                        needsApiModel || ai.antigem.ui.local.isLocalChatOnScreen() || ai.antigem.ui.dsh.isDshChatOnScreen() || isOpenCodeChat -> true
+                        isCodexChat -> codexState != CodexState.SIGNED_OUT
+                        isClaudeChat -> !claudeChatState.needsSignIn
+                        else -> systemConnectionState.isAuth
+                    },
+                    needsApiModel = needsApiModel,
                     offlineMessage = if (ai.antigem.ui.local.isLocalChatOnScreen()) L.chat.screen.downloadTheRuntimeAndAModel2
                     else if (ai.antigem.ui.dsh.isDshChatOnScreen()) when (ai.antigem.ui.dsh.dshStateOnScreen()) {
                         ai.antigem.data.agent.dsh.DshState.NOT_INSTALLED -> L.chat.screen.dshIsNotInstalledOnThe
@@ -3867,11 +3914,7 @@ fun ChatScreen(
                     thinkingPreference = thinkingPref,
                     textFieldState = inputState,
                     onPasteUris = ::attachPastedUris,
-                    onOpenModelSelector = {
-                        focusManager.clearFocus(force = true)
-                        keyboardController?.hide()
-                        showModelSelector = true
-                    },
+                    onOpenModelSelector = openChatModelSelector,
                     onOpenThinkingSelector = {
                         focusManager.clearFocus(force = true)
                         keyboardController?.hide()
@@ -3896,6 +3939,10 @@ fun ChatScreen(
                             inputExpanded = false
                             return@ChatInputBar
                         }
+                        if (needsApiModel && appCmd == null) {
+                            openChatModelSelector()
+                            return@ChatInputBar
+                        }
                         // Antigravity's /context is the app's dialog (the hub has no such command)
                         if (isAgyChat && attachments.isEmpty() && text.trim().equals("/${ai.antigem.data.remote.SlashCommandsCache.APP_CONTEXT}", ignoreCase = true) &&
                             !ai.antigem.data.remote.SlashCommandsCache.isHubCommand(ai.antigem.data.remote.SlashCommandsCache.APP_CONTEXT)) {
@@ -3914,6 +3961,7 @@ fun ChatScreen(
                                 L.chat.screen.claudeCantReadAudioOrVideo,
                                 ai.antigem.ui.components.ChatToastType.ERROR
                             )
+                            inputState.clearText()
                             return@ChatInputBar
                         }
                         if (appCmd != null) {
@@ -4021,10 +4069,11 @@ fun ChatScreen(
     // Model Selector Bottom Sheet (Active Model at Top & Expandable Categories)
     if (isClaudeChat) ai.antigem.ui.claude.ClaudeProviderSwitchDialog(viewModel.claudeBackend)
     if (showModelSelector && isClaudeChat) {
-        ai.antigem.ui.claude.ClaudeModelSheet(viewModel.claudeBackend, viewModel.claudeAccount) { showModelSelector = false }
+        ai.antigem.ui.claude.ClaudeModelSheet(viewModel.claudeBackend, viewModel.claudeAccount, apiModelsOnly = apiModelsOnly) { showModelSelector = false }
     } else if (showModelSelector && isCodexChat) {
         ai.antigem.ui.codex.CodexModelSheet(
             viewModel.codexBackend,
+            apiModelsOnly = apiModelsOnly,
             onOpenSettings = { openCodexSettings = true; showSettingsDialog = true }
         ) { showModelSelector = false }
     } else if (showModelSelector && ai.antigem.ui.dsh.isDshChatOnScreen()) {
@@ -4302,7 +4351,7 @@ fun ChatScreen(
                 showSettingsDialog = true
             },
             codex = codexEntry,
-            codexEmail = codexAccount?.email,
+            codexAccount = codexAccount,
             codexFacts = listOfNotNull(
                 codexAccount?.plan?.replaceFirstChar { it.uppercase() }?.let { "$it plan" },
                 codexStatus?.version?.let { "CLI $it" }

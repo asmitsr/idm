@@ -7855,6 +7855,11 @@
     "voice.agyVoiceCallUi.voiceCallValue": "Voice call{value}",
     "voice.agyVoiceCallUi.reconnecting": "Reconnecting…",
     "voice.agyVoiceCallUi.reconnectingAttemptMax": "Reconnecting… ({attempt}/{max})",
+    "voice.agyVoiceCallUi.bluetooth": "Bluetooth",
+    "voice.agyVoiceCallUi.headphones": "Headphones",
+    "voice.agyVoiceCallUi.audioOutput": "Audio output",
+    "voice.agyVoiceCallUi.audioOutputValue": "Audio output, {output}",
+    "voice.agyVoiceCallUi.couldntSwitchAudioOutput": "Couldn't switch audio output",
     "voice.agyVoicePicker.useValue": "Use {value}",
     "voice.agyVoicePicker.swipeToHearEachVoiceYou": "Swipe to hear each voice. You can change it during a call too.",
     "voice.agyVoicePicker.chooseAVoice": "Choose a voice",
@@ -11584,11 +11589,6 @@
     "settings.languageTexts.filterMissing": "Filter chip: texts not translated yet",
     "settings.language.use": "Button: show the app in this language",
     "settings.language.getMore": "Section title: community translations to download",
-    "settings.language.sendGit": "Keep languages/{code}/<id>.json as it is: it is a file path",
-    "voice.agyVoiceCallUi.bluetooth": "Bluetooth",
-    "voice.agyVoiceCallUi.headphones": "Headphones",
-    "voice.agyVoiceCallUi.audioOutput": "Audio output",
-    "voice.agyVoiceCallUi.audioOutputValue": "Audio output, {output}",
-    "voice.agyVoiceCallUi.couldntSwitchAudioOutput": "Couldn't switch audio output"
+    "settings.language.sendGit": "Keep languages/{code}/<id>.json as it is: it is a file path"
   }
 }

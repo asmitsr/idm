@@ -36,8 +36,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import ai.antigem.i18n.L
 
 open class AntiGemService : Service(), LifecycleOwner, ViewModelStoreOwner, SavedStateRegistryOwner {
@@ -66,6 +69,7 @@ open class AntiGemService : Service(), LifecycleOwner, ViewModelStoreOwner, Save
         private const val TAG = "AntiGemService"
         private const val CHANNEL_ID = "antigem_termux_service_channel"
         private const val NOTIFICATION_ID = 1337
+        private val foreground = MutableStateFlow<AntiGemService?>(null)
 
         const val ACTION_WAKE_LOCK = "ai.antigem.service_wake_lock"
         const val ACTION_WAKE_UNLOCK = "ai.antigem.service_wake_unlock"
@@ -95,6 +99,19 @@ open class AntiGemService : Service(), LifecycleOwner, ViewModelStoreOwner, Save
             }
         }
 
+        /** Leaves the main thread free for onCreate before a home script opens its terminal. */
+        suspend fun startForHomeScript(context: Context) {
+            if (foreground.value != null) return
+            try {
+                start(context)
+            } catch (e: RuntimeException) {
+                // A refused request has no foreground deadline. Keep the existing best-effort script launch.
+                Log.w(TAG, "Could not start the terminal service for a home script", e)
+                return
+            }
+            withTimeout(15_000L) { foreground.first { it != null } }
+        }
+
         fun stop(context: Context) {
             val intent = Intent(context, ai.antigem.app.TermuxService::class.java).setAction(ACTION_STOP_SERVICE)
             context.startService(intent)
@@ -118,12 +135,12 @@ open class AntiGemService : Service(), LifecycleOwner, ViewModelStoreOwner, Save
 
     override fun onCreate() {
         super.onCreate()
+        runStartForeground()
         savedStateRegistryController.performRestore(null)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
 
-        runStartForeground()
         observeTerminalSessions()
         observeWorkingChats()
         observeTeams()
@@ -181,6 +198,7 @@ open class AntiGemService : Service(), LifecycleOwner, ViewModelStoreOwner, Save
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        foreground.compareAndSet(this, null)
         serviceScope.cancel()
         actionReleaseWakeLock()
 
@@ -216,6 +234,7 @@ open class AntiGemService : Service(), LifecycleOwner, ViewModelStoreOwner, Save
     private fun runStartForeground() {
         setupNotificationChannel()
         startForeground(NOTIFICATION_ID, buildNotification())
+        foreground.value = this
     }
 
     private fun setupNotificationChannel() {

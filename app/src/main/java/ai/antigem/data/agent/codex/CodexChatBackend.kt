@@ -12,6 +12,7 @@ import ai.antigem.data.agent.opencode.long
 import ai.antigem.data.agent.opencode.o
 import ai.antigem.data.agent.opencode.obj
 import ai.antigem.data.agent.opencode.str
+import ai.antigem.data.remote.McpDeviceId
 import ai.antigem.data.remote.dto.AskQuestionResponseItemDto
 import ai.antigem.domain.model.AgentKind
 import ai.antigem.domain.model.AiModel
@@ -1493,10 +1494,13 @@ class CodexChatBackend(
     /** One MCP server of Codex's config, with its live state (null until a chat connected it). */
     data class McpServer(val name: String, val config: JsonObject, val status: String?, val error: String?, val toolCount: Int)
 
+    private suspend fun readMcpConfig(): JsonObject =
+        client.rpc("config/read", buildJsonObject { put("includeLayers", false) }).getOrThrow()
+            .obj().o("config").o("mcp_servers") ?: JsonObject(emptyMap())
+
     /** The MCP servers in Codex's config (`mcp_servers`), with their state. */
     suspend fun mcpList(): Result<List<McpServer>> = runCatching {
-        val cfg = client.rpc("config/read", buildJsonObject { put("includeLayers", false) }).getOrThrow().obj().o("config").o("mcp_servers")
-            ?: JsonObject(emptyMap())
+        val cfg = readMcpConfig()
         val live = client.rpc("mcpServerStatus/list", buildJsonObject { put("detail", "toolsAndAuthOnly") }, timeoutMs = 60_000).getOrNull()
             .obj().a("data").orEmpty().mapNotNull { it.obj() }.associateBy { it.str("name").orEmpty() }
         cfg.keys.sorted().map { name ->
@@ -1515,9 +1519,7 @@ class CodexChatBackend(
     }
 
     /** Names of the MCP servers in Codex's config. */
-    suspend fun mcpServerNames(): Result<Set<String>> = runCatching {
-        client.rpc("config/read", buildJsonObject { put("includeLayers", false) }).getOrThrow().obj().o("config").o("mcp_servers")?.keys ?: emptySet()
-    }
+    suspend fun mcpServerNames(): Result<Set<String>> = runCatching { readMcpConfig().keys }
 
     private suspend fun writeMcp(name: String, value: JsonElement): Result<Unit> = runCatching {
         client.rpc("config/batchWrite", buildJsonObject {
@@ -1543,6 +1545,15 @@ class CodexChatBackend(
             put("url", url)
             if (headers.isNotEmpty()) put("http_headers", JsonObject(headers.mapValues { JsonPrimitive(it.value) }))
         })
+
+    /** Edits the saved headers in place, including for a server that is turned off. */
+    internal suspend fun updateMcpHeaders(name: String, url: String, headers: Map<String, String>): Result<Unit> = runCatching {
+        val config = readMcpConfig().o(name)
+        check('.' !in name && McpDeviceId.isAppEndpoint(url) && config.str("url") == url &&
+            config.o("env_http_headers").orEmpty().keys.none(McpDeviceId::isHeader)) { L.settings.mcpDeviceId.serverChanged }
+        writeConfigValue("mcp_servers.$name.http_headers", JsonObject(headers.mapValues { JsonPrimitive(it.value) }))
+        client.rpc("config/mcpServer/reload")
+    }
 
     suspend fun removeMcp(name: String): Result<Unit> = writeMcp(name, JsonNull)
 

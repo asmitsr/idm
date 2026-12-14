@@ -582,16 +582,15 @@ internal fun ServersSubScreen(
         AlertDialog(
             onDismissRequest = { confirmNewPhoneKey = false },
             title = { Text(L.settings.serversSettings.makeANewKey, fontWeight = FontWeight.Bold, fontSize = 17.sp) },
-            text = { Text(L.settings.serversSettings.theAntigemMcpServersYouAdded, fontSize = 13.5.sp) },
+            text = { Text(L.settings.serversSettings.newKeyMcpWarning, fontSize = 13.5.sp) },
             confirmButton = {
                 Button(
                     onClick = {
                         confirmNewPhoneKey = false
                         ai.antigem.data.remote.LocalServerAuth.rotate(context)
-                        // what the app hands the key to itself follows; the agents' MCP servers are left for the user to add again
                         coroutineScope.launch(Dispatchers.IO) { runCatching { ai.antigem.data.adb.DeviceAccess.ensureTerminalCommands(context) } }
                         ai.antigem.ui.browser.BrowserExtensionManager.instance.restartHost()
-                        Toast.makeText(context, L.settings.serversSettings.newKeyMadeRemoveTheAntigem, Toast.LENGTH_LONG).show()
+                        Toast.makeText(context, L.settings.serversSettings.newKeyMcpRepair, Toast.LENGTH_LONG).show()
                     },
                     shape = RoundedCornerShape(8.dp)
                 ) { Text(L.settings.serversSettings.makeNewKey, fontWeight = FontWeight.Bold) }

@@ -244,7 +244,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         val cur = store.currentConversation.value
         val isFreshChat = cur == null || (cur.title == "New Chat" && messages.value.isEmpty())
         if (isFreshChat && cur?.agent != agent) {
-            startNewChat(useSharedDraft = cur == null || cur.id == store.newChatDraftId.value)
+            startNewChat()
             return true
         }
         return false
@@ -442,14 +442,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         if (isDshActive) dshBackend.warmUp()
         if (isGeminiActive) geminiBackend.warmUp()
     }
-    fun startNewChat(useSharedDraft: Boolean = true) = startNewChat(
+    fun startNewChat() = startNewChat(
         newChatAgent.value.takeIf { it in enabledAgents.value }
-            ?: if (AgentKind.AGY in enabledAgents.value) AgentKind.AGY else enabledAgents.value.firstOrNull() ?: AgentKind.AGY,
-        useSharedDraft = useSharedDraft
+            ?: if (AgentKind.AGY in enabledAgents.value) AgentKind.AGY else enabledAgents.value.firstOrNull() ?: AgentKind.AGY
     )
 
     /** New chat with [agent] (e.g. `/clear` in a Claude chat), without changing the new-chat default. */
-    fun startNewChat(agent: AgentKind, useSharedDraft: Boolean = false) {
+    fun startNewChat(agent: AgentKind) {
         flushMemoryWait()
         when (agent) {
             AgentKind.CLAUDE -> {
@@ -516,13 +515,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 agyBackend.startNewChat()
             }
         }
-        store.newChatDraftId.value = if (useSharedDraft) currentConversation.value?.id else null
     }
     /** [agent]: the chat's agent when the caller knows it (a home-screen link: the chat list may not be loaded yet). */
     fun selectConversation(id: String, agent: AgentKind = agentOf(id)) {
         ChatPerf.tap(id, agent.name)
         flushMemoryWait()
-        store.newChatDraftId.compareAndSet(id, null)
         when (agent) {
             AgentKind.CLAUDE -> {
                 agyBackend.detach()
@@ -634,7 +631,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     ai.antigem.ui.components.ChatToastType.INFO
                 )
             }
-            if (usable == null) startNewChat() else startNewChat(usable, useSharedDraft = true)
+            if (usable == null) startNewChat() else startNewChat(usable)
         }
     }
 
@@ -759,9 +756,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      * hidden list of their paths at the end (the agent opens them in place). Sends once copies still running are done.
      */
     fun sendMessage(content: String) {
-        if (content.isNotBlank() || _attachments.value.isNotEmpty()) {
-            store.newChatDraftId.compareAndSet(currentConversation.value?.id, null)
-        }
         val pending = uploadJobs.values.toList()
         if (pending.isEmpty() && !_isUploadingAttachment.value) {
             sendNow(content)
@@ -1239,7 +1233,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     private val _currentConversation = store.currentConversation
     val currentConversation: StateFlow<Conversation?> = _currentConversation.asStateFlow()
-    val newChatDraftId = store.newChatDraftId.asStateFlow()
 
     private val _sharedConversationPreview = MutableStateFlow<ai.antigem.ui.components.SharedConversationData?>(null)
     val sharedConversationPreview: StateFlow<ai.antigem.ui.components.SharedConversationData?> = _sharedConversationPreview.asStateFlow()
@@ -1919,11 +1912,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Remote hub sign-in: hands the pasted localhost redirect address to the server (see AgyBridgeService.forwardLoginCallback). */
-    fun forwardLoginCallback(browserUrl: String, callbackUrl: String, onResult: (Result<String>) -> Unit) {
-        if (pendingLoginUrl.value != browserUrl) return
+    fun forwardLoginCallback(url: String, onResult: (Result<String>) -> Unit) {
         viewModelScope.launch {
-            val result = ai.antigem.data.remote.AgyBridgeService.instance.forwardLoginCallback(callbackUrl)
-            if (pendingLoginUrl.value != browserUrl) return@launch
+            val result = ai.antigem.data.remote.AgyBridgeService.instance.forwardLoginCallback(url)
             if (result.isSuccess) agyBackend.onLoginCallbackForwarded()
             onResult(result)
         }

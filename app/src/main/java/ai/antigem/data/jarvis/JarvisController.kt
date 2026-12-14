@@ -309,15 +309,10 @@ object JarvisController {
         JarvisPreferences.handsFree.set(target)
         if (target) {
             if (!hasMic()) { showNotice(L.jarvis.controller.allowTheMicrophoneFirst, "mic"); JarvisPreferences.handsFree.set(false); return }
-            try {
-                JarvisService.start(app)
-            } catch (_: RuntimeException) {
-                JarvisPreferences.handsFree.set(false)
-                showProblem(L.jarvis.service.handsFreeCouldntStartAndroidDoesnt)
-            }
+            JarvisService.start(app)
         } else {
             stopWake()
-            JarvisService.stop()
+            JarvisService.stop(app)
         }
     }
 

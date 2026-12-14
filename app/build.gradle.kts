@@ -1,4 +1,3 @@
-import java.util.Properties
 
 // ---------------------------------------------------------------------------------------------------- version.json
 // version.json has the stable release at the top level and, for testers, a beta in "beta" (version_code, version_name
@@ -194,7 +193,7 @@ android {
     // passwords/alias as environment variables (see docs/RELEASE-SIGNING.md); locally the
     // same values can go in the git-ignored keystore.properties at the repo root.
     // Without them a release build fails at signing instead of using a shared password.
-    val keystoreProps = Properties().apply {
+    val keystoreProps = java.util.Properties().apply {
         rootProject.file("keystore.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
     }
     fun signingValue(env: String, prop: String): String? =
@@ -202,17 +201,14 @@ android {
     val releaseStoreFile = file(signingValue("IDM_KEYSTORE_PATH", "storeFile") ?: "release.jks")
     val releaseStorePassword = signingValue("IDM_KEYSTORE_PASSWORD", "storePassword")
     val releaseKeyPassword = signingValue("IDM_KEY_PASSWORD", "keyPassword")
-    // Only create the release signing config when the owner's secrets exist: an incomplete
-    // signing config fails configuration of every build (debug included).
-    val hasReleaseSigning = releaseStoreFile.isFile && releaseStorePassword != null && releaseKeyPassword != null
-    if (hasReleaseSigning) {
-        signingConfigs {
-            create("release") {
-                storeFile = releaseStoreFile
-                storePassword = releaseStorePassword!!
-                keyAlias = signingValue("IDM_KEY_ALIAS", "keyAlias") ?: "idm"
-                keyPassword = releaseKeyPassword!!
-            }
+    signingConfigs {
+        create("release") {
+            storeFile = releaseStoreFile
+            // Only set a password that exists: assigning null here breaks configuration of every
+            // build (debug included) when the release secrets are absent.
+            releaseStorePassword?.let { storePassword = it }
+            keyAlias = signingValue("IDM_KEY_ALIAS", "keyAlias") ?: "idm"
+            releaseKeyPassword?.let { keyPassword = it }
         }
     }
     // A release build without the owner's signing secrets fails clearly here instead of
@@ -245,26 +241,8 @@ android {
             // the Linux bridge for the Ubuntu chroot is packed (see hasChroot)
             buildConfigField("boolean", "HAS_CHROOT", "${hasChroot("debug")}")
             // Perf: the debug APK is what testers actually install, so shrink it like release
-            // (same R8 rules). Still debuggable + ai.antidev, so BuildConfig.DEBUG
-            // behaviour is unchanged.
-            // Consistent signer: the debug APK is the in-app updater's download, so it must
-            // be signed with the owner's keystore (same secrets as release) — the default
-            // debug keystore is generated fresh on every CI runner, so each build had a
-            // different signer and Android refused to install it over the previous one
-            // ("package conflicts with an existing package"). CI sets
-            // IDM_REQUIRE_CONSISTENT_SIGNING=1 so a missing secret fails the build instead
-            // of silently publishing another random-signed APK. Local debug builds without
-            // the secrets still use the local debug keystore.
-            if (hasReleaseSigning) {
-                signingConfig = signingConfigs.getByName("release")
-            } else if (System.getenv("IDM_REQUIRE_CONSISTENT_SIGNING") == "1") {
-                throw GradleException(
-                    "Consistent signing is required but the owner's keystore secrets are " +
-                        "missing (RELEASE_KEYSTORE_BASE64 / IDM_KEYSTORE_PASSWORD / " +
-                        "IDM_KEY_PASSWORD). Refusing to publish a random-signed debug APK; " +
-                        "see docs/RELEASE-SIGNING.md."
-                )
-            }
+            // (same R8 rules). Still debuggable + debug-signed + ai.antidev, so it installs
+            // over the old debug build and BuildConfig.DEBUG behaviour is unchanged.
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
@@ -279,7 +257,7 @@ android {
             buildConfigField("boolean", "HAS_CHROOT", "${hasChroot("release")}")
             isMinifyEnabled = true
             isShrinkResources = true
-            if (hasReleaseSigning) signingConfig = signingConfigs.getByName("release")
+            signingConfig = signingConfigs.getByName("release")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -356,7 +334,7 @@ dependencies {
   implementation(libs.androidx.lifecycle.runtime.ktx)
   implementation(libs.androidx.activity.compose)
   implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
-  implementation("androidx.work:work-runtime-ktx:2.10.5")
+  implementation("androidx.work:work-runtime-ktx:2.10.0")
   // Home-screen widgets (chats, quick actions, one chat, scripts): Compose-style code drawn as RemoteViews
   implementation("androidx.glance:glance-appwidget:1.2.0")
   implementation("androidx.glance:glance-material3:1.2.0")

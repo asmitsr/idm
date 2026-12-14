@@ -211,15 +211,17 @@ private fun TeamsHome(
         Column(Modifier.fillMaxSize()) {
             TeamsTopBar(title = L.teams.screen.teams, onBack = onClose) {
                 var menu by remember { mutableStateOf(false) }
-                IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = L.teams.screen.more) }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    DropdownMenuItem(text = { Text(L.teams.screen.routines) }, onClick = { menu = false; onRoutines() })
-                    DropdownMenuItem(text = { Text(L.teams.screen.importATeam) }, onClick = { menu = false; importer.launch(arrayOf("*/*")) })
-                    if (members.isNotEmpty()) DropdownMenuItem(text = { Text(L.teams.screen.exportEveryone) }, onClick = { menu = false; exportAll = true })
-                    DropdownMenuItem(text = { Text(L.teams.screen.settings) }, onClick = { menu = false; onSettings() })
-                    val company by TeamCore.company.collectAsState()
-                    DropdownMenuItem(text = { Text(if (company.paused) L.teams.screen.resumeEveryone else L.teams.screen.pauseEveryone) },
-                        onClick = { menu = false; TeamCore.setPausedAll(!company.paused) })
+                Box {
+                    IconButton(onClick = { menu = true }) { Icon(Icons.Outlined.MoreVert, contentDescription = L.teams.screen.more) }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        DropdownMenuItem(text = { Text(L.teams.screen.routines) }, onClick = { menu = false; onRoutines() })
+                        DropdownMenuItem(text = { Text(L.teams.screen.importATeam) }, onClick = { menu = false; importer.launch(arrayOf("*/*")) })
+                        if (members.isNotEmpty()) DropdownMenuItem(text = { Text(L.teams.screen.exportEveryone) }, onClick = { menu = false; exportAll = true })
+                        DropdownMenuItem(text = { Text(L.teams.screen.settings) }, onClick = { menu = false; onSettings() })
+                        val company by TeamCore.company.collectAsState()
+                        DropdownMenuItem(text = { Text(if (company.paused) L.teams.screen.resumeEveryone else L.teams.screen.pauseEveryone) },
+                            onClick = { menu = false; TeamCore.setPausedAll(!company.paused) })
+                    }
                 }
             }
             var needsOpen by remember { mutableStateOf(false) }

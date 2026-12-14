@@ -84,6 +84,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import ai.antigem.ui.components.rememberFilePickerLauncher
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -5976,8 +5977,8 @@ private fun BackupsSubScreen(
     val backupPrefs = remember { context.getSharedPreferences(BACKUP_PREFS, Context.MODE_PRIVATE) }
     var envBackupDir by remember { mutableStateOf(backupPrefs.getString(KEY_ENV_BACKUP_DIR, null) ?: StoragePaths.defaultBackupDir) }
     var envBackupDirError by remember { mutableStateOf<String?>(null) }
-    val envBackupDirPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
-        if (uri == null) return@rememberLauncherForActivityResult
+    val envBackupDirPicker = rememberFilePickerLauncher(ActivityResultContracts.OpenDocumentTree()) { uri: Uri? ->
+        if (uri == null) return@rememberFilePickerLauncher
         val path = StoragePaths.treeUriToPath(uri)
         if (path == null) {
             envBackupDirError = L.settings.dialog.pickAFolderOnThisPhones
@@ -6741,7 +6742,7 @@ private fun ProjectsBackupRestoreDialog(
         }
     }
 
-    val filePickerLauncher = rememberLauncherForActivityResult(
+    val filePickerLauncher = rememberFilePickerLauncher(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         if (uri != null) {

@@ -2,12 +2,10 @@ package ai.antigem.ui.settings
 
 import ai.antigem.ui.components.bouncyVerticalScroll
 import ai.antigem.ui.components.mergedIntoRow
+import ai.antigem.ui.components.rememberFilePickerLauncher
 import ai.antigem.ui.components.toggleRowSemantics
-import android.content.ActivityNotFoundException
 import android.net.Uri
 import android.provider.OpenableColumns
-import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -69,10 +67,10 @@ fun WebViewExtensionsScreen(onChanged: () -> Unit) {
         if (previousVersion != null) "Updated ${installed.folderName}: ${PluginVersions.label(previousVersion)} → ${PluginVersions.label(installed.version)}"
             else L.settings.webViewExtensions.installedFoldernameLabel(installed.folderName, PluginVersions.label(installed.version))
     }
-    fun onZipPicked(uri: Uri?) {
+    val picker = rememberFilePickerLauncher(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) {
             update = null
-            return
+            return@rememberFilePickerLauncher
         }
         asNew = false
         val filename = runCatching { context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null } }.getOrNull()
@@ -88,21 +86,9 @@ fun WebViewExtensionsScreen(onChanged: () -> Unit) {
             zip = uri
         }
     }
-    val documentPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument(), onResult = ::onZipPicked)
-    val contentPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent(), onResult = ::onZipPicked)
-
     fun pickZip(extension: BrowserExtension? = null) {
         update = extension
-        try {
-            documentPicker.launch(arrayOf("*/*"))
-        } catch (_: ActivityNotFoundException) {
-            try {
-                contentPicker.launch("*/*")
-            } catch (_: ActivityNotFoundException) {
-                update = null
-                Toast.makeText(context, L.settings.webViewExtensions.noFilePickerAvailable, Toast.LENGTH_LONG).show()
-            }
-        }
+        picker.launch(arrayOf("*/*"))
     }
 
     LaunchedEffect(Unit) { runCatching { manager.refreshExtensions() }.onFailure { error = it.message } }

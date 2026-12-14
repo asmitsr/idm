@@ -7,7 +7,7 @@ import ai.antigem.ui.components.toggleRowSemantics
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
+import ai.antigem.ui.components.rememberFilePickerLauncher
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -380,7 +380,7 @@ internal fun ServersSubScreen(
     LaunchedEffect(hasUnsavedChanges) { onUnsavedChanged(hasUnsavedChanges) }
     DisposableEffect(Unit) { onDispose { onUnsavedChanged(false) } }
 
-    val keyPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+    val keyPicker = rememberFilePickerLauncher(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) {
             val text = runCatching {
                 context.contentResolver.openInputStream(uri)?.use { it.readBytes().toString(Charsets.UTF_8) }

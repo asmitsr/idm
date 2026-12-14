@@ -62,6 +62,8 @@ import ai.antigem.data.teams.health.MemberHealth
 import ai.antigem.ui.chat.ChatViewModel
 import kotlinx.coroutines.launch
 import ai.antigem.i18n.L
+import ai.antigem.ui.components.rememberFilePickerLauncher
+import androidx.activity.result.contract.ActivityResultContracts
 
 /** Where the Teams page is (a small stack: back goes one step). */
 sealed interface TeamsRoute {
@@ -192,7 +194,7 @@ private fun TeamsHome(
     val context = androidx.compose.ui.platform.LocalContext.current
     var exportAll by remember { mutableStateOf(false) }
     // Import a team: the file is only read here; the review page makes nothing until Create
-    val importer = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+    val importer = rememberFilePickerLauncher(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null) runCatching { context.contentResolver.openInputStream(uri)?.use { String(it.readBytes()) } ?: error("empty") }
             .mapCatching { ai.antigem.data.teams.share.TeamShare.parse(it).getOrThrow() }
             .fold({ onPlan(it) }, { ai.antigem.ui.components.AppToastHelper.showToast(L.teams.screen.couldntReadItError(it.message ?: ""), ai.antigem.ui.components.ChatToastType.ERROR) })

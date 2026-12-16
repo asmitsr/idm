@@ -312,7 +312,7 @@ object JarvisController {
             JarvisService.start(app)
         } else {
             stopWake()
-            JarvisService.stop(app)
+            JarvisService.stop()
         }
     }
 

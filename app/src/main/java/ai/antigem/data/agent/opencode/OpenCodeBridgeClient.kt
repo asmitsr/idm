@@ -235,12 +235,12 @@ class OpenCodeBridgeClient(private val bridge: AgyBridgeService = AgyBridgeServi
     suspend fun integrations(): Result<List<OpenCodeAuth.Integration>> =
         get("/integration").map { OpenCodeAuth.integrations(it.obj().a("data")) }
 
-    /** Starts an OAuth sign-in ([answer]: the method's form). */
-    suspend fun startOAuth(integrationId: String, methodId: String, answer: Map<String, JsonElement>): Result<OpenCodeAuth.Attempt> =
+    /** Starts an OAuth sign-in ([answer]: the method's form; [label]: optional custom account name). */
+    suspend fun startOAuth(integrationId: String, methodId: String, answer: Map<String, JsonElement>, label: String? = null): Result<OpenCodeAuth.Attempt> =
         post("/integration/$integrationId/connect/oauth", kotlinx.serialization.json.buildJsonObject {
             put("methodID", kotlinx.serialization.json.JsonPrimitive(methodId))
             if (answer.isNotEmpty()) put("answer", JsonObject(answer))
-            put("label", kotlinx.serialization.json.JsonPrimitive("Added from IDM"))
+            label?.trim()?.takeIf { it.isNotEmpty() }?.let { put("label", kotlinx.serialization.json.JsonPrimitive(it)) }
         }).mapCatching { OpenCodeAuth.attempt(it.obj()) ?: error("OpenCode did not start the sign-in") }
 
     suspend fun oauthStatus(integrationId: String, attemptId: String): Result<OpenCodeAuth.AttemptStatus> =
@@ -256,18 +256,18 @@ class OpenCodeBridgeClient(private val bridge: AgyBridgeService = AgyBridgeServi
         api("DELETE", "/integration/$integrationId/connect/oauth/$attemptId").map { }
 
     /** Uses credentials already on the server (Claude Code's login, an AWS profile, gcloud). */
-    suspend fun connectExternal(integrationId: String, methodId: String, answer: Map<String, JsonElement>): Result<Unit> =
+    suspend fun connectExternal(integrationId: String, methodId: String, answer: Map<String, JsonElement>, label: String? = null): Result<Unit> =
         post("/integration/$integrationId/connect/external", kotlinx.serialization.json.buildJsonObject {
             put("methodID", kotlinx.serialization.json.JsonPrimitive(methodId))
             if (answer.isNotEmpty()) put("answer", JsonObject(answer))
-            put("label", kotlinx.serialization.json.JsonPrimitive("Added from IDM"))
+            label?.trim()?.takeIf { it.isNotEmpty() }?.let { put("label", kotlinx.serialization.json.JsonPrimitive(it)) }
         }).map { }
 
-    suspend fun connectKey(integrationId: String, key: String, answer: Map<String, JsonElement> = emptyMap(), label: String = "Added from IDM"): Result<Unit> =
+    suspend fun connectKey(integrationId: String, key: String, answer: Map<String, JsonElement> = emptyMap(), label: String? = null): Result<Unit> =
         post("/integration/$integrationId/connect/key", kotlinx.serialization.json.buildJsonObject {
             put("key", kotlinx.serialization.json.JsonPrimitive(key))
             if (answer.isNotEmpty()) put("answer", JsonObject(answer))
-            put("label", kotlinx.serialization.json.JsonPrimitive(label))
+            label?.trim()?.takeIf { it.isNotEmpty() }?.let { put("label", kotlinx.serialization.json.JsonPrimitive(it)) }
         }).map { }
 
     /** The saved accounts (the bridge leaves their secrets out). */
@@ -278,6 +278,17 @@ class OpenCodeBridgeClient(private val bridge: AgyBridgeService = AgyBridgeServi
     }
 
     suspend fun activateCredential(id: String): Result<Unit> = post("/credential/$id/activate").map { }
+
+    /** Renames a saved account credential (`PATCH /api/credential/{id}`). */
+    suspend fun renameCredential(id: String, label: String): Result<Unit> {
+        val clean = label.trim()
+        if (clean.isEmpty()) return Result.failure(IllegalArgumentException("Account name cannot be empty"))
+        val encoded = java.net.URLEncoder.encode(id, "UTF-8").replace("+", "%20")
+        return api("PATCH", "/credential/$encoded", kotlinx.serialization.json.buildJsonObject {
+            put("label", kotlinx.serialization.json.JsonPrimitive(clean))
+        }).map { }
+    }
+
     suspend fun removeCredential(id: String): Result<Unit> = api("DELETE", "/credential/$id").map { }
 
     /** Server mode: hands the 127.0.0.1 address a browser sign-in came back to over to the server (see the bridge). */

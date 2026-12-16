@@ -1006,6 +1006,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             restart?.invoke()
             restoreAttachedFiles(it)
             val text = editableText(it)
+            ai.antigem.data.memory.MemorySync.onRewind(targetMsg.conversationId)
             restoredText = text
             onRestored(text)
         }
@@ -1032,13 +1033,29 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     /** Claude: edit a sent prompt in a copy of the chat that ends before it; optionally restore the files changed since. */
     fun editClaudeMessage(targetMsg: ChatMessage, restoreCode: Boolean, onRestored: (String) -> Unit) {
         val restart = restartIfFirst(targetMsg.id)
-        val restored: (String) -> Unit = { restart?.invoke(); restoreAttachedFiles(it); onRestored(editableText(it)) }
+        val restored: (String) -> Unit = {
+            ai.antigem.data.memory.MemorySync.onRewind(targetMsg.conversationId)
+            restart?.invoke()
+            restoreAttachedFiles(it)
+            onRestored(editableText(it))
+        }
         if (isLocalActive) localBackend.editMessage(targetMsg.id, restored)
         else if (isDshActive) dshNotSupported(L.chat.viewModel.editingASentMessage)
         else if (isGeminiActive) geminiNotSupported(L.chat.viewModel.editingASentMessage)
         else if (isCodexActive) codexBackend.editMessage(targetMsg.id, restored)
         else if (isOpenCodeActive) openCodeBackend.editMessage(targetMsg.id, restoreCode, restored)
         else claudeBackend.editMessage(targetMsg.id, restoreCode, restored)
+    }
+
+    internal suspend fun memoryPages(c: Conversation, tailOnly: Boolean, consume: (List<ChatMessage>) -> Boolean) {
+        when (c.agent) {
+            AgentKind.CLAUDE -> claudeBackend.memoryPages(c.id, tailOnly, consume)
+            AgentKind.OPENCODE -> openCodeBackend.memoryPages(c.id, tailOnly, consume)
+            AgentKind.CODEX -> codexBackend.memoryPages(c.id, tailOnly, consume)
+            AgentKind.DSH -> dshBackend.memoryPages(c.id, tailOnly, consume)
+            AgentKind.GEMINI -> consume(loadGeminiMessages(c.id))
+            AgentKind.AGY, AgentKind.LOCAL -> Unit
+        }
     }
 
     /** Sidebar export / share of a Claude chat that is not open. */

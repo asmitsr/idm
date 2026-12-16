@@ -1,5 +1,6 @@
 package ai.antigem.data.agent.opencode
 
+import ai.antigem.data.memory.memoryPage
 import ai.antigem.ui.chat.ChatPerf
 import ai.antigem.data.preferences.AuthPreferences
 import ai.antigem.data.remote.AgyBridgeService
@@ -150,6 +151,9 @@ class OpenCodeBridgeClient(private val bridge: AgyBridgeService = AgyBridgeServi
     }
 
     suspend fun get(path: String) = api("GET", path)
+
+    internal suspend fun memoryMessages(path: String, onRead: (Long) -> Unit): JsonObject =
+        client.memoryPage(Request.Builder().url(url("/x$path")).get().build(), OpenCodeJson, onRead)
 
     /** [get], with the size of the answer in chars (a chat's messages are read in pages up to a size). */
     suspend fun getSized(path: String): Result<Pair<JsonElement, Int>> = runCatching {

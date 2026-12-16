@@ -5479,6 +5479,134 @@ private fun TerminalSubScreen(
                     colors = SliderDefaults.colors(thumbColor = ClaudeTerracotta, activeTrackColor = ClaudeTerracotta)
                 )
 
+                // Terminal Font (~/.termux/font.ttf)
+                val hasCustomFont = ai.antigem.theme.ThemeTerminal.hasCustomFont
+                val customFontLabel = ai.antigem.theme.ThemeTerminal.customFontLabel
+                val terminalTypeface = ai.antigem.theme.ThemeTerminal.typeface
+                var isUpdatingFont by remember { mutableStateOf(false) }
+                val fontLifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+                DisposableEffect(fontLifecycleOwner) {
+                    val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                        if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                            ai.antigem.theme.ThemeTerminal.refreshIfChangedAsync(context)
+                        }
+                    }
+                    fontLifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose { fontLifecycleOwner.lifecycle.removeObserver(observer) }
+                }
+                val fontPicker = rememberFilePickerLauncher(ActivityResultContracts.OpenDocument()) { uri ->
+                    if (uri != null) {
+                        isUpdatingFont = true
+                        coroutineScope.launch {
+                            val ok = ai.antigem.theme.ThemeTerminal.importFont(context, uri)
+                            isUpdatingFont = false
+                            Toast.makeText(
+                                context,
+                                if (ok) L.settings.dialog.terminalFontUpdated else L.settings.dialog.terminalFontInvalid,
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                    }
+                }
+                Column(
+                    modifier = Modifier
+                        .searchableSetting(
+                            SettingsSection.TERMINAL,
+                            L.settings.dialog.terminalFont,
+                            hint = L.settings.dialog.terminalFontHint,
+                            keywords = "typeface ttf otf nerd font powerlevel10k termux"
+                        )
+                        .fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                            Text(
+                                text = L.settings.dialog.terminalFont,
+                                fontSize = 13.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Spacer(modifier = Modifier.height(2.dp))
+                            Text(
+                                text = if (hasCustomFont) (customFontLabel ?: "~/.termux/font.ttf") else L.settings.dialog.terminalFontHint,
+                                fontSize = 11.5.sp,
+                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            if (hasCustomFont) {
+                                Surface(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable(enabled = !isUpdatingFont) {
+                                            isUpdatingFont = true
+                                            coroutineScope.launch {
+                                                ai.antigem.theme.ThemeTerminal.resetFont(context)
+                                                isUpdatingFont = false
+                                                Toast.makeText(context, L.settings.dialog.terminalFontResetDone, Toast.LENGTH_SHORT).show()
+                                            }
+                                        },
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = MaterialTheme.colorScheme.surface,
+                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.14f))
+                                ) {
+                                    Text(
+                                        text = L.settings.dialog.terminalFontReset,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                                    )
+                                }
+                            }
+                            Surface(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(enabled = !isUpdatingFont) {
+                                        fontPicker.launch(arrayOf("*/*"))
+                                    },
+                                shape = RoundedCornerShape(8.dp),
+                                color = ClaudeTerracotta,
+                                border = BorderStroke(1.dp, ClaudeTerracotta)
+                            ) {
+                                Text(
+                                    text = if (hasCustomFont) L.settings.dialog.terminalFontChange else L.settings.dialog.terminalFontChoose,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Color.White,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                )
+                            }
+                        }
+                    }
+                    if (hasCustomFont) {
+                        val previewFamily = remember(terminalTypeface) { FontFamily(terminalTypeface) }
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(8.dp),
+                            color = ai.antigem.theme.ThemeTerminal.bg,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f))
+                        ) {
+                            Text(
+                                text = "user@antigem ~ \$ ls -la  AaBbCc 0123 [] {} ->",
+                                fontFamily = previewFamily,
+                                fontSize = 12.sp,
+                                color = ai.antigem.theme.ThemeTerminal.on(Color.White),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
+                            )
+                        }
+                    }
+                }
+
                 // Cursor Style
                 Text(L.settings.dialog.cursorStyle, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                 Row(

@@ -3,6 +3,7 @@ package ai.antigem.data.agent.gemini
 import android.app.Application
 import ai.antigem.data.agent.AgentChatBackend
 import ai.antigem.data.agent.ChatSessionStore
+import ai.antigem.data.agent.queue.QueueDelivery
 import ai.antigem.data.agent.opencode.obj
 import ai.antigem.data.agent.opencode.str
 import ai.antigem.domain.model.AgentKind
@@ -200,9 +201,10 @@ class GeminiChatBackend(
             }
         }
 
-    override fun sendMessage(content: String) {
-        val id = openId ?: store.currentConversation.value?.takeIf { it.agent == AgentKind.GEMINI }?.id ?: return
-        if (streamingId != null) return
+    override fun sendMessage(content: String, delivery: QueueDelivery?) {
+        val id = openId ?: store.currentConversation.value?.takeIf { it.agent == AgentKind.GEMINI }?.id ?: run { delivery?.rejected(); return }
+        if (streamingId != null) { delivery?.rejected(); return }
+        delivery?.accepted()
         streamingId = id
         syncStreaming()
         _conversationError.value = null

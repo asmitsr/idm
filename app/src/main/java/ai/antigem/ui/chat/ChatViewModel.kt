@@ -2149,6 +2149,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             AgentKind.OPENCODE -> openCodeBackend.state.value == ai.antigem.data.agent.opencode.OpenCodeState.READY
             AgentKind.DSH -> dshBackend.state.value == ai.antigem.data.agent.dsh.DshState.READY
             AgentKind.LOCAL -> localBackend.state.value == ai.antigem.data.agent.local.LocalState.READY && !localBackend.engineBusy.value
+            AgentKind.GEMINI -> geminiBackend.state.value == ai.antigem.data.agent.gemini.GeminiState.READY
         }
         val waiting = when (c.agent) {
             AgentKind.AGY -> agyBackend.hasPendingSend(c.id) || agyBackend.isCurrentChatActivelyRunning.value || agyBackend.isCurrentChatBackgroundActive.value ||
@@ -2159,6 +2160,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             AgentKind.OPENCODE -> openCodeBackend.pendingPermissions.value.isNotEmpty()
             AgentKind.DSH -> dshBackend.pendingApprovals.value.isNotEmpty() || dshBackend.queuedMessages.value.isNotEmpty()
             AgentKind.LOCAL -> false
+            AgentKind.GEMINI -> geminiBackend.isCurrentChatActivelyRunning.value
         }
         val busy = waiting || backend.isStreaming.value || memoryWait != null
         val last = backend.messages.value.lastOrNull()

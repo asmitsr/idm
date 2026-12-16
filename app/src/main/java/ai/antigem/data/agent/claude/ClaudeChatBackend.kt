@@ -2,6 +2,7 @@ package ai.antigem.data.agent.claude
 
 import android.app.Application
 import android.util.Log
+import ai.antigem.data.agent.queue.QueueDelivery
 import ai.antigem.data.agent.AgentChatBackend
 import ai.antigem.data.agent.ChatSessionStore
 import ai.antigem.data.remote.SlashCommandItem
@@ -305,17 +306,19 @@ class ClaudeChatBackend(
         }
     }
 
-    override fun sendMessage(content: String) {
-        val atts = store.attachments.value
+    override fun sendMessage(content: String, delivery: QueueDelivery?) {
+        val atts = delivery?.message?.attachments ?: store.attachments.value
         if (content.isBlank() && atts.isEmpty()) return
         val conv = store.currentConversation.value ?: return
         if (conv.agent != AgentKind.CLAUDE) return
         if (ClaudeTranscript.isSubagentId(conv.id)) { _controlMessages.tryEmit(L.agent.claudeChatBackend.aSubagentChatCanOnlyBe); return }
-        store.attachments.value = emptyList()
-        sendPrompt(conv, content.trim(), atts)
+        if (delivery == null) store.attachments.value = emptyList()
+        sendPrompt(conv, content.trim(), atts, delivery)
     }
 
-    private fun sendPrompt(conv: Conversation, text: String, atts: List<ChatAttachment>) {
+    private var pendingDelivery: Pair<String, QueueDelivery>? = null
+
+    private fun sendPrompt(conv: Conversation, text: String, atts: List<ChatAttachment>, delivery: QueueDelivery? = null) {
         val displayText = text.ifBlank { if (atts.any { it.isImage }) L.agent.claudeChatBackend.image else L.agent.claudeChatBackend.attachment }
         val title = if (conv.title == "New Chat" || conv.title.isBlank()) {
             val first = ai.antigem.data.remote.PromptExpansion.collapse(displayText).lines().firstOrNull { it.isNotBlank() } ?: L.agent.claudeChatBackend.chat
@@ -336,6 +339,10 @@ class ClaudeChatBackend(
                 attachedId = conv.id
             }
             if (processLive && transcript.isTurnActive) {
+                if (delivery != null) {
+                    delivery.rejected()
+                    return@launch
+                }
                 // Claude is replying: the CLI queues it (command_lifecycle "queued") and delivers it at the next tool
                 // boundary, or as the next turn. Its replay adds it to the chat once it is delivered ("started").
                 synchronized(queuedByChat) {
@@ -355,6 +362,7 @@ class ClaudeChatBackend(
                 send(frame)
                 return@launch
             }
+            if (delivery != null) pendingDelivery = uuid to delivery
             transcript.addLocalUserMessage(uuid, displayText, atts)
             if (!processLive) {
                 awaitingProcess = true
@@ -1588,6 +1596,13 @@ class ClaudeChatBackend(
                     return
                 }
                 if (data == null || isReply) return
+                pendingDelivery?.let { (id, item) ->
+                    if (type == "assistant" || type == "stream_event" || type == "result" ||
+                        (type == "user" && data["uuid"]?.jsonPrimitive?.contentOrNull == id)) {
+                        item.accepted()
+                        pendingDelivery = null
+                    }
+                }
                 if (awaitingProcess && type != "stream_event" && type != "rate_limit_event" && type != "command_lifecycle") {
                     awaitingProcess = false
                     clearStartupNotice()
@@ -1598,6 +1613,9 @@ class ClaudeChatBackend(
                 }
                 when (type) {
                     "result" -> {
+                        val failed = data["is_error"]?.jsonPrimitive?.contentOrNull == "true" ||
+                            data["subtype"]?.jsonPrimitive?.contentOrNull?.startsWith("error") == true
+                        attachedId?.let { store.onTurnEnded(kind, it, failed, false) }
                         queuedRestart?.let {
                             queuedRestart = null
                             restartOn(it)
@@ -1694,6 +1712,9 @@ class ClaudeChatBackend(
                         dropQueued(L.agent.claudeChatBackend.claudeCodeStoppedBeforeItWas)
                         val err = frame.error.orEmpty()
                         if (transcript.isTurnActive || (frame.exit_code ?: 0) != 0) {
+                            pendingDelivery?.second?.rejected()
+                            pendingDelivery = null
+                            attachedId?.let { store.onTurnEnded(kind, it, true, false) }
                             if ((frame.exit_code ?: 0) != 0) {
                                 transcript.addError(L.agent.claudeChatBackend.claudeCodeStopped, err.ifBlank { L.agent.claudeChatBackend.theClaudeProcessExitedWithCode(frame.exit_code) })
                             }
@@ -1710,6 +1731,9 @@ class ClaudeChatBackend(
                 if (replayUntilSeq != null) finishReplay()
                 failReplies(err)
                 dropQueued(err)
+                pendingDelivery?.second?.rejected()
+                pendingDelivery = null
+                attachedId?.let { store.onTurnEnded(kind, it, true, false) }
                 transcript.addError(
                     if (err.contains("not found", ignoreCase = true)) L.agent.claudeChatBackend.claudeCodeIsNotInstalled else L.agent.claudeChatBackend.claudeCodeUnavailable,
                     if (err.contains("not found", ignoreCase = true)) L.agent.claudeChatBackend.errorInstallItFromSettingsClaude(err) else err
@@ -1790,6 +1814,8 @@ class ClaudeChatBackend(
     }
 
     private fun detachLocked() {
+        pendingDelivery?.second?.rejected()
+        pendingDelivery = null
         socketJob?.cancel()
         socketJob = null
         socket?.close()

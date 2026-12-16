@@ -35,6 +35,7 @@ import kotlinx.serialization.encodeToString
 import android.util.Log
 import org.json.JSONObject
 import java.util.UUID
+import ai.antigem.data.agent.queue.QueueDelivery
 import ai.antigem.data.agent.AgentChatBackend
 import ai.antigem.domain.model.AgentKind
 import ai.antigem.data.agent.ChatSessionStore
@@ -770,6 +771,7 @@ class AgyChatBackend(
     // (the hub web UI does the same), so the Send button turns into Stop at once.
     private data class OptimisticSend(val conversationId: String, val tag: String)
     private val _optimisticSend = MutableStateFlow<OptimisticSend?>(null)
+    internal fun hasPendingSend(id: String) = _optimisticSend.value?.conversationId == id
     private var optimisticTimeoutJob: Job? = null
 
     val isCurrentChatActivelyRunning: StateFlow<Boolean> = combine(
@@ -1656,7 +1658,15 @@ class AgyChatBackend(
                                         val isRunning = trajectoryEngine.isRunning
                                         val isWaiting = trajectoryEngine.isWaitingInteraction
                                         _isStreaming.value = isRunning && !isWaiting
+                                        val previous = _streamRun.value
                                         _streamRun.value = StreamRunState(conversationId, isRunning, trajectoryEngine.fullyIdle)
+                                        if (!isRunning && !isWaiting && trajectoryEngine.fullyIdle &&
+                                            (previous?.let { it.conversationId == conversationId && (!it.fullyIdle || it.loopRunning) } == true ||
+                                                _optimisticSend.value?.let { it.conversationId == conversationId && trajectoryEngine.hasSeenClientTag(it.tag) } == true)
+                                        ) {
+                                            val failed = msgs.lastOrNull()?.content?.contains("<!-- error:") == true
+                                            store.onTurnEnded(kind, conversationId, failed, false)
+                                        }
                                         _optimisticSend.value?.let { o ->
                                             // the sent message started (loop running) or already finished (its step is there)
                                             if (o.conversationId == conversationId && (isRunning || trajectoryEngine.hasSeenClientTag(o.tag))) {
@@ -2036,8 +2046,8 @@ class AgyChatBackend(
     }
 
 
-    override fun sendMessage(content: String) {
-        if (content.isBlank() && _attachments.value.isEmpty()) return
+    override fun sendMessage(content: String, delivery: QueueDelivery?) {
+        if (content.isBlank() && (delivery?.message?.attachments ?: _attachments.value).isEmpty()) return
 
         val state = systemConnectionState.value
         if (!state.canSend) {
@@ -2054,14 +2064,14 @@ class AgyChatBackend(
             return
         }
 
-        val currentAtts = _attachments.value
+        val currentAtts = delivery?.message?.attachments ?: _attachments.value
         val finalPrompt = content.trim().ifBlank {
             if (currentAtts.any { it.isAudio }) "Voice note" else if (currentAtts.any { it.isImage }) "Image" else "Attachment"
         }
-        _attachments.value = emptyList()
+        if (delivery == null) _attachments.value = emptyList()
         // an edited message's attachments, maybe still being copied (see revertAndEditLastUserMessage)
-        val keptEdit = keptEditAttachments
-        keptEditAttachments = null
+        val keptEdit = if (delivery == null) keptEditAttachments else null
+        if (delivery == null) keptEditAttachments = null
 
         val conv = _currentConversation.value ?: return
         var updatedConv = conv
@@ -2080,6 +2090,7 @@ class AgyChatBackend(
         // when the agent is done (it was always WHEN_IDLE before, so a message sent while the chat was "idle" with
         // background work vanished until then)
         val queued = isCurrentChatActivelyRunning.value || isCurrentChatBackgroundActive.value
+        if (queued && delivery != null) return delivery.rejected()
         val clientMessageId = UUID.randomUUID().toString()
         val clientTag = ai.antigem.data.remote.services.AgyChatService.clientMsgTag(clientMessageId)
         val updatedList: kotlinx.coroutines.Deferred<List<ChatMessage>>
@@ -2201,6 +2212,7 @@ class AgyChatBackend(
                 mediaItems = mediaList,
                 promptText = if (cloudFailed.isEmpty()) finalPrompt else finalPrompt + "\n\n" + cloudFilesMissingNote(cloudFailed),
                 queued = queued,
+                delivery = delivery,
                 clientMessageId = clientMessageId
             )
         }
@@ -2507,6 +2519,7 @@ class AgyChatBackend(
         promptText: String? = null,
         // queued for after the current work: no reply placeholder, it shows in the queued-messages card
         queued: Boolean = false,
+        delivery: QueueDelivery? = null,
         clientMessageId: String? = null
     ) {
         _bridgeStatusMessage.value = null
@@ -2590,6 +2603,8 @@ class AgyChatBackend(
                     )
                     // already on the hub (e.g. a voice call started it): nothing to start, carry on and send
                     if (startRes.isFailure && !isAlreadyOnHub(startRes.exceptionOrNull()?.message)) {
+                        delivery?.rejected()
+                        store.onTurnEnded(kind, conv.id, true, false)
                         val rawErr = startRes.exceptionOrNull()?.message ?: L.agent.agyChatBackend.failedToStartConversationOnDaemon
                         val err = if (conv.isCloud) AgyCloud.friendlyError(rawErr) else rawErr
                         Log.e("ChatViewModel", "startCascade error: $rawErr")
@@ -2706,6 +2721,8 @@ class AgyChatBackend(
                     }
                 }
 
+                if (sendRes.isSuccess) delivery?.accepted() else delivery?.rejected()
+                if (!queued && sendRes.isFailure) store.onTurnEnded(kind, conv.id, true, false)
                 if (sendRes.isFailure && _compacting.value?.conversationId == conv.id) _compacting.value = null
                 if (sendRes.isSuccess) {
                     isPromptInFlight = false
@@ -2744,6 +2761,8 @@ class AgyChatBackend(
                     }
                 }
             } catch (e: Exception) {
+                delivery?.rejected()
+                if (!queued) store.onTurnEnded(kind, conv.id, true, false)
                 Log.e("ChatViewModel", "sendUserPrompt exception: ${e.message}", e)
                 if (queued) {
                     failQueued(e.message ?: L.agent.agyChatBackend.unknownError)

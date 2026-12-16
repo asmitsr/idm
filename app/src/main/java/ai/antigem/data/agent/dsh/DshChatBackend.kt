@@ -2,6 +2,7 @@ package ai.antigem.data.agent.dsh
 
 import android.app.Application
 import android.util.Log
+import ai.antigem.data.agent.queue.QueueDelivery
 import ai.antigem.data.agent.AgentChatBackend
 import ai.antigem.data.agent.ChatSessionStore
 import ai.antigem.data.agent.claude.isBridgeUnreachable
@@ -797,8 +798,8 @@ class DshChatBackend(
         _hasOlder.value = false
     }
 
-    override fun sendMessage(content: String) {
-        val atts = store.attachments.value
+    override fun sendMessage(content: String, delivery: QueueDelivery?) {
+        val atts = delivery?.message?.attachments ?: store.attachments.value
         if (content.isBlank() && atts.isEmpty()) return
         val conv = store.currentConversation.value ?: return
         if (conv.agent != AgentKind.DSH) return
@@ -807,7 +808,7 @@ class DshChatBackend(
             _toasts.tryEmit(L.agent.dshChatBackend.notAvailableState(st.label))
             return
         }
-        store.attachments.value = emptyList()
+        if (delivery == null) store.attachments.value = emptyList()
         val text = content.trim()
         val command = commandOf(text)
         if (command != null && _status.value?.running != true) _toasts.tryEmit(L.agent.dshChatBackend.startingFirst)
@@ -818,16 +819,21 @@ class DshChatBackend(
         val updated = conv.copy(title = title, updatedAt = System.currentTimeMillis(), modelId = _selectedModelId.value)
         store.currentConversation.value = updated
         _conversationError.value = null
+        if (command == null) _isStreaming.value = true
         backendScope.launch(worker) {
             if (attachedId != conv.id) switchTo(conv.id)
             // a message while the chat replies waits in the app's queue (a command goes at once: dsh runs it beside)
+            if (delivery != null && transcript.isTurnActive) {
+                delivery.rejected()
+                return@launch
+            }
             if (command == null && transcript.isTurnActive) {
                 val q = Queued("q_" + UUID.randomUUID(), text, atts)
                 queues.getOrPut(conv.id) { mutableListOf() }.add(q)
                 publishQueue()
                 return@launch
             }
-            send(updated, text, atts, command)
+            send(updated, text, atts, command, delivery)
         }
     }
 
@@ -839,7 +845,7 @@ class DshChatBackend(
     }
 
     /** Sends a prompt (or a dsh command) to chat [conv] now (on [worker]). */
-    private suspend fun send(conv: Conversation, text: String, atts: List<ChatAttachment>, command: String?) {
+    private suspend fun send(conv: Conversation, text: String, atts: List<ChatAttachment>, command: String?, delivery: QueueDelivery? = null) {
         val id = conv.id
         val clientId = "agm_" + UUID.randomUUID()
         // every picture that goes to the model shows at once (a file by path too, when it carries its shrunk copy)
@@ -853,6 +859,7 @@ class DshChatBackend(
             emitNow()
         }
         if (!ensureCreated(conv)) {
+            delivery?.rejected()
             if (coldStart) { serverStarting = false; startLineUntil = 0L }
             if (command == null) fail(clientId, L.agent.dshChatBackend.couldNotStartTheDeepseekHarness, null)
             return
@@ -901,6 +908,7 @@ class DshChatBackend(
             emitNow()
             drainQueue(id)
         }
+        if (r.isSuccess) delivery?.accepted() else delivery?.rejected()
         r.onFailure { e ->
             if (command == null) fail(clientId, L.agent.dshChatBackend.deepseekHarnessDidNotTakeThe, e)
             else _toasts.tryEmit(L.agent.dshChatBackend.commandFailedMessage(command, e.message))
@@ -911,6 +919,7 @@ class DshChatBackend(
             "command" -> {
                 val result = res.o("execution").o("result")
                 val msg = result.str("text")?.trim().orEmpty()
+                store.onTurnEnded(kind, id, result.str("kind") == "error", false)
                 // (stopped by the user: the chat says so, no toast)
                 if (result.str("kind") == "error") { if (!(compacting && msg.contains("cancelled", true))) _toasts.tryEmit(msg.ifBlank { "$command failed" }.take(300)) }
                 else if (msg.isNotBlank()) _toasts.tryEmit(msg.take(300))
@@ -986,6 +995,7 @@ class DshChatBackend(
     }
 
     private fun fail(clientId: String, title: String, e: Throwable?) {
+        attachedId?.let { store.onTurnEnded(kind, it, true, false) }
         Log.w(TAG, "$title: ${e?.message}")
         transcript.removeLocalPrompt(clientId)
         val notInstalled = (e as? DshRpcException)?.notInstalled == true
@@ -1462,6 +1472,7 @@ class DshChatBackend(
                     emitNow()
                 }
                 if (!busy) {
+                    if (changed) store.onTurnEnded(kind, sid, false, false)
                     if (sid == attachedId) onTurnFinished()
                     scheduleRefresh()
                     drainQueue(sid)
@@ -1473,6 +1484,10 @@ class DshChatBackend(
                 val ev = p.o("event") ?: return
                 val type = ev.str("type").orEmpty()
                 val d = ev.o("data")
+                if (type == "turn/end") {
+                    val reason = d.o("reason").str("kind")
+                    store.onTurnEnded(kind, sid, reason == "error" || reason == "max-tokens", reason == "aborted" || reason == "interrupted")
+                }
                 // context for the model only: never shown, never kept
                 if (type == "user/message" && d.o("source").str("kind") in HIDDEN_USER_KINDS) return
                 if (type == "session/title" && sid !in customTitles) d.str("title")?.takeIf { it.isNotBlank() }?.let { applyTitle(sid, it) }

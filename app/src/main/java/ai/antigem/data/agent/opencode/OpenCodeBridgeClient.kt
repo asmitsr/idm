@@ -114,8 +114,10 @@ class OpenCodeBridgeClient(private val bridge: AgyBridgeService = AgyBridgeServi
     /** The event stream: OpenCode sends a heartbeat every 15 s, so a minute of silence means the connection is dead. */
     private val streamClient by lazy { bridge.client.newBuilder().readTimeout(60, TimeUnit.SECONDS).retryOnConnectionFailure(true).build() }
 
-    private suspend fun execute(request: Request): String = withContext(Dispatchers.IO) {
-        client.newCall(request).execute().use { resp ->
+    private suspend fun execute(request: Request, timeoutMs: Long? = null): String = withContext(Dispatchers.IO) {
+        val call = client.newCall(request)
+        if (timeoutMs != null) call.timeout().timeout(timeoutMs, TimeUnit.MILLISECONDS)
+        call.execute().use { resp ->
             val text = resp.body?.string().orEmpty()
             val isJson = text.trimStart().let { it.startsWith("{") || it.startsWith("[") }
             if (resp.code == 404 && !isJson) throw OpenCodeUnavailableException("This server has no OpenCode support yet. Update and restart the server.", outdated = true)
@@ -315,8 +317,8 @@ class OpenCodeBridgeClient(private val bridge: AgyBridgeService = AgyBridgeServi
     data class McpServer(val name: String, val saved: Boolean, val config: JsonObject?, val status: String?, val error: String?)
 
     /** The servers the app added plus every server OpenCode reports (the user's own config included), with their status. */
-    suspend fun mcpList(): Result<List<McpServer>> = runCatching {
-        val o = OpenCodeJson.parseToJsonElement(execute(Request.Builder().url(url("/mcp")).get().build())).obj()
+    suspend fun mcpList(timeoutMs: Long? = null): Result<List<McpServer>> = runCatching {
+        val o = OpenCodeJson.parseToJsonElement(execute(Request.Builder().url(url("/mcp")).get().build(), timeoutMs)).obj()
         if (o.bool("success") == false) error(o.str("error") ?: "Could not list the MCP servers")
         val saved = o.o("servers") ?: JsonObject(emptyMap())
         val live = o.o("status").a("data").orEmpty().mapNotNull { it.obj() }.associateBy { it.str("name").orEmpty() }

@@ -109,10 +109,9 @@ class EngineRunner(private val app: Application, private val scope: CoroutineSco
             val b = newOpenCode()
             if (b.state.value.isBlocking) b.refreshStatus()
             if (b.state.value.isBlocking) { b.stop(); error("OpenCode is not available: ${b.state.value.label}") }
-            applyOpenCodeAgent(s)
+            try { applyOpenCodeAgent(s) } catch (e: Throwable) { b.stop(); throw e }
             b.teamAgent = openCodeAgentId(s.sessionId)
             b.startNewChat()
-            delay(150)
             val id = b.currentConversation.value?.id ?: run { b.stop(); error("Could not create the OpenCode chat") }
             s.folder?.let { b.setWorkspaceOfNewChat(it) }
             s.model.takeIf { it.isNotBlank() }?.let { b.selectModel(it) }
@@ -243,9 +242,18 @@ class EngineRunner(private val app: Application, private val scope: CoroutineSco
             })
             put("deny", JsonArray(listOf(JsonPrimitive("${OPENCODE_SERVER}_*"))))
         }
-        OpenCodeBridgeClient().crew(change).getOrThrow()
-        // the config reload reconnects the MCP servers: give OpenCode a moment before the first prompt
-        delay(1500)
+        val client = OpenCodeBridgeClient()
+        client.crew(change).getOrThrow()
+        // The bridge already awaited the config reload. Only wait while the Teams MCP is reconnecting.
+        // A missing live entry can mean OpenCode connects it on the first session.
+        val deadline = android.os.SystemClock.elapsedRealtime() + 1_500L
+        while (true) {
+            val left = deadline - android.os.SystemClock.elapsedRealtime()
+            if (left <= 0L) break
+            val server = client.mcpList(timeoutMs = left).getOrNull()?.firstOrNull { it.name == OPENCODE_SERVER }
+            if (server?.status != "pending") break
+            delay(100)
+        }
     }
 
     /** Removes a session's hidden OpenCode agent (the session was deleted). */

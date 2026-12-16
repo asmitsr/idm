@@ -803,6 +803,8 @@ class CodexChatBackend(
             ?: _availableModels.value.firstOrNull { it.isDefault }?.id ?: _selectedModelId.value
         _effort.value = customDefaultEffort(_selectedModelId.value) ?: prefs.effort.value
         syncEfforts()
+        // The worker resets the transcript later. Never publish the new id with the old messages.
+        _messages.value = emptyList()
         store.currentConversation.value = Conversation(
             id = id, title = "New Chat", modelId = _selectedModelId.value, sessionId = id,
             workspaceUri = defaultWorkspaceUri(), agent = AgentKind.CODEX

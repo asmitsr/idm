@@ -630,6 +630,8 @@ class OpenCodeChatBackend(
         _selectedModelId.value = prefs.model.value.takeIf { p -> _availableModels.value.any { it.id == p } } ?: _selectedModelId.value
         _variant.value = rememberedVariant(_selectedModelId.value)
         _agent.value = prefs.agent.value
+        // The worker resets the transcript later. Never publish the new id with the old messages.
+        _messages.value = emptyList()
         store.currentConversation.value = conv.copy(modelId = _selectedModelId.value)
         _conversationError.value = null
         _isLoadingConversation.value = false
@@ -790,13 +792,24 @@ class OpenCodeChatBackend(
     }
 
     override fun sendMessage(content: String, delivery: QueueDelivery?) {
+        dispatchPrompt(content, delivery)
+    }
+
+    /** Opening this chat on a separate screen backend requires a real session and an accepted prompt. */
+    internal suspend fun sendForDisplay(content: String) {
+        var accepted = false
+        dispatchPrompt(content, null) { accepted = true }?.join()
+        check(accepted) { _conversationError.value ?: L.agent.openCodeChatBackend.opencodeDidNotTakeTheMessage }
+    }
+
+    private fun dispatchPrompt(content: String, delivery: QueueDelivery?, onAccepted: (() -> Unit)? = null): Job? {
         val atts = delivery?.message?.attachments ?: store.attachments.value
-        if (content.isBlank() && atts.isEmpty()) return
-        val conv = store.currentConversation.value ?: return
-        if (conv.agent != AgentKind.OPENCODE) return
+        if (content.isBlank() && atts.isEmpty()) return null
+        val conv = store.currentConversation.value ?: return null
+        if (conv.agent != AgentKind.OPENCODE) return null
         if (_state.value.isBlocking) {
             _toasts.tryEmit("OpenCode is not available: ${_state.value.label}. Check Settings → OpenCode.")
-            return
+            return null
         }
         if (delivery == null) store.attachments.value = emptyList()
         val text = content.trim()
@@ -809,7 +822,7 @@ class OpenCodeChatBackend(
         _isStreaming.value = true
         _conversationError.value = null
         val msgId = newId("msg", descending = false)
-        backendScope.launch(worker) {
+        return backendScope.launch(worker) {
             if (attachedId != conv.id) {
                 attachedId = conv.id
                 transcript.reset(conv.id)
@@ -874,7 +887,7 @@ class OpenCodeChatBackend(
                     put("text", (listOf(args) + notes).filter { it.isNotBlank() }.joinToString("\n\n"))
                     if (files.isNotEmpty()) put("files", JsonArray(files))
                 })
-                if (r.isSuccess) delivery?.accepted() else delivery?.rejected()
+                if (r.isSuccess) { delivery?.accepted(); onAccepted?.invoke() } else delivery?.rejected()
                 if (r.isFailure) fail(msgId, L.agent.openCodeChatBackend.opencodeDidNotRunSlashname(slashName), r.exceptionOrNull())
                 else {
                     transcript.dropLocal(msgId)
@@ -888,7 +901,7 @@ class OpenCodeChatBackend(
                 if (files.isNotEmpty()) put("files", JsonArray(files))
                 if (slashName != null && slashName in skillIds) put("skills", buildJsonArray { add(buildJsonObject { put("id", slashName) }) })
             })
-            if (r.isSuccess) delivery?.accepted() else delivery?.rejected()
+            if (r.isSuccess) { delivery?.accepted(); onAccepted?.invoke() } else delivery?.rejected()
             if (r.isFailure) fail(msgId, L.agent.openCodeChatBackend.opencodeDidNotTakeTheMessage, r.exceptionOrNull())
         }
     }
@@ -1412,7 +1425,9 @@ class OpenCodeChatBackend(
 
     private fun emitNow() {
         val id = attachedId ?: return
-        _messages.value = ai.antigem.ui.chat.ChatPerf.emit { transcript.toChatMessages(id) }
+        val messages = ai.antigem.ui.chat.ChatPerf.emit { transcript.toChatMessages(id) }
+        if (store.currentConversation.value?.id != id) return
+        _messages.value = messages
         _pendingPermissions.value = transcript.pendingPermissions.values.toList()
         _isStreaming.value = transcript.isTurnActive
         _notice.value = when {

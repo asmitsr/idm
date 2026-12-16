@@ -41,7 +41,7 @@ object TeamTurns {
         /** Hidden news for this turn (a colleague's answer); the visible [text] is then only a marker. */
         extraNotes: String? = null,
         screenChoice: ModelChoice? = null,
-        onSent: (nativeId: String) -> Unit = {}
+        onSent: ((nativeId: String) -> Unit)? = null
     ): TurnReply = lock(m0.id).withLock {
         val profile = c.member(m0.id) ?: return@withLock TurnReply("failed", "", "The member was deleted", null, null, 0)
         var old = when {
@@ -65,11 +65,6 @@ object TeamTurns {
             val idle = System.currentTimeMillis() - (if (old.lastTurnAt > 0) old.lastTurnAt else old.createdAt)
             if (c.forceFresh.remove(old.id) || FreshChats.shouldStartFresh(card, Place.DM, idle, old.contextTokens)) {
                 carry = runCatching { carryOver(m, old, card, h) }.onFailure { Log.w(TAG, "fresh start summary: ${it.message}") }.getOrNull()
-                if (carry != null) {
-                    c.db.putSession(old.copy(archived = true))
-                    c.db.addActivity("fresh", "${m.name}'s chat started fresh (it was ~${old.contextTokens / 1000}k tokens, idle ${idle / 60_000} min)",
-                        memberId = m.id)
-                }
             }
         }
         val freshFrom = if (carry != null) old else null
@@ -81,6 +76,8 @@ object TeamTurns {
         var row: TeamSession
         if (old == null) {
             session = c.engine.start(m.agentKind, setup, allowGlobal = c.globalAllowed(m.agentKind))
+            // Keep the old DM active if starting its replacement fails.
+            if (freshFrom != null) c.db.putSession(freshFrom.copy(archived = true))
             row = TeamSession(id = sessionId, memberId = m.id, agent = m.agentKind, nativeChatId = session.nativeId, place = Place.DM,
                 dmChoice = m.talk, title = "◆ ${m.name} · DM", listed = listed || (freshFrom?.listed == true),
                 // agents with their own system prompt got the persona at creation
@@ -103,11 +100,32 @@ object TeamTurns {
         val prompt = PromptExpansion.hidden(notes) + text
         c.turnState[sessionId] = 0L
         c.setWorking(m.id, "in a DM with you")
+        var awaitingSend = onSent != null
         val out = try {
-            TurnRunner.run(session, prompt, onSent = { onSent(session.nativeId) })
+            TurnRunner.run(session, prompt, onSent = onSent?.let { open ->
+                {
+                    awaitingSend = false
+                    open(session.currentNativeId)
+                }
+            })
+        } catch (e: Throwable) {
+            // OpenCode can reject the session or prompt before the screen ever attaches.
+            if (awaitingSend && old == null) {
+                c.live.remove(sessionId)?.release()
+                c.db.putSession(row.copy(archived = true, listed = false))
+                freshFrom?.let { c.db.putSession(it) }
+                c.refreshHidden()
+            }
+            throw e
         } finally {
-            c.turnState[sessionId] = System.currentTimeMillis()
+            if (awaitingSend) c.turnState.remove(sessionId) else c.turnState[sessionId] = System.currentTimeMillis()
             c.setWorking(m.id, null)
+        }
+        if (freshFrom != null) {
+            val last = freshFrom.lastTurnAt.takeIf { it > 0 } ?: freshFrom.createdAt
+            val idle = out.startedAt - last
+            c.db.addActivity("fresh", "${m.name}'s chat started fresh (it was ~${freshFrom.contextTokens / 1000}k tokens, idle ${idle / 60_000} min)",
+                memberId = m.id)
         }
         val msgs = runCatching { session.messages() }.getOrDefault(emptyList())
         if (m.agentKind == profile.agentKind && m.talk == profile.talk) c.afterTurn(m.id, out.status == "done" && out.text.isNotBlank(), out.error)
@@ -221,7 +239,7 @@ object TeamTurns {
         c.takeEmptyChatLink(chatId)?.let { memberId ->
             val profile = c.member(memberId) ?: return text
             val m = c.screenMember(profile, conv.agent)
-            c.scope.launch { startOnScreen(m, text, newTopic = true) }
+            startOnScreen(conv, m, text, newTopic = true)
             return null
         }
         val stored = c.db.sessionByNative(chatId) ?: return text
@@ -235,7 +253,7 @@ object TeamTurns {
         val card = FreshChats.cardFor(c.files.readCompany(), m, h.model)
         val idle = System.currentTimeMillis() - (if (row.lastTurnAt > 0) row.lastTurnAt else row.createdAt)
         if (row.place == Place.DM && (row.id in c.forceFresh || FreshChats.shouldStartFresh(card, Place.DM, idle, row.contextTokens))) {
-            c.scope.launch { startOnScreen(m, text, newTopic = false, topicId = row.id) }
+            startOnScreen(conv, m, text, newTopic = false, topicId = row.id)
             return null
         }
         val setup = c.setupFor(m, row.id, h)
@@ -247,15 +265,26 @@ object TeamTurns {
         return PromptExpansion.hidden(notes) + text
     }
 
-    /** Runs the turn headlessly and opens the chat on screen as soon as it is sent. */
-    private suspend fun startOnScreen(m: Member, text: String, newTopic: Boolean, topicId: String? = null) {
-        val r = runCatching {
-            dm(m, text, newTopic = newTopic, listed = true, allowGlobal = false, topicId = topicId, screenChoice = m.talk) { nativeId ->
-                c.vm.openChatFromOutside(nativeId, m.agentKind)
+    /** Publish the prompt before leaving the sending thread. Late callbacks belong only to this draft. */
+    internal fun startOnScreen(
+        conv: ai.antigem.domain.model.Conversation, m: Member, text: String, newTopic: Boolean,
+        topicId: String? = null, carryIn: String? = null
+    ) {
+        val request = c.vm.beginTeamDm(conv, text, fromComposer = carryIn == null)
+        c.scope.launch {
+            try {
+                val r = runCatching {
+                    dm(m, text, newTopic = newTopic, listed = true, allowGlobal = false, topicId = topicId, carryIn = carryIn, screenChoice = m.talk) { id ->
+                        c.vm.openTeamDm(request, id)
+                    }
+                }.getOrElse { TurnReply("failed", "", it.message, null, null, 0) }
+                if (r.status == "failed" && r.nativeId == null) {
+                    if (newTopic && carryIn == null && c.vm.currentConversation.value?.id == conv.id) c.linkEmptyChat(conv.id, m.id)
+                    ai.antigem.ui.components.AppToastHelper.showToast(r.error ?: "${m.name} could not answer", ai.antigem.ui.components.ChatToastType.ERROR)
+                }
+            } finally {
+                c.vm.finishTeamDm(request)
             }
-        }.getOrElse { TurnReply("failed", "", it.message, null, null, 0) }
-        if (r.status == "failed" && r.nativeId == null) {
-            ai.antigem.ui.components.AppToastHelper.showToast(r.error ?: "${m.name} could not answer", ai.antigem.ui.components.ChatToastType.ERROR)
         }
     }
 

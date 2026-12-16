@@ -249,7 +249,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             return false
         }
         claudePrefs.setNewChatAgent(agent)
-        val isFreshChat = cur == null || (cur.title == "New Chat" && messages.value.isEmpty())
+        val isFreshChat = cur == null || cur.isEmptyDraft(messages.value, dmHandoff.value)
         if (isFreshChat && cur?.agent != agent) {
             startNewChat(useSharedDraft = cur == null || cur.id == store.newChatDraftId.value)
             if (linked != null) {
@@ -461,6 +461,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     /** New chat with [agent] (e.g. `/clear` in a Claude chat), without changing the new-chat default. */
     fun startNewChat(agent: AgentKind, useSharedDraft: Boolean = false) {
+        _dmHandoff.value = null
         flushMemoryWait()
         when (agent) {
             AgentKind.CLAUDE -> {
@@ -531,6 +532,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
     /** [agent]: the chat's agent when the caller knows it (a home-screen link: the chat list may not be loaded yet). */
     fun selectConversation(id: String, agent: AgentKind = agentOf(id)) {
+        if (dmHandoff.value?.nativeId != id) _dmHandoff.value = null
         ChatPerf.tap(id, agent.name)
         flushMemoryWait()
         store.newChatDraftId.compareAndSet(id, null)
@@ -600,6 +602,49 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
+
+    private val _dmHandoff = MutableStateFlow<TeamDmHandoff?>(null)
+    internal val dmHandoff = _dmHandoff.asStateFlow()
+
+    /** Called synchronously, before sendMessage clears the draft and attachments. */
+    internal fun beginTeamDm(chat: Conversation, text: String, fromComposer: Boolean): String {
+        val prompt = ChatMessage(conversationId = chat.id, role = MessageRole.USER,
+            content = PromptExpansion.cleanTitle(text), attachments = if (fromComposer) _attachments.value else emptyList())
+        val previous = messages.value.forConversation(chat.id).lastOrNull { it.role == MessageRole.USER }
+        _dmHandoff.value = TeamDmHandoff(chat.agent, prompt, previous?.id, fromComposer)
+        return prompt.id
+    }
+
+    /** The DM already has a known agent and id. No cold-start wait for the drawer list. */
+    internal fun openTeamDm(requestId: String, nativeId: String) {
+        viewModelScope.launch {
+            val handoff = dmHandoff.value ?: return@launch
+            if (!handoff.canOpen(currentConversation.value, requestId)) return@launch
+            _dmHandoff.value = handoff.copy(nativeId = nativeId)
+            selectConversation(nativeId, handoff.agent)
+        }
+    }
+
+    internal fun finishTeamDm(requestId: String) {
+        viewModelScope.launch {
+            val handoff = dmHandoff.value?.takeIf { it.prompt.id == requestId } ?: return@launch
+            _dmHandoff.value = handoff.copy(finished = true)
+        }
+    }
+
+    /** Return a rejected prompt to its composer once, keeping any new text and attachments. */
+    internal fun consumeTeamDm(handoff: TeamDmHandoff): String? {
+        if (!_dmHandoff.compareAndSet(handoff, null) || handoff.nativeId != null || !handoff.fromComposer) return null
+        _attachments.update { (handoff.prompt.attachments + it).distinctBy { file -> file.id } }
+        return handoff.prompt.content
+    }
+
+    private fun preparingTeamDm(): Boolean {
+        val handoff = dmHandoff.value ?: return false
+        val chat = store.currentConversation.value ?: return false
+        return !handoff.finished && handoff.owns(chat) && chat.id != handoff.nativeId
+    }
+
     private var outsideOpenJob: Job? = null
 
     /**
@@ -771,6 +816,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      * hidden list of their paths at the end (the agent opens them in place). Sends once copies still running are done.
      */
     fun sendMessage(content: String): Boolean {
+        // The empty draft isn't a normal chat while its DM is being created. Leave a second
+        // message in the composer instead of accidentally sending it without the member.
+        if (preparingTeamDm()) return false
         if (content.isNotBlank() || _attachments.value.isNotEmpty()) {
             store.newChatDraftId.compareAndSet(currentConversation.value?.id, null)
         }
@@ -788,6 +836,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun sendNow(content: String, delivery: QueueDelivery? = null): Boolean {
+        if (preparingTeamDm()) {
+            delivery?.rejected()
+            return false
+        }
         val attachments = delivery?.message?.attachments ?: _attachments.value
         val destination = currentConversation.value?.let { queueKey(it.agent, it.id) }
         // An explicit cancellation must always reach the running turn.
@@ -1327,7 +1379,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     val screenFeed: StateFlow<ScreenFeed> =
         combine(store.currentConversation, agentMessages, agentLoading, ChatTails.version) { conv, msgs, loading, _ ->
-            val out = ChatTails.pick(conv?.id, conv?.agent, msgs, loading)
+            val out = ChatTails.pick(conv?.id, conv?.agent, msgs.forConversation(conv?.id), loading)
             val shownLoading = loading || ChatTails.awaitingAgent(conv?.id)
             ScreenFeed(out, shownLoading)
         }.stateIn(viewModelScope, SharingStarted.Eagerly, ScreenFeed(agentMessages.value, agentLoading.value))

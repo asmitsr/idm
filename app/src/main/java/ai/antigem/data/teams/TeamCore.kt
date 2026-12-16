@@ -422,11 +422,7 @@ object TeamCore {
         val tail = ai.antigem.data.teams.run.FreshChats.transcriptOf(messages, maxChars = 12_000)
         val carry = "The user handed you their chat \"${conv.title.take(80)}\" to continue. Its end (\"Member\" = the agent that " +
             "worked there, not you):\n\n$tail\n\nSay in two or three lines what you understood and what you would do next."
-        scope.launch {
-            TeamTurns.dm(m, "Continue my chat \"${conv.title.take(60)}\".", newTopic = true, listed = true, allowGlobal = false, carryIn = carry, screenChoice = m.talk) { id ->
-                vm.openChatFromOutside(id, m.agentKind)
-            }
-        }
+        TeamTurns.startOnScreen(conv, m, "Continue my chat \"${conv.title.take(60)}\".", newTopic = true, carryIn = carry)
     }
 
     /** Chat ⋮ → Start fresh now: the member chat [nativeId]'s next message continues in a fresh chat with a summary. */

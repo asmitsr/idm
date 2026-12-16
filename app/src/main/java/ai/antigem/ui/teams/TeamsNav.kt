@@ -3,6 +3,7 @@ package ai.antigem.ui.teams
 import ai.antigem.data.teams.Member
 import ai.antigem.data.teams.TeamCore
 import ai.antigem.ui.chat.ChatViewModel
+import ai.antigem.ui.chat.isEmptyDraft
 import ai.antigem.domain.model.AgentKind
 import ai.antigem.ui.components.AppToastHelper
 import ai.antigem.ui.components.ChatToastType
@@ -81,7 +82,7 @@ object TeamsNav {
             showUnsupportedAgent()
             return false
         }
-        if (cur != null && cur.title == "New Chat" && vm.messages.value.isEmpty() && TeamCore.sessionIdOfNative(cur.id) == null) {
+        if (cur != null && cur.isEmptyDraft(vm.messages.value, vm.dmHandoff.value) && TeamCore.sessionIdOfNative(cur.id) == null) {
             TeamCore.linkEmptyChat(cur.id, m.id)
             return true
         }

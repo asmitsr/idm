@@ -51,7 +51,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -314,4 +316,17 @@ private fun LineMenu(open: Boolean, l: ChatLine, onDismiss: () -> Unit, onReply:
         if (l.speaker != "user") DropdownMenuItem(text = { Text(L.teams.teamChat.reply) }, onClick = { onDismiss(); onReply() })
         DropdownMenuItem(text = { Text(L.teams.teamChat.copy) }, onClick = { onDismiss(); ai.antigem.data.clipboard.SafeClipboard.copy(context, L.teams.teamChat.teamChat, l.text) })
     }
+}
+
+/** Insert an @mention at the cursor, replacing a partially typed @word (upstream da496e0b). */
+internal fun insertMention(input: TextFieldValue, name: String): TextFieldValue {
+    val left = input.text.take(input.selection.min)
+    val word = left.takeLastWhile { !it.isWhitespace() }
+    val replacing = word.startsWith("@")
+    val before = if (replacing) left.dropLast(word.length) else left
+    val separator = if (before.isEmpty() || before.last().isWhitespace()) "" else " "
+    val prefix = "$before$separator@$name "
+    val right = input.text.drop(input.selection.max)
+    val after = if (replacing) right.dropWhile { it.isLetterOrDigit() || it == '-' || it == '_' } else right
+    return TextFieldValue(prefix + after.trimStart(' '), TextRange(prefix.length))
 }

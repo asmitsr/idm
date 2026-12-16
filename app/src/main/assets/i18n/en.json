@@ -10965,8 +10965,8 @@
     "teams.memberEditor.colours": "Colours",
     "teams.memberEditor.role": "Role",
     "teams.memberEditor.oneLineColleaguesSee": "One line colleagues see",
-    "teams.memberEditor.changingTheAgentStartsNewChats": "Changing the agent starts new chats for {name} (its old chats stay, read-only for it).",
-    "teams.memberEditor.modelForChats": "Model for chats",
+    "teams.memberEditor.changingTheAgentStartsNewChats": "Changing the agent starts new group and work sessions for {name}. One-to-one chats keep their own agent.",
+    "teams.memberEditor.modelForChats": "Model for group and team chats",
     "teams.memberEditor.aDifferentModelForTasks": "A different model for tasks",
     "teams.memberEditor.talkFastWorkDeepAQuick": "Talk fast, work deep: a quick model for chats, a strong one for work",
     "teams.memberEditor.modelForTasks": "Model for tasks",
@@ -11640,7 +11640,8 @@
     "onboarding.languagePicker.noMatches": "No language matches",
     "onboarding.languagePicker.allOnPhone": "Every community language is already on this phone.",
     "onboarding.menuTip.text": "Your chats, agents and Settings are in this menu.",
-    "onboarding.menuTip.gotIt": "Got it"
+    "onboarding.menuTip.gotIt": "Got it",
+    "teams.picker.chooseSupportedAgent": "Choose a different agent to chat with a team member. On-device chats don’t support Teams."
   },
   "notes": {
     "settings.language.aiOff": "Segmented button: the agent picks its reply language",

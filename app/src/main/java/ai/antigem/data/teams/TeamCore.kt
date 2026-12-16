@@ -71,7 +71,7 @@ object TeamCore {
     internal val working = ConcurrentHashMap<String, String>()
     internal val memberLocks = ConcurrentHashMap<String, Mutex>()
     /** Empty chats on screen the user linked to a member (chat id → member id): its first message starts the member's DM. */
-    internal val pendingLinks = ConcurrentHashMap<String, String>()
+    private val pendingLinks = ConcurrentHashMap<String, String>()
     /** DM sessions whose next message starts fresh (chat ⋮ → Start fresh now). */
     internal val forceFresh: MutableSet<String> = ConcurrentHashMap.newKeySet()
     private val _pending = MutableStateFlow<Map<String, String>>(emptyMap())
@@ -373,6 +373,17 @@ object TeamCore {
         return TeamTurns.dm(m, text, newTopic, listed, allowGlobal)
     }
 
+    /** Snapshot the selected backend directly, before the first send switches to a new native chat. */
+    internal fun screenMember(profile: Member, agent: AgentKind): Member = profile.forDm(agent, when (agent) {
+        AgentKind.CLAUDE -> ModelChoice(vm.claudeBackend.selectedModelId.value, vm.claudeBackend.effort.value.orEmpty())
+        AgentKind.CODEX -> ModelChoice(vm.codexBackend.selectedModelId.value, vm.codexBackend.effort.value)
+        AgentKind.DSH -> ModelChoice(vm.dshBackend.selectedModelId.value, vm.dshBackend.effort.value)
+        AgentKind.OPENCODE -> ModelChoice(vm.openCodeBackend.selectedModelId.value)
+        AgentKind.AGY -> ModelChoice(vm.agyBackend.selectedModelId.value)
+        AgentKind.GEMINI -> ModelChoice(vm.geminiBackend.selectedModelId.value)
+        AgentKind.LOCAL -> ModelChoice()
+    })
+
     /** The chat screen: a message typed in a member's chat (see [TeamTurns.intercept]). */
     fun interceptScreenMessage(chatId: String?, text: String): String? = TeamTurns.intercept(chatId, text)
 
@@ -382,10 +393,13 @@ object TeamCore {
         _pending.value = HashMap(pendingLinks)
     }
 
-    fun unlinkEmptyChat(chatId: String) {
-        pendingLinks.remove(chatId)
+    internal fun takeEmptyChatLink(chatId: String): String? {
+        val memberId = pendingLinks.remove(chatId) ?: return null
         _pending.value = HashMap(pendingLinks)
+        return memberId
     }
+
+    fun unlinkEmptyChat(chatId: String) { takeEmptyChatLink(chatId) }
 
     /** "Make this chat Raj's": an existing chat of the member's agent becomes one of its DM topics from the next message on. */
     fun adoptChat(nativeId: String, memberId: String): Result<Unit> = runCatching {
@@ -404,12 +418,12 @@ object TeamCore {
      * hidden) and opens on screen. Returns at once; the member's answer arrives in the new chat.
      */
     fun continueWith(memberId: String, conv: ai.antigem.domain.model.Conversation, messages: List<ai.antigem.domain.model.ChatMessage>) {
-        val m = member(memberId) ?: return
+        val m = screenMember(member(memberId) ?: return, conv.agent)
         val tail = ai.antigem.data.teams.run.FreshChats.transcriptOf(messages, maxChars = 12_000)
         val carry = "The user handed you their chat \"${conv.title.take(80)}\" to continue. Its end (\"Member\" = the agent that " +
             "worked there, not you):\n\n$tail\n\nSay in two or three lines what you understood and what you would do next."
         scope.launch {
-            TeamTurns.dm(m, "Continue my chat \"${conv.title.take(60)}\".", newTopic = true, listed = true, allowGlobal = false, carryIn = carry) { id ->
+            TeamTurns.dm(m, "Continue my chat \"${conv.title.take(60)}\".", newTopic = true, listed = true, allowGlobal = false, carryIn = carry, screenChoice = m.talk) { id ->
                 vm.openChatFromOutside(id, m.agentKind)
             }
         }
@@ -516,8 +530,9 @@ object TeamCore {
     private fun screenSetup(nativeId: String): EngineRunner.Setup? {
         if (!attached) return null
         val s = db.sessionByNative(nativeId) ?: return null
-        val m = member(s.memberId) ?: return null
-        return setupFor(m, s.id, MemberHealth.check(vm, m))
+        val m = s.participant(member(s.memberId) ?: return null)
+        if (s.agent != m.agentKind) return null
+        return setupFor(m, s.id, MemberHealth.check(vm, m, dm = s.place == Place.DM))
     }
 
     internal fun setupFor(m: Member, sessionId: String, h: MemberHealth.Status, work: Boolean = false): EngineRunner.Setup {

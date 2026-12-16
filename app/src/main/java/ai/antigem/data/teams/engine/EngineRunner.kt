@@ -19,6 +19,10 @@ import ai.antigem.data.remote.AgyHubClient
 import ai.antigem.data.remote.AndroidLocalBridgeServer
 import ai.antigem.data.remote.LocalServerAuth
 import ai.antigem.data.teams.Access
+import ai.antigem.data.teams.TeamSession
+import ai.antigem.domain.chat.TrajectoryEngine
+import ai.antigem.domain.model.ChatMessage
+import ai.antigem.domain.model.Conversation
 import ai.antigem.domain.model.AgentKind
 import ai.antigem.ui.chat.ChatViewModel
 import kotlinx.coroutines.CoroutineScope
@@ -55,6 +59,19 @@ class EngineRunner(private val app: Application, private val scope: CoroutineSco
     )
 
     private val hub by lazy { AgyHubClient() }
+
+    /** Read existing messages without attaching, starting a turn or changing the chat on screen. */
+    internal suspend fun historyPages(session: TeamSession, consume: (List<ChatMessage>) -> Boolean) {
+        val id = session.nativeChatId
+        when (session.agent) {
+            AgentKind.AGY -> {
+                val steps = hub.getCascadeTrajectorySteps(id).getOrThrow()
+                consume(TrajectoryEngine().ingestStepsDirect(steps, id))
+            }
+            AgentKind.LOCAL -> error("Unsupported Teams agent")
+            else -> vm.memoryPages(Conversation(id = id, agent = session.agent), false, consume)
+        }
+    }
 
     private val baseUrl get() = "http://127.0.0.1:${AndroidLocalBridgeServer.DEFAULT_PORT}"
     private val deviceHeaders: Map<String, String>

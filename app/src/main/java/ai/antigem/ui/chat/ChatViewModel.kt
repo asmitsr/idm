@@ -241,11 +241,21 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Returns true when the fresh chat on screen was started again with [agent] (a new chat id: the screen moves the typed text along). */
     fun setNewChatAgent(agent: AgentKind): Boolean {
-        claudePrefs.setNewChatAgent(agent)
         val cur = store.currentConversation.value
+        val teams = ai.antigem.data.teams.TeamCore
+        val linked = cur?.let { teams.pending.value[it.id] }
+        if (linked != null && (agent == AgentKind.LOCAL || agent == AgentKind.GEMINI)) {
+            ai.antigem.ui.teams.TeamsNav.showUnsupportedAgent()
+            return false
+        }
+        claudePrefs.setNewChatAgent(agent)
         val isFreshChat = cur == null || (cur.title == "New Chat" && messages.value.isEmpty())
         if (isFreshChat && cur?.agent != agent) {
             startNewChat(useSharedDraft = cur == null || cur.id == store.newChatDraftId.value)
+            if (linked != null) {
+                teams.unlinkEmptyChat(cur.id)
+                store.currentConversation.value?.takeIf { it.agent == agent }?.let { teams.linkEmptyChat(it.id, linked) }
+            }
             return true
         }
         return false

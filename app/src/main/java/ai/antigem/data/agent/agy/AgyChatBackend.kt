@@ -1528,12 +1528,30 @@ class AgyChatBackend(
             ai.antigem.ui.chat.ChatPerf.mark("request", "hub stream", conversationId)
             // a long chat opens on its newest steps: the hub sends only those (the screen asks for older ones with
             // loadOlder as its list nears the top). The page ends past the chat list's step count, which can be behind
-            // a running chat; a first frame that still does not reach the chat's last step falls back to the whole history.
-            val stepCount = _conversations.value.find { it.id == conversationId }?.stepCount ?: 0
+            // a running chat; a short first frame supplies a corrected count for one bounded retry.
+            fun knownCount(): Int = _conversations.value.find { it.id == conversationId }?.stepCount?.takeIf { it > 0 }
+                ?: _currentConversation.value?.takeIf { it.id == conversationId }?.stepCount ?: 0
+            // A restored chat may reconnect before the sidebar subscription has published its first count.
+            if (knownCount() == 0 && !_hasReceivedInitialSync.value && !isPromptInFlight) {
+                kotlinx.coroutines.withTimeoutOrNull(1_500L) {
+                    combine(_conversations, _hasReceivedInitialSync) { _, ready -> ready || knownCount() > 0 }.first { it }
+                }
+            }
+            val stepCount = knownCount()
             val tail = ai.antigem.ui.chat.ChatPerf.probe("agy_tail")?.toIntOrNull() ?: (stepsWanted[conversationId] ?: OPEN_STEPS)
-            var stepsPage = if (stepCount > tail + MIN_OLDER_STEPS) {
+            var stepsPage = if (stepCount == 0 && !isPromptInFlight && _conversations.value.any { it.id == conversationId }) {
+                exa.language_server_pb.Slice(0, tail + PAGE_END_SLACK)
+            } else if (stepCount > tail + MIN_OLDER_STEPS) {
                 exa.language_server_pb.Slice(start_index = stepCount - tail, end_index_exclusive = stepCount + PAGE_END_SLACK)
             } else null
+            // Executor indices are independent of step indices. If the first slice is short of the
+            // newest executor, the response gives us its true count to request the tail once.
+            var executorPage = stepsPage?.let {
+                val count = executorHint?.takeIf { it.first == conversationId }?.second ?: 0
+                if (count > 64) exa.language_server_pb.Slice(count - 16, count + 16)
+                else exa.language_server_pb.Slice(0, 64)
+            }
+            var correctedSteps = false
             loadedFrom[conversationId] = stepsPage?.start_index ?: 0
             // debug probe P2 of docs/chat_fixes (off unless files/chat_perf_probe asks)
             val probeNoRehydrate = ai.antigem.ui.chat.ChatPerf.probe("agy_norehydrate") == "1"
@@ -1546,7 +1564,7 @@ class AgyChatBackend(
                     kotlinx.coroutines.coroutineScope {
                         val collectJob = launch {
                             try {
-                                agyHubClient.streamAgentStateUpdates(conversationId, hubUrl, stepsPage, probeNoRehydrate).collect { resp ->
+                                agyHubClient.streamAgentStateUpdates(conversationId, hubUrl, stepsPage, probeNoRehydrate, executorPage).collect { resp ->
                                     if (activeStreamConversationId != conversationId) {
                                         Log.d("CHAT_OPEN_DEBUG", "🌊 [ChatViewModel Stream] Dropping frame for inactive conversation (active=$activeStreamConversationId vs frame=$conversationId)")
                                         return@collect
@@ -1560,14 +1578,32 @@ class AgyChatBackend(
                                     if (historyChunk && stepsPage != null) {
                                         val su = update?.main_trajectory_update?.steps_update
                                         val total = su?.total_length ?: 0
-                                        if (su == null || total == 0 || (su.indices.lastOrNull() ?: -1) < total - 1) {
-                                            // the page did not come as asked: the whole history instead
-                                            Log.w("CHAT_OPEN_DEBUG", "agy page for $conversationId did not reach the last step (total=$total): loading all")
-                                            stepsPage = null
-                                            loadedFrom[conversationId] = 0
+                                        val meta = update?.main_trajectory_update?.executor_metadatas_update
+                                        val n = meta?.total_length ?: 0
+                                        if (n > 0) executorHint = conversationId to n
+                                        val missingSteps = su == null || (total == 0 && stepCount > 0) ||
+                                            (total > 0 && (su.steps.isEmpty() || (su.indices.lastOrNull() ?: -1) < total - 1))
+                                        val missingExecutor = executorPage != null && n > 0 &&
+                                            (meta?.indices?.lastOrNull() ?: -1) < n - 1
+                                        if (missingSteps || missingExecutor) {
+                                            when {
+                                                missingSteps && executorPage != null -> executorPage = null
+                                                missingExecutor -> executorPage = if (n > 64 && executorPage?.start_index == 0)
+                                                    exa.language_server_pb.Slice(n - 16, n) else null
+                                                !correctedSteps && total > 0 -> {
+                                                    correctedSteps = true
+                                                    stepsPage = exa.language_server_pb.Slice((total - tail).coerceAtLeast(0), total + PAGE_END_SLACK)
+                                                }
+                                                total in 1..tail -> stepsPage = null
+                                                else -> error("The hub did not return the requested history page")
+                                            }
+                                            loadedFrom[conversationId] = stepsPage?.start_index ?: 0
                                             rehydrateRequested = true
                                             throw kotlinx.coroutines.CancellationException("page fallback")
                                         }
+                                        loadedFrom[conversationId] = su.indices.firstOrNull() ?: 0
+                                        ignoredPage = if ((stepsPage?.start_index ?: 0) > 0 &&
+                                            su.indices.firstOrNull() == 0) conversationId else null
                                     }
                                     // debug timing: the frame arrives already decoded (gRPC), so this is fetch + decode
                                     if (ai.antigem.ui.chat.ChatPerf.on) {
@@ -1584,7 +1620,7 @@ class AgyChatBackend(
                                     val (msgs, msgsVersion) = engineLock.withLock {
                                         // the chat may have been left while this frame waited: not this engine's any more
                                         if (activeStreamConversationId != conversationId) return@withLock null
-                                        if (update != null) trajectoryEngine.ingestAgentStateUpdate(update)
+                                        if (update != null) trajectoryEngine.ingestAgentStateUpdate(update, initialPage = historyChunk && stepsPage != null)
                                         if (historyChunk) ai.antigem.ui.chat.ChatPerf.mark("history applied", "", conversationId)
                                         ai.antigem.ui.chat.ChatPerf.emit { trajectoryEngine.toChatMessages(conversationId) } to messagesVersion.incrementAndGet()
                                     } ?: return@collect
@@ -1675,6 +1711,18 @@ class AgyChatBackend(
                     }
 
                     if (rehydrateRequested && activeStreamConversationId == conversationId) {
+                        isFirstChunk = true
+                        continue
+                    }
+                    // An older hub may reject metadata bounds or close before its first frame.
+                    if (isFirstChunk && executorPage != null && activeStreamConversationId == conversationId) {
+                        executorPage = null
+                        continue
+                    }
+                    val failure = streamFailure
+                    if ((failure?.cause as? com.squareup.wire.GrpcException)?.grpcMessage ==
+                        ai.antigem.data.remote.core.hubws.STREAM_OVERFLOW) {
+                        delay(500)
                         isFirstChunk = true
                         continue
                     }
@@ -2016,13 +2064,6 @@ class AgyChatBackend(
         keptEditAttachments = null
 
         val conv = _currentConversation.value ?: return
-        val userMsg = ChatMessage(
-            conversationId = conv.id,
-            role = MessageRole.USER,
-            content = finalPrompt,
-            attachments = currentAtts
-        )
-
         var updatedConv = conv
         val isFirstUserMsg = _messages.value.none { it.role == MessageRole.USER }
         val isGenericTitle = updatedConv.title == "New Chat" || updatedConv.title == "Antigravity Chat" || updatedConv.title.isBlank()
@@ -2058,7 +2099,17 @@ class AgyChatBackend(
             updatedList = kotlinx.coroutines.CompletableDeferred(_messages.value)
         } else {
             startOptimisticSend(conv.id, clientTag)
-            updatedList = updateEngineNow(conv.id, prewarm = true) { trajectoryEngine.submitUserPrompt(finalPrompt, currentAtts, conv.id) }
+            fun showPrompt(): kotlinx.coroutines.Deferred<List<ChatMessage>> {
+                val display = currentAtts.map(ai.antigem.data.media.InlineMediaStore::forDisplay)
+                if (_currentConversation.value?.id != conv.id) return kotlinx.coroutines.CompletableDeferred(emptyList())
+                return updateEngineNow(conv.id, prewarm = true) {
+                    trajectoryEngine.submitUserPrompt(finalPrompt, display, conv.id)
+                }
+            }
+            // Most images have a local URI. A data-only image needs a cache file, off the UI thread.
+            updatedList = if (currentAtts.any { !it.base64.isNullOrBlank() && (it.localUri.isNullOrBlank() || it.localUri.startsWith("data:")) }) {
+                backendScope.async(Dispatchers.IO) { showPrompt().await() }
+            } else showPrompt()
         }
 
         backendScope.launch {
@@ -2121,7 +2172,6 @@ class AgyChatBackend(
                             mimeType = resolvedMime,
                             base64Data = b64,
                             description = att.name,
-                            thumbnailBase64 = if (att.isImage) b64 else "",
                             hubUrl = hubUrl
                         )
                         if (saveRes.isSuccess) {
@@ -2140,8 +2190,7 @@ class AgyChatBackend(
                             base64 = if (isImageOrAudio) (b64 ?: "") else "",
                             durationSeconds = att.durationSeconds,
                             description = att.name.ifBlank { if (att.isAudio) "Voice note" else if (att.isImage) "Image" else "Attachment" },
-                            uri = if (hostPath.isNotBlank()) hostPath else null,
-                            thumbnail = if (att.isImage) b64 else null
+                            uri = if (hostPath.isNotBlank()) hostPath else null
                         )
                     )
                 }
@@ -3321,6 +3370,8 @@ class AgyChatBackend(
     /** The first step loaded of each chat streamed (0: from its start). */
     private val loadedFrom = java.util.concurrent.ConcurrentHashMap<String, Int>()
     @Volatile private var loadingOlder = false
+    @Volatile private var executorHint: Pair<String, Int>? = null
+    @Volatile private var ignoredPage: String? = null
 
     override fun hasOlderHistory(id: String): Boolean = (loadedFrom[id] ?: 0) > 0
 
@@ -3336,7 +3387,11 @@ class AgyChatBackend(
 
     override fun trimToNewest() {
         val id = activeStreamConversationId ?: return
-        if (_messages.value.size <= TRIM_MESSAGES || _isStreaming.value || _streamRun.value?.loopRunning == true) return
+        if (ignoredPage == id) return
+        val loadedSteps = trajectoryEngine.totalStepsLength - (loadedFrom[id] ?: 0)
+        if ((stepsWanted[id] ?: OPEN_STEPS) <= OPEN_STEPS && loadedSteps <= OPEN_STEPS + OLDER_STEPS) return
+        if (_messages.value.size <= TRIM_MESSAGES && loadedSteps <= OPEN_STEPS + OLDER_STEPS) return
+        if (_isStreaming.value || _streamRun.value?.loopRunning == true) return
         restreamPage(id, OPEN_STEPS)
     }
 

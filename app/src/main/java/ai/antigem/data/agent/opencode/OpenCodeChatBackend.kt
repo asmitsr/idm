@@ -1024,6 +1024,43 @@ class OpenCodeChatBackend(
         }
     }
 
+    /** Newest page first. Discard each transcript once memory has extracted its text. */
+    internal suspend fun memoryPages(id: String, tailOnly: Boolean, consume: (List<ChatMessage>) -> Boolean) {
+        var limit = if (tailOnly) 32 else 100
+        var carriedBytes = 0L
+        val seen = mutableSetOf<String>()
+        val items = mutableListOf<JsonObject>()
+        var query = "order=desc"
+        while (true) {
+            var pageBytes = 0L
+            val page = try {
+                client.memoryMessages("/session/$id/message?limit=$limit&$query&antigem_preview=1") { pageBytes = it }
+            } catch (e: ai.antigem.data.memory.MemoryPageTooLarge) {
+                if (limit == 1) throw e
+                limit /= 2
+                continue
+            }
+            items.addAll(checkNotNull(page.a("data")).map { checkNotNull(it.obj()) })
+            val next = page.o("cursor").str("next")?.takeIf { it.isNotBlank() }
+            // A page may split a reply. Carry the partial exchange to the next older page.
+            val end = if (tailOnly || next == null) items.size else items.indexOfLast { it.str("type") == "user" } + 1
+            if (end > 0) {
+                val t = OpenCodeTranscript(id)
+                t.loadHistory(items.subList(0, end), active = false)
+                if (consume(t.toChatMessages(id))) return
+                items.subList(0, end).clear()
+                carriedBytes = if (items.isEmpty()) 0 else pageBytes
+            } else {
+                // A single reply can span many pages of tool events.
+                carriedBytes += pageBytes
+                if (carriedBytes > (12L shl 20)) throw ai.antigem.data.memory.MemoryPageTooLarge()
+            }
+            if (tailOnly || next == null) return
+            check(seen.add(next))
+            query = "cursor=" + java.net.URLEncoder.encode(next, "UTF-8")
+        }
+    }
+
     /**
      * Messages of a chat that is not open (export / share from the sidebar). Paged like [reload]: OpenCode rejects a
      * `limit` above 200. Throws when OpenCode can not be reached or refuses, so callers show the real error.

@@ -1231,6 +1231,33 @@ class CodexChatBackend(
         }
     }
 
+    /** Newest page first. Discard each transcript once memory has extracted its text. */
+    internal suspend fun memoryPages(id: String, tailOnly: Boolean, consume: (List<ChatMessage>) -> Boolean) {
+        var cursor: String? = null
+        val seen = mutableSetOf<String>()
+        var limit = if (tailOnly) 6 else 64
+        while (true) {
+            val page = client.rpcSized("thread/turns/list", buildJsonObject {
+                put("threadId", id)
+                put("limit", limit)
+                put("itemsView", "summary")
+                put("sortDirection", "desc")
+                cursor?.let { put("cursor", it) }
+            }, preview = true, memory = true)
+            if (page.exceptionOrNull() is ai.antigem.data.memory.MemoryPageTooLarge && limit > 1) {
+                limit /= 2
+                continue
+            }
+            val content = page.getOrThrow().first.obj()
+            val turns = checkNotNull(content.a("data")).map { checkNotNull(it.obj()) }
+            val t = CodexTranscript(id)
+            t.loadHistory(turns.asReversed(), active = false)
+            if (consume(t.toChatMessages(id, emptySet(), null)) || tailOnly) return
+            cursor = content.str("nextCursor")?.takeIf { it.isNotBlank() } ?: return
+            check(seen.add(cursor))
+        }
+    }
+
     /** Messages of a chat that is not open (export / share from the sidebar). */
     suspend fun loadMessages(id: String): List<ChatMessage> {
         val res = client.rpc("thread/turns/list", buildJsonObject {

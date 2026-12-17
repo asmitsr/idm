@@ -340,7 +340,7 @@ func TestRemoveKeepsChatsAndSettings(t *testing.T) {
 	chat := filepath.Join(home, ".dsh", "sessions", "x", "session.v4.jsonl.zstd")
 	writeFile(t, chat, "chat")
 
-	if err := m.remove(&installJob{}, false); err != nil {
+	if err := m.remove(&installJob{}, false, false); err != nil {
 		t.Fatal(err)
 	}
 	for _, gone := range []string{m.l.versionsDir(), m.l.rtDir(), m.launcherPath()} {
@@ -360,14 +360,21 @@ func TestRemoveKeepsChatsAndSettings(t *testing.T) {
 		t.Fatal("still installed")
 	}
 
-	if err := m.remove(&installJob{}, true); err != nil {
+	if err := m.remove(&installJob{}, false, true); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(m.l.root); !os.IsNotExist(err) {
 		t.Fatal("an empty ~/.local/share/dsh should be removed with the settings")
 	}
 	if _, err := os.Stat(chat); err != nil {
-		t.Fatal("chats must stay")
+		t.Fatal("chats must stay when deleteData is false")
+	}
+
+	if err := m.remove(&installJob{}, true, false); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".dsh")); !os.IsNotExist(err) {
+		t.Fatal("~/.dsh should be removed when deleteData is true")
 	}
 }
 

@@ -202,6 +202,17 @@ func (p *WebProxy) stopLocked() {
 	p.logins = map[string]webLogin{}
 }
 
+// Reset stops browser access and removes its saved config file (used when agy data is deleted on uninstall).
+func (p *WebProxy) Reset() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.stopLocked()
+	p.cfg = webConfig{}
+	if p.file != "" {
+		_ = os.Remove(p.file)
+	}
+}
+
 // pickAgyWebPort finds a free loopback port (outside dsh's 38100-38999 range).
 func pickAgyWebPort() int {
 	for i := 0; i < 50; i++ {

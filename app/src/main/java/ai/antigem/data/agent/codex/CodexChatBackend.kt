@@ -441,6 +441,9 @@ class CodexChatBackend(
             .onSuccess { st ->
                 _status.value = st
                 if (!st.installed) {
+                    _account.value = null
+                    _rateLimits.value = null
+                    _login.value = null
                     _state.value = CodexState.NOT_INSTALLED
                     return
                 }
@@ -496,10 +499,12 @@ class CodexChatBackend(
         return CodexRateLimits(window(o.o("primary")), window(o.o("secondary")), o.str("planType"))
     }
 
-    /** Installs ([action] "install") or updates ("update") Codex on the server and follows the job's log. */
-    fun startCliJob(action: String) {
+    suspend fun uninstallInfo(): Result<ai.antigem.ui.agents.AgentUninstallInfo> = client.uninstallInfo()
+
+    /** Installs ("install"), updates ("update"), or uninstalls ("uninstall") Codex on the server and follows the job's log. */
+    fun startCliJob(action: String, deleteData: Boolean = false) {
         backendScope.launch {
-            client.startCliJob(action)
+            client.startCliJob(action, deleteData)
                 .onSuccess { job ->
                     _cliJob.value = job
                     while (isActive) {
@@ -508,11 +513,26 @@ class CodexChatBackend(
                         _cliJob.value = j
                         if (!j.running) {
                             val ok = j.exit_code == 0
-                            _toasts.tryEmit(if (ok) "Codex ${if (action == "install") "installed" else "is up to date"}" else "Codex $action failed")
+                            _toasts.tryEmit(
+                                if (!ok) "Codex $action failed"
+                                else when (action) {
+                                    "install" -> "Codex installed"
+                                    "uninstall" -> "Codex uninstalled"
+                                    else -> "Codex is up to date"
+                                }
+                            )
                             refreshStatus()
                             if (ok) {
-                                refreshModels()
-                                refreshThreads()
+                                if (action == "uninstall") {
+                                    if (deleteData) {
+                                        lastServerList = emptyList()
+                                        _conversations.value = emptyList()
+                                        _providers.value = emptyList()
+                                    }
+                                } else {
+                                    refreshModels()
+                                    refreshThreads()
+                                }
                             }
                             break
                         }

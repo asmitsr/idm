@@ -236,9 +236,22 @@ class CodexBridgeClient(private val bridge: AgyBridgeService = AgyBridgeService.
         if (!r.success) error(r.error ?: "Codex did not restart")
     }
 
-    /** Starts installing ("install") or updating ("update") Codex on the server. */
-    suspend fun startCliJob(action: String): Result<CodexCliJob> = runCatching {
-        val r = CodexJson.decodeFromString<CliJobResponse>(execute(post("/cli/$action", JsonObject(emptyMap()))))
+    /** Inspects what uninstalling Codex will remove (binary/package size/paths and optional ~/.codex data). */
+    suspend fun uninstallInfo(): Result<ai.antigem.ui.agents.AgentUninstallInfo> = runCatching {
+        val text = execute(Request.Builder().url(url("/cli/uninstall-info")).get().build())
+        val info = CodexJson.decodeFromString<ai.antigem.ui.agents.AgentUninstallInfo>(text)
+        if (info.success && !info.installed && info.reason.isBlank() && info.method.isBlank()) {
+            error("The bridge is older than the app (no Codex uninstall). Update the bridge.")
+        }
+        info
+    }
+
+    /** Starts installing ("install"), updating ("update"), or uninstalling ("uninstall") Codex on the server. */
+    suspend fun startCliJob(action: String, deleteData: Boolean = false): Result<CodexCliJob> = runCatching {
+        val body = if (action == "uninstall") {
+            kotlinx.serialization.json.buildJsonObject { put("delete_data", kotlinx.serialization.json.JsonPrimitive(deleteData)) }
+        } else JsonObject(emptyMap())
+        val r = CodexJson.decodeFromString<CliJobResponse>(execute(post("/cli/$action", body)))
         if (!r.success) error(r.error ?: "Could not start the $action")
         r.job ?: CodexCliJob(kind = action, running = true)
     }

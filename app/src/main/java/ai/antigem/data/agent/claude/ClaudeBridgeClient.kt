@@ -339,8 +339,20 @@ class ClaudeBridgeClient(
 
     suspend fun sandbox(): Result<ClaudeSandboxInfo> = call(Request.Builder().url(url("/sandbox")).get().build(), slowClient)
 
-    /** action: install | update */
-    suspend fun startCliJob(action: String): Result<ClaudeCliJobResponse> = post("/cli/$action")
+    /** Inspects what uninstalling Claude Code will remove (binary size/paths and optional ~/.claude data). */
+    suspend fun uninstallInfo(): Result<ai.antigem.ui.agents.AgentUninstallInfo> =
+        get<ai.antigem.ui.agents.AgentUninstallInfo>("/cli/uninstall-info").mapCatching { info ->
+            if (info.success && !info.installed && info.reason.isBlank() && info.method.isBlank()) {
+                error("The bridge is older than the app (no Claude Code uninstall). Update the bridge.")
+            }
+            info
+        }
+
+    /** action: install | update | uninstall */
+    suspend fun startCliJob(action: String, deleteData: Boolean = false): Result<ClaudeCliJobResponse> {
+        val body = if (action == "uninstall") buildJsonObject { put("delete_data", deleteData) }.toString() else "{}"
+        return post("/cli/$action", body)
+    }
 
     /** Dictation relay: send 16 kHz mono s16le PCM as binary frames; transcript frames come back as text. */
     fun openVoice(language: String, listener: WebSocketListener): WebSocket {

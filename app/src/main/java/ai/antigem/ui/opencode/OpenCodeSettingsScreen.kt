@@ -211,24 +211,30 @@ fun OpenCodeSettingsScreen(
     suspend fun reload() {
         loading = true
         backend.refreshStatus()
-        backend.client.get("/integration")
-            .onSuccess { res ->
-                integrationsError = null
-                integrations = res.obj().a("data").orEmpty().mapNotNull { it.obj() }.map { o ->
-                    val methods = o.a("methods").orEmpty().mapNotNull { it.obj() }
-                    Integration(
-                        id = o.str("id").orEmpty(),
-                        name = o.str("name") ?: o.str("id").orEmpty(),
-                        keyLogin = methods.any { it.str("type") == "key" },
-                        envNames = methods.filter { it.str("type") == "env" }.flatMap { m -> m.a("names").orEmpty().mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content } },
-                        connections = o.a("connections").orEmpty().mapNotNull { it.obj() }.map { c ->
-                            (c.str("id") ?: "") to (c.str("label") ?: c.str("method") ?: c.str("type") ?: "connected")
-                        }
-                    )
-                }.sortedBy { it.name.lowercase() }
-            }
-            .onFailure { integrationsError = it.message }
-        backend.client.customProviders().onSuccess { customs = it }
+        if (backend.state.value == OpenCodeState.READY) {
+            backend.client.get("/integration")
+                .onSuccess { res ->
+                    integrationsError = null
+                    integrations = res.obj().a("data").orEmpty().mapNotNull { it.obj() }.map { o ->
+                        val methods = o.a("methods").orEmpty().mapNotNull { it.obj() }
+                        Integration(
+                            id = o.str("id").orEmpty(),
+                            name = o.str("name") ?: o.str("id").orEmpty(),
+                            keyLogin = methods.any { it.str("type") == "key" },
+                            envNames = methods.filter { it.str("type") == "env" }.flatMap { m -> m.a("names").orEmpty().mapNotNull { (it as? kotlinx.serialization.json.JsonPrimitive)?.content } },
+                            connections = o.a("connections").orEmpty().mapNotNull { it.obj() }.map { c ->
+                                (c.str("id") ?: "") to (c.str("label") ?: c.str("method") ?: c.str("type") ?: "connected")
+                            }
+                        )
+                    }.sortedBy { it.name.lowercase() }
+                }
+                .onFailure { integrationsError = it.message }
+            backend.client.customProviders().onSuccess { customs = it }
+        } else {
+            integrationsError = null
+            integrations = emptyList()
+            customs = emptyList()
+        }
         loading = false
     }
 
@@ -300,7 +306,7 @@ fun OpenCodeSettingsScreen(
                 job?.let { j ->
                     Spacer(Modifier.height(8.dp))
                     Text(
-                        (if (j.kind == "update") L.common.update else L.common.install) + ": " + when {
+                        (when (j.kind) { "update" -> L.common.update; "uninstall" -> L.common.uninstall; else -> L.common.install }) + ": " + when {
                             j.running -> "running…"
                             j.exit_code == 0 -> "done"
                             else -> "failed"
@@ -354,6 +360,21 @@ fun OpenCodeSettingsScreen(
                     fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f), modifier = Modifier.padding(top = 4.dp)
                 )
             }
+        }
+        if (page == OpenCodeSettingsPage.SERVER && status?.installed == true) {
+            ai.antigem.ui.agents.AgentUninstallCard(
+                agentName = "OpenCode",
+                jobRunning = jobRunning,
+                uninstalling = jobRunning && job?.kind == "uninstall",
+                loadInfo = { backend.uninstallInfo() },
+                onConfirmUninstall = { deleteData -> backend.startCliJob("uninstall", deleteData) },
+                modifier = Modifier.searchableSetting(
+                    SettingsSection.OPENCODE_PAGE,
+                    L.opencode.settings.uninstallOpencode,
+                    keywords = "uninstall remove delete free storage",
+                    page = "SERVER"
+                )
+            )
         }
 
         // ---- defaults

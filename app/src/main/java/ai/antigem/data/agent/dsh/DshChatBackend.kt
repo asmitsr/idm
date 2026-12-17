@@ -357,10 +357,12 @@ class DshChatBackend(
             }
     }
 
-    /** Installs ([action] "install"), updates ("update") or removes ("remove") dsh on the server and follows the log. */
-    fun startCliJob(action: String, deleteSettings: Boolean = false) {
+    suspend fun uninstallInfo(): Result<ai.antigem.ui.agents.AgentUninstallInfo> = client.uninstallInfo()
+
+    /** Installs ([action] "install"), updates ("update") or removes ("remove" / "uninstall") dsh on the server and follows the log. */
+    fun startCliJob(action: String, deleteData: Boolean = false) {
         backendScope.launch {
-            client.startCliJob(action, deleteSettings)
+            client.startCliJob(action, deleteData)
                 .onSuccess { job ->
                     _cliJob.value = job
                     while (isActive) {
@@ -369,14 +371,21 @@ class DshChatBackend(
                         _cliJob.value = j
                         if (!j.running) {
                             val ok = j.exit_code == 0
+                            val isRemove = action == "remove" || action == "uninstall"
                             _toasts.tryEmit(
                                 if (!ok) L.agent.dshChatBackend.jobFailed
-                                else when (action) { "install" -> L.agent.dshChatBackend.deepseekHarnessInstalled; "remove" -> L.agent.dshChatBackend.deepseekHarnessRemoved; else -> L.agent.dshChatBackend.deepseekHarnessIsUpToDate }
+                                else when {
+                                    action == "install" -> L.agent.dshChatBackend.deepseekHarnessInstalled
+                                    isRemove -> L.agent.dshChatBackend.deepseekHarnessRemoved
+                                    else -> L.agent.dshChatBackend.deepseekHarnessIsUpToDate
+                                }
                             )
                             refreshStatus()
-                            if (ok && action != "remove") {
-                                settings.load()
-                                refreshSessions()
+                            if (ok) {
+                                if (!isRemove || deleteData) {
+                                    settings.load()
+                                    refreshSessions()
+                                }
                             }
                             break
                         }

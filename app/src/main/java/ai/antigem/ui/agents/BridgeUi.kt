@@ -325,3 +325,25 @@ fun AgyAccountCard(
         }
     }
 }
+
+/** Settings > Antigravity > Account & CLI: uninstall agy (and optionally delete ~/.gemini). */
+@Composable
+fun AgyUninstallCard(modifier: Modifier = Modifier) {
+    val cli by BridgeInfo.agyCli.collectAsState()
+    val job by BridgeInfo.job.collectAsState()
+    if (cli?.installed != true) return
+    val running = job?.running == true
+    AgentUninstallCard(
+        agentName = L.common.antigravity,
+        jobRunning = running,
+        uninstalling = running && job?.kind == "uninstall",
+        loadInfo = { BridgeInfo.agyUninstallInfo() },
+        onConfirmUninstall = { deleteData -> BridgeInfo.uninstallAgy(deleteData) },
+        useSurfaceStyle = true,
+        modifier = modifier.searchableSetting(
+            SettingsSection.AGY_CLI,
+            L.agents.bridgeUi.uninstallAntigravityCli,
+            keywords = "uninstall remove delete free storage"
+        )
+    )
+}

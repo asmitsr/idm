@@ -247,7 +247,7 @@ fun CodexSettingsScreen(
             job?.let { j ->
                 Spacer(Modifier.height(8.dp))
                 Text(
-                    (if (j.kind == "update") L.common.update else L.common.install) + ": " + when {
+                    (when (j.kind) { "update" -> L.common.update; "uninstall" -> L.common.uninstall; else -> L.common.install }) + ": " + when {
                         j.running -> "running…"
                         j.exit_code == 0 -> "done"
                         else -> "failed"
@@ -367,6 +367,21 @@ fun CodexSettingsScreen(
                     )
                 }
             }
+        }
+        if (page == CodexSettingsPage.ACCOUNT && status?.installed == true) {
+            ai.antigem.ui.agents.AgentUninstallCard(
+                agentName = L.common.codex,
+                jobRunning = jobRunning,
+                uninstalling = jobRunning && job?.kind == "uninstall",
+                loadInfo = { backend.uninstallInfo() },
+                onConfirmUninstall = { deleteData -> backend.startCliJob("uninstall", deleteData) },
+                modifier = Modifier.searchableSetting(
+                    SettingsSection.CODEX_PAGE,
+                    L.codex.settings.uninstallCodex,
+                    keywords = "uninstall remove delete free storage",
+                    page = "ACCOUNT"
+                )
+            )
         }
 
         // ---- usage

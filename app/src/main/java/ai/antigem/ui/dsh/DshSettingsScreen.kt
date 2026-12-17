@@ -26,7 +26,6 @@ import androidx.compose.material.icons.outlined.WarningAmber
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
@@ -65,9 +64,6 @@ import ai.antigem.ui.settings.SettingsSection
 import ai.antigem.ui.settings.search.searchableSetting
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
-import ai.antigem.ui.components.mergedIntoRow
-import ai.antigem.ui.components.toggleRowSemantics
-import androidx.compose.ui.semantics.Role
 
 /** The pages of Settings → DeepSeek Harness (each opens from its row list). */
 enum class DshSettingsPage(private val titleText: () -> String, private val subtitleText: () -> String) {
@@ -164,8 +160,6 @@ private fun DshServerPage(backend: DshChatBackend) {
     var loading by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var confirmInstall by remember { mutableStateOf(false) }
-    var confirmRemove by remember { mutableStateOf(false) }
-    var deleteSettings by remember { mutableStateOf(false) }
     var showLog by remember { mutableStateOf(false) }
 
     suspend fun reload() {
@@ -267,7 +261,7 @@ private fun DshServerPage(backend: DshChatBackend) {
             job?.let { j ->
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    "${when (j.kind) { "update" -> "Update"; "remove" -> "Remove"; else -> "Install" }}: " + when {
+                    "${when (j.kind) { "update" -> "Update"; "remove", "uninstall" -> "Uninstall"; else -> "Install" }}: " + when {
                         j.running -> "running…"
                         j.exit_code == 0 -> "done"
                         else -> "failed"
@@ -330,15 +324,20 @@ private fun DshServerPage(backend: DshChatBackend) {
             )
         }
 
-        if (st != null && st.installed && st.custom_bin.isBlank()) ClaudeCard(Modifier.searchableSetting(
-            SettingsSection.DSH_PAGE, L.dsh.settings.removeDeepseekHarness, keywords = "uninstall delete free storage", page = "SERVER"
-        )) {
-            Text(L.dsh.settings.remove, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Muted(L.dsh.settings.freesAboutGbYourChatsStay(gb(st.install_size_bytes.takeIf { it > 0 } ?: 700_000_000L)))
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = { confirmRemove = true }, enabled = !jobRunning, shape = RoundedCornerShape(12.dp)) {
-                Text(L.dsh.settings.removeDeepseekHarness, color = MaterialTheme.colorScheme.error)
-            }
+        if (st != null && st.installed && st.custom_bin.isBlank()) {
+            ai.antigem.ui.agents.AgentUninstallCard(
+                agentName = L.common.deepseekHarness,
+                jobRunning = jobRunning,
+                uninstalling = jobRunning && (job?.kind == "remove" || job?.kind == "uninstall"),
+                loadInfo = { backend.uninstallInfo() },
+                onConfirmUninstall = { deleteData -> backend.startCliJob("remove", deleteData) },
+                modifier = Modifier.searchableSetting(
+                    SettingsSection.DSH_PAGE,
+                    L.dsh.settings.removeDeepseekHarness,
+                    keywords = "uninstall remove delete free storage",
+                    page = "SERVER"
+                )
+            )
         }
     }
 
@@ -351,24 +350,6 @@ private fun DshServerPage(backend: DshChatBackend) {
                 colors = ButtonDefaults.buttonColors(containerColor = DshAccent, contentColor = Color.White)) { Text(L.dsh.settings.install) }
         },
         dismissButton = { TextButton(onClick = { confirmInstall = false }) { Text(L.dsh.settings.cancel) } }
-    )
-    if (confirmRemove) AlertDialog(
-        onDismissRequest = { confirmRemove = false },
-        title = { Text(L.dsh.settings.removeDeepseekHarness2, fontWeight = FontWeight.Bold) },
-        text = {
-            Column {
-                Text(L.dsh.settings.dshIsStoppedAndItsPackages)
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 8.dp).toggleRowSemantics(deleteSettings, { deleteSettings = it }, role = Role.Checkbox)) {
-                    Checkbox(checked = deleteSettings, onCheckedChange = { deleteSettings = it }, modifier = Modifier.mergedIntoRow())
-                    Text(L.dsh.settings.alsoDeleteItsSettingsAndKeys, fontSize = 13.sp)
-                }
-            }
-        },
-        confirmButton = {
-            Button(onClick = { confirmRemove = false; backend.startCliJob("remove", deleteSettings) },
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = Color.White)) { Text(L.dsh.settings.remove) }
-        },
-        dismissButton = { TextButton(onClick = { confirmRemove = false }) { Text(L.dsh.settings.cancel) } }
     )
 }
 

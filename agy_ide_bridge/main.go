@@ -595,8 +595,10 @@ func main() {
 	mux.HandleFunc("/api/auth/forward-callback", h.ForwardLoginCallbackHandler)
 	mux.HandleFunc("/api/server/info", h.ServerInfoHandler)
 	mux.HandleFunc("/api/agy/cli", h.AgyCliHandler)
+	mux.HandleFunc("/api/agy/cli/uninstall-info", h.AgyCliUninstallInfoHandler)
 	mux.HandleFunc("/api/agy/cli/install", h.AgyCliInstallHandler)
 	mux.HandleFunc("/api/agy/cli/update", h.AgyCliUpdateHandler)
+	mux.HandleFunc("/api/agy/cli/uninstall", h.AgyCliUninstallHandler)
 	mux.HandleFunc("/api/agy/hub/diag", h.AgyHubDiagHandler)
 	// browser access to agy's own web UI through a cookie-guarded proxy (pkg/hub/webproxy.go)
 	mux.Handle("/api/agy/web", agyWeb)
@@ -901,6 +903,7 @@ func main() {
 		hubMgr.SetStopped()
 	}
 	h.HubManager = hubMgr
+	h.OnResetWebProxy = agyWeb.Reset
 	agyWeb.Attach(hubMgr)
 	wsHub.StatusProv = hubMgr
 	wsHub.HubPort = hubPort

@@ -225,9 +225,22 @@ class OpenCodeBridgeClient(private val bridge: AgyBridgeService = AgyBridgeServi
         if (!r.success) error(r.error ?: "OpenCode did not restart")
     }
 
-    /** Starts installing ("install") or updating ("update") OpenCode on the server. */
-    suspend fun startCliJob(action: String): Result<OpenCodeCliJob> = runCatching {
-        val r = OpenCodeJson.decodeFromString<CliJobResponse>(execute(Request.Builder().url(url("/cli/$action")).post("{}".toRequestBody(jsonType)).build()))
+    /** Inspects what uninstalling OpenCode will remove (binary size/paths and optional dot/XDG data). */
+    suspend fun uninstallInfo(): Result<ai.antigem.ui.agents.AgentUninstallInfo> = runCatching {
+        val text = execute(Request.Builder().url(url("/cli/uninstall-info")).get().build())
+        val info = OpenCodeJson.decodeFromString<ai.antigem.ui.agents.AgentUninstallInfo>(text)
+        if (info.success && !info.installed && info.reason.isBlank() && info.method.isBlank()) {
+            error("The bridge is older than the app (no OpenCode uninstall). Update the bridge.")
+        }
+        info
+    }
+
+    /** Starts installing ("install"), updating ("update"), or uninstalling ("uninstall") OpenCode on the server. */
+    suspend fun startCliJob(action: String, deleteData: Boolean = false): Result<OpenCodeCliJob> = runCatching {
+        val body = if (action == "uninstall") {
+            kotlinx.serialization.json.buildJsonObject { put("delete_data", kotlinx.serialization.json.JsonPrimitive(deleteData)) }.toString()
+        } else "{}"
+        val r = OpenCodeJson.decodeFromString<CliJobResponse>(execute(Request.Builder().url(url("/cli/$action")).post(body.toRequestBody(jsonType)).build()))
         if (!r.success) error(r.error ?: "Could not start the $action")
         r.job ?: OpenCodeCliJob(kind = action, running = true)
     }

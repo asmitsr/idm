@@ -19,6 +19,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"gemini-server/pkg/cliutil"
 )
 
 // Installing Codex from the app:
@@ -518,12 +520,17 @@ func isExecutable(path string) bool {
 	return err == nil && !fi.IsDir() && fi.Mode()&0111 != 0
 }
 
-// handleInstall: GET /api/codex/cli/job; POST /api/codex/cli/{install|update}.
+// handleInstall: GET /api/codex/cli/job | /uninstall-info; POST /api/codex/cli/{install|update|uninstall}.
 func (m *Manager) handleInstall(w http.ResponseWriter, r *http.Request, action string) {
-	m.jobMu.Lock()
-	job := m.job
-	m.jobMu.Unlock()
+	if r.Method == http.MethodGet && action == "uninstall-info" {
+		info, _, _ := m.uninstallTargets()
+		writeJSON(w, http.StatusOK, info)
+		return
+	}
 	if r.Method == http.MethodGet {
+		m.jobMu.Lock()
+		job := m.job
+		m.jobMu.Unlock()
 		var snap interface{}
 		if job != nil {
 			snap = job.snapshot()
@@ -531,28 +538,53 @@ func (m *Manager) handleInstall(w http.ResponseWriter, r *http.Request, action s
 		writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "job": snap})
 		return
 	}
-	if r.Method != http.MethodPost || (action != "install" && action != "update") {
+	if r.Method != http.MethodPost || (action != "install" && action != "update" && action != "uninstall") {
 		writeJSON(w, http.StatusNotFound, map[string]interface{}{"success": false, "error": "unknown cli action"})
 		return
 	}
-	if job != nil {
-		job.mu.Lock()
-		running := job.Running
-		job.mu.Unlock()
-		if running {
-			writeJSON(w, http.StatusOK, map[string]interface{}{"success": false, "error": "an install or update is already running"})
+	var uninstallReq cliutil.UninstallRequest
+	if action == "uninstall" {
+		var err error
+		uninstallReq, err = cliutil.DecodeUninstallRequest(r)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]interface{}{"success": false, "error": `expected {"delete_data"?}`})
+			return
+		}
+		info, _, _ := m.uninstallTargets()
+		if !info.Installed {
+			writeJSON(w, http.StatusOK, map[string]interface{}{"success": false, "error": "Codex is not installed"})
+			return
+		}
+		if !info.CanUninstall {
+			writeJSON(w, http.StatusOK, map[string]interface{}{"success": false, "error": info.Reason})
 			return
 		}
 	}
 	nj := &installJob{Kind: action, Running: true, Started: time.Now()}
 	m.jobMu.Lock()
+	if m.job != nil {
+		m.job.mu.Lock()
+		running := m.job.Running
+		m.job.mu.Unlock()
+		if running {
+			m.jobMu.Unlock()
+			writeJSON(w, http.StatusOK, map[string]interface{}{"success": false, "error": "an install, update or uninstall is already running"})
+			return
+		}
+	}
 	m.job = nj
 	m.jobMu.Unlock()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
 		defer cancel()
 		code := 0
-		if err := m.install(ctx, nj, action == "update"); err != nil {
+		var err error
+		if action == "uninstall" {
+			err = m.uninstall(ctx, nj, uninstallReq.DeleteData)
+		} else {
+			err = m.install(ctx, nj, action == "update")
+		}
+		if err != nil {
 			nj.logf("Error: %v", err)
 			code = 1
 		}
@@ -562,4 +594,192 @@ func (m *Manager) handleInstall(w http.ResponseWriter, r *http.Request, action s
 		nj.mu.Unlock()
 	}()
 	writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "job": nj.snapshot()})
+}
+
+func (m *Manager) termuxPackageInstalled() bool {
+	if !m.termuxNative() {
+		return false
+	}
+	prefix := m.termuxPrefix()
+	dpkgQuery := filepath.Join(prefix, "bin", "dpkg-query")
+	if _, err := os.Stat(dpkgQuery); err != nil {
+		return false
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	out, err := m.command(ctx, dpkgQuery, "-W", "-f=${Status}", "codex").Output()
+	return err == nil && strings.Contains(string(out), "install ok installed")
+}
+
+func (m *Manager) uninstallTargets() (info cliutil.UninstallInfo, binPaths []string, dataPaths []string) {
+	prefix := m.termuxPrefix()
+	codexHome := m.codexHome()
+	packagesDir := filepath.Join(codexHome, "packages")
+	localDir := filepath.Join(m.HomeDir, ".local", "bin")
+	localBin := filepath.Join(localDir, "codex")
+	localHost := filepath.Join(localDir, codeModeHostName)
+
+	dataBytes := int64(0)
+	if cliutil.ValidateRemovePath(m.HomeDir, prefix, codexHome) == nil && cliutil.Exists(codexHome) {
+		dataBytes = cliutil.PathSizeExcluding(codexHome, packagesDir)
+		if dataBytes > 0 || !cliutil.Exists(packagesDir) {
+			dataPaths = []string{codexHome}
+		}
+	}
+
+	info = cliutil.UninstallInfo{
+		Success:   true,
+		Method:    "files",
+		DataBytes: dataBytes,
+		DataPaths: cliutil.DisplayPaths(m.HomeDir, prefix, dataPaths),
+	}
+
+	bin, err := m.ResolveBinary()
+	if err != nil {
+		if m.termuxPackageInstalled() {
+			bin = filepath.Join(prefix, "bin", "codex")
+		} else if cliutil.Exists(packagesDir) {
+			info.Installed = true
+			info.CanUninstall = true
+			binPaths = []string{packagesDir}
+			info.BinaryBytes = cliutil.TotalSize(binPaths)
+			info.BinaryPaths = cliutil.DisplayPaths(m.HomeDir, prefix, binPaths)
+			return info, binPaths, dataPaths
+		} else {
+			info.Installed = false
+			info.CanUninstall = false
+			info.Reason = "Codex is not installed."
+			return info, nil, dataPaths
+		}
+	}
+
+	info.Installed = true
+	termuxCodexBin := ""
+	if prefix != "" {
+		termuxCodexBin = filepath.Join(prefix, "bin", "codex")
+	}
+	if m.termuxNative() && (termuxCodexBin != "" && cliutil.SamePath(bin, termuxCodexBin)) && m.termuxPackageInstalled() {
+		info.CanUninstall = true
+		info.Method = "termux_pkg"
+		rawBins := cliutil.DedupExisting([]string{
+			filepath.Join(prefix, "bin", "codex"),
+			filepath.Join(prefix, "bin", codeModeHostName),
+			filepath.Join(prefix, "share", "doc", "codex"),
+		})
+		binPaths = rawBins
+		info.BinaryBytes = cliutil.TotalSize(binPaths)
+		info.BinaryPaths = cliutil.DisplayPaths(m.HomeDir, prefix, binPaths)
+		return info, binPaths, dataPaths
+	}
+
+	real, rerr := filepath.EvalSymlinks(bin)
+	if rerr != nil {
+		real = bin
+	}
+	managed := cliutil.IsUnder(real, packagesDir) ||
+		cliutil.IsUnder(bin, packagesDir) ||
+		(cliutil.SamePath(bin, localBin) && m.HomeDir != "" && cliutil.IsUnder(real, m.HomeDir))
+
+	if !managed {
+		info.CanUninstall = false
+		info.Reason = fmt.Sprintf("Codex is installed externally at %s; remove it using the tool that installed it.", bin)
+		return info, nil, dataPaths
+	}
+
+	var rawBins []string
+	if cliutil.Exists(packagesDir) {
+		rawBins = append(rawBins, packagesDir)
+	}
+	rawBins = append(rawBins, bin)
+	if cliutil.Exists(localBin) {
+		rawBins = append(rawBins, localBin)
+	}
+	if cliutil.Exists(localBin + ".before-installer") {
+		rawBins = append(rawBins, localBin+".before-installer")
+	}
+	if cliutil.Exists(localHost) {
+		rawBins = append(rawBins, localHost)
+	}
+
+	binPaths = cliutil.DedupExisting(rawBins)
+	info.CanUninstall = true
+	info.BinaryBytes = cliutil.TotalSize(binPaths)
+	info.BinaryPaths = cliutil.DisplayPaths(m.HomeDir, prefix, binPaths)
+	return info, binPaths, dataPaths
+}
+
+func (m *Manager) uninstallTermuxPackage(ctx context.Context, j *installJob) error {
+	bin := filepath.Join(m.termuxPrefix(), "bin", "pkg")
+	if _, err := os.Stat(bin); err != nil {
+		bin = filepath.Join(m.termuxPrefix(), "bin", "apt-get")
+		return m.runLogged(ctx, j, bin, "remove", "-y", "codex")
+	}
+	return m.runLogged(ctx, j, bin, "uninstall", "-y", "codex")
+}
+
+func (m *Manager) uninstall(ctx context.Context, j *installJob, deleteData bool) error {
+	info, binPaths, _ := m.uninstallTargets()
+	if !info.Installed {
+		return errors.New("Codex is not installed")
+	}
+	if !info.CanUninstall {
+		return errors.New(info.Reason)
+	}
+	prefix := m.termuxPrefix()
+	codexHome := m.codexHome()
+
+	j.logf("Stopping Codex app-server…")
+	m.Stop()
+
+	var freed int64
+	if info.Method == "termux_pkg" {
+		freed += info.BinaryBytes
+		if err := m.uninstallTermuxPackage(ctx, j); err != nil {
+			return err
+		}
+		// Clean up any stray ~/.codex/packages left from another install (without following symlinks).
+		packagesDir := filepath.Join(codexHome, "packages")
+		if cliutil.Exists(packagesDir) && cliutil.ValidateRemovePath(m.HomeDir, prefix, packagesDir) == nil {
+			freed += cliutil.PathSize(packagesDir)
+			_ = cliutil.SafeRemoveAll(m.HomeDir, prefix, packagesDir)
+		}
+	} else {
+		for _, p := range binPaths {
+			sz := cliutil.PathSize(p)
+			if err := cliutil.SafeRemoveAll(m.HomeDir, prefix, p); err != nil {
+				return fmt.Errorf("could not remove %s: %w", cliutil.DisplayPath(m.HomeDir, prefix, p), err)
+			}
+			freed += sz
+			j.logf("Removed %s (%s)", cliutil.DisplayPath(m.HomeDir, prefix, p), cliutil.FormatBytes(sz))
+		}
+	}
+
+	m.verMu.Lock()
+	m.verBin, m.verModTime, m.version = "", time.Time{}, ""
+	m.verMu.Unlock()
+	m.mu.Lock()
+	m.startErr = nil
+	m.mu.Unlock()
+	m.provMu.Lock()
+	m.provCache = nil
+	m.catalogFresh = map[string]bool{}
+	m.threadProv = map[string]string{}
+	m.provMu.Unlock()
+
+	if deleteData {
+		if cliutil.Exists(codexHome) {
+			sz := cliutil.PathSize(codexHome)
+			if err := cliutil.SafeRemoveAll(m.HomeDir, prefix, codexHome); err != nil {
+				return fmt.Errorf("could not remove %s: %w", cliutil.DisplayPath(m.HomeDir, prefix, codexHome), err)
+			}
+			freed += sz
+			j.logf("Removed %s (%s)", cliutil.DisplayPath(m.HomeDir, prefix, codexHome), cliutil.FormatBytes(sz))
+		}
+		j.logf("Uninstalled Codex and deleted its data (~%s freed).", cliutil.FormatBytes(freed))
+	} else {
+		j.logf("Uninstalled Codex (~%s freed). Your chats, settings, and login in %s were kept.",
+			cliutil.FormatBytes(freed), cliutil.DisplayPath(m.HomeDir, prefix, codexHome))
+	}
+	m.broadcastState("exited", "")
+	return nil
 }

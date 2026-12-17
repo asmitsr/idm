@@ -12,10 +12,12 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import ai.antigem.i18n.L
+import ai.antigem.ui.agents.AgentUninstallInfo
 
 /**
  * What the connected IDE bridge (local or on a server) says about itself:
@@ -119,7 +121,33 @@ object BridgeInfo {
     }
 
     /** Runs the official installer on the bridge's machine and follows its output. */
-    fun installAgy(onFinished: (Boolean) -> Unit = {}) = runAgyJob("install", onFinished)
+    fun installAgy(onFinished: (Boolean) -> Unit = {}) = runAgyJob("install", onFinished = onFinished)
+
+    /** Inspects what uninstalling agy will remove (binary size/paths and optional ~/.gemini data size/paths). */
+    suspend fun agyUninstallInfo(): Result<AgentUninstallInfo> = withContext(Dispatchers.IO) {
+        runCatching {
+            val req = Request.Builder().url("${base()}/api/agy/cli/uninstall-info").get().build()
+            AgyBridgeService.instance.client.newCall(req).execute().use { r ->
+                when {
+                    r.code == 404 -> error("The bridge is older than the app (no agy uninstall). Update the bridge.")
+                    !r.isSuccessful -> error("The bridge answered HTTP ${r.code}")
+                    else -> AgentUninstallInfo.fromJson(JSONObject(r.body?.string().orEmpty()))
+                }
+            }
+        }
+    }
+
+    /** Stops the managed agy hub, removes the agy binary (+ leftover .old files), and optionally deletes ~/.gemini. */
+    fun uninstallAgy(deleteData: Boolean, onFinished: (Boolean) -> Unit = {}) {
+        val body = JSONObject().put("delete_data", deleteData).toString()
+        runAgyJob("uninstall", body = body) { ok ->
+            ai.antigem.ui.components.AppToastHelper.showToast(
+                if (ok) "Antigravity CLI uninstalled" else "Antigravity CLI uninstall failed",
+                if (ok) ai.antigem.ui.components.ChatToastType.SUCCESS else ai.antigem.ui.components.ChatToastType.ERROR
+            )
+            onFinished(ok)
+        }
+    }
 
     private val _agyUpdatedTo = MutableStateFlow<String?>(null)
     /** The agy version the last Check for updates installed (the server was restarted for it), or null. */
@@ -148,12 +176,15 @@ object BridgeInfo {
         }
     }
 
-    private fun runAgyJob(action: String, onFinished: (Boolean) -> Unit) {
+    private fun runAgyJob(action: String, body: String = "{}", onFinished: (Boolean) -> Unit = {}) {
         val label = action.replaceFirstChar { it.uppercase() }
-        if (action == "update") _agyUpdatedTo.value = null
+        if (action == "update" || action == "uninstall") _agyUpdatedTo.value = null
         scope.launch {
             val started = runCatching {
-                val req = Request.Builder().url("${base()}/api/agy/cli/$action").post("{}".toRequestBody(null)).build()
+                val req = Request.Builder()
+                    .url("${base()}/api/agy/cli/$action")
+                    .post(body.toRequestBody("application/json".toMediaType()))
+                    .build()
                 AgyBridgeService.instance.client.newCall(req).execute().use { r ->
                     if (r.code == 404) error("The bridge is older than the app (no agy $action). Update the bridge.")
                     JSONObject(r.body?.string().orEmpty())
@@ -235,7 +266,7 @@ object BridgeInfo {
 
     // -------------------------------------------------------------------------------- agy minimum version
 
-    /** The oldest agy AntiGem supports well: an older one gets a one-time "Update Antigravity CLI" dialog. */
+    /** The oldest agy IDM supports well: an older one gets a one-time "Update Antigravity CLI" dialog. */
     const val AGY_MIN_VERSION = "1.5.20"
 
     /** The installed agy is older than [AGY_MIN_VERSION] (false while its version is unknown). */

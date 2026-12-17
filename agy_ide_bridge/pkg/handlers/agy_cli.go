@@ -14,16 +14,19 @@ import (
 	"sync"
 	"time"
 
+	"gemini-server/pkg/cliutil"
 	"gemini-server/pkg/hub"
 	"gemini-server/pkg/procgroup"
 )
 
 // Installing and inspecting the Antigravity CLI (`agy`) on the machine the bridge runs on, so the app can offer
-// "Install" and show the installed version the way it does for Claude Code.
+// "Install", "Update" and "Uninstall" and show the installed version the way it does for the other agents.
 //
-//	GET  /api/agy/cli          -> {installed, path, version, job}
-//	POST /api/agy/cli/install  -> starts the official installer (curl -fsSL https://antigravity.google/cli/install.sh | bash)
-//	POST /api/agy/cli/update   -> runs `agy update` (agy's own updater: Google's release manifest for this platform)
+//	GET  /api/agy/cli                -> {installed, path, version, job}
+//	GET  /api/agy/cli/uninstall-info -> {installed, can_uninstall, binary_bytes, binary_paths, data_bytes, data_paths}
+//	POST /api/agy/cli/install        -> starts the official installer (curl -fsSL https://antigravity.google/cli/install.sh | bash)
+//	POST /api/agy/cli/update         -> runs `agy update` (agy's own updater: Google's release manifest for this platform)
+//	POST /api/agy/cli/uninstall      -> stops hub, removes agy binary (+ leftover .old files) and optionally ~/.gemini
 //
 // A running hub keeps the agy it started with until the server restarts; the app restarts the server after an update
 // that installed a newer agy (the log's "Updated agy <old> -> <new>." line).
@@ -281,6 +284,205 @@ func (h *Handler) runAgyJob(w http.ResponseWriter, kind string, cmd *exec.Cmd, d
 		}
 		if done != nil {
 			done(job, code)
+		}
+		job.mu.Lock()
+		job.Running = false
+		job.ExitCode = &code
+		job.mu.Unlock()
+	}()
+	writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "job": job.snapshot()})
+}
+
+func (h *Handler) agyHomeDir() string {
+	if h.Cfg != nil && h.Cfg.HomeDir != "" {
+		return h.Cfg.HomeDir
+	}
+	home, _ := os.UserHomeDir()
+	return home
+}
+
+func agyTermuxPrefix(home string) string {
+	if runtime.GOOS != "android" {
+		return ""
+	}
+	if p := os.Getenv("PREFIX"); p != "" {
+		return p
+	}
+	if home != "" {
+		return filepath.Join(filepath.Dir(home), "usr")
+	}
+	return ""
+}
+
+func (h *Handler) agyUninstallTargets() (info cliutil.UninstallInfo, binPaths []string, dataPaths []string) {
+	home := h.agyHomeDir()
+	prefix := agyTermuxPrefix(home)
+	bin := h.agyPath()
+	installed := agyInstalled(bin)
+	info = cliutil.UninstallInfo{Success: true, Installed: installed, Method: "files"}
+
+	var rawData []string
+	if home != "" {
+		rawData = []string{
+			filepath.Join(home, ".gemini"),
+			filepath.Join(home, ".config", "antigravity"),
+			filepath.Join(home, ".antigem_bridge", "agy_web.json"),
+		}
+	}
+	dataPaths = cliutil.DedupExisting(rawData)
+	info.DataBytes = cliutil.TotalSize(dataPaths)
+	info.DataPaths = cliutil.DisplayPaths(home, prefix, dataPaths)
+
+	if !installed {
+		info.CanUninstall = false
+		info.Reason = "Antigravity CLI (agy) is not installed."
+		return info, nil, dataPaths
+	}
+
+	absBin, err := filepath.Abs(bin)
+	if err != nil {
+		absBin = bin
+	}
+	managed := (home != "" && cliutil.IsUnder(absBin, home)) ||
+		(prefix != "" && cliutil.IsUnder(absBin, filepath.Join(prefix, "bin")))
+	if !managed {
+		info.CanUninstall = false
+		info.Reason = fmt.Sprintf("agy is installed outside your home folder (%s); remove it manually.", bin)
+		return info, nil, dataPaths
+	}
+
+	var rawBins []string
+	rawBins = append(rawBins, absBin)
+	if hub.UsesAgyLinuxBuild() {
+		rawBins = append(rawBins, hub.AgyLinuxBinary(absBin))
+	}
+	// Leftover updater backups/temps next to the binary (e.g. agy.12345.old, agy.tmp).
+	dir := filepath.Dir(absBin)
+	base := filepath.Base(absBin)
+	if entries, err := os.ReadDir(dir); err == nil {
+		for _, e := range entries {
+			if e.IsDir() {
+				continue
+			}
+			name := e.Name()
+			if strings.HasPrefix(name, base+".") && (strings.HasSuffix(name, ".old") || strings.HasSuffix(name, ".tmp")) {
+				rawBins = append(rawBins, filepath.Join(dir, name))
+			}
+		}
+	}
+
+	binPaths = cliutil.DedupExisting(rawBins)
+	info.CanUninstall = true
+	info.BinaryBytes = cliutil.TotalSize(binPaths)
+	info.BinaryPaths = cliutil.DisplayPaths(home, prefix, binPaths)
+	return info, binPaths, dataPaths
+}
+
+func (h *Handler) AgyCliUninstallInfoHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]interface{}{"success": false, "error": "GET only"})
+		return
+	}
+	info, _, _ := h.agyUninstallTargets()
+	writeJSON(w, http.StatusOK, info)
+}
+
+func (h *Handler) AgyCliUninstallHandler(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]interface{}{"success": false, "error": "POST only"})
+		return
+	}
+	req, err := cliutil.DecodeUninstallRequest(r)
+	if err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]interface{}{"success": false, "error": `expected {"delete_data"?}`})
+		return
+	}
+	info, _, _ := h.agyUninstallTargets()
+	if !info.Installed {
+		writeJSON(w, http.StatusOK, map[string]interface{}{"success": false, "error": "agy is not installed"})
+		return
+	}
+	if !info.CanUninstall {
+		writeJSON(w, http.StatusOK, map[string]interface{}{"success": false, "error": info.Reason})
+		return
+	}
+	h.runAgyFuncJob(w, "uninstall", func(job *agyCliJob) error {
+		return h.uninstallAgy(job, req.DeleteData)
+	})
+}
+
+func (h *Handler) uninstallAgy(job *agyCliJob, deleteData bool) error {
+	info, binPaths, dataPaths := h.agyUninstallTargets()
+	if !info.CanUninstall {
+		return fmt.Errorf("%s", info.Reason)
+	}
+	home := h.agyHomeDir()
+	prefix := agyTermuxPrefix(home)
+
+	if h.HubManager != nil {
+		fmt.Fprintln(job, "Stopping Antigravity Hub…")
+		if err := h.HubManager.StopForUninstall(); err != nil {
+			return err
+		}
+	}
+
+	var freed int64
+	for _, p := range binPaths {
+		sz := cliutil.PathSize(p)
+		if err := cliutil.SafeRemoveFile(home, prefix, p); err != nil {
+			return fmt.Errorf("could not remove %s: %w", cliutil.DisplayPath(home, prefix, p), err)
+		}
+		freed += sz
+		fmt.Fprintf(job, "Removed %s (%s)\n", cliutil.DisplayPath(home, prefix, p), cliutil.FormatBytes(sz))
+	}
+
+	agyVerMu.Lock()
+	agyVerPath, agyVerStamp, agyVerValue = "", time.Time{}, ""
+	agyVerMu.Unlock()
+
+	if deleteData {
+		h.StopAgyAccountWatcher()
+		if h.OnResetWebProxy != nil {
+			h.OnResetWebProxy()
+		}
+		for _, p := range dataPaths {
+			sz := cliutil.PathSize(p)
+			if err := cliutil.SafeRemoveAll(home, prefix, p); err != nil {
+				return fmt.Errorf("could not remove %s: %w", cliutil.DisplayPath(home, prefix, p), err)
+			}
+			freed += sz
+			fmt.Fprintf(job, "Removed %s (%s)\n", cliutil.DisplayPath(home, prefix, p), cliutil.FormatBytes(sz))
+		}
+		fmt.Fprintf(job, "Uninstalled Antigravity CLI and deleted its data (~%s freed).\n", cliutil.FormatBytes(freed))
+	} else {
+		fmt.Fprintf(job, "Uninstalled Antigravity CLI (~%s freed). Your chats, settings, and login in ~/.gemini were kept.\n", cliutil.FormatBytes(freed))
+	}
+	return nil
+}
+
+// runAgyFuncJob runs an in-process agy CLI job (such as uninstall) under the same single-job lock as runAgyJob.
+func (h *Handler) runAgyFuncJob(w http.ResponseWriter, kind string, fn func(job *agyCliJob) error) {
+	agyJobMu.Lock()
+	if agyJob != nil {
+		agyJob.mu.Lock()
+		running := agyJob.Running
+		runningKind := agyJob.Kind
+		agyJob.mu.Unlock()
+		if running {
+			agyJobMu.Unlock()
+			writeJSON(w, http.StatusOK, map[string]interface{}{"success": false, "error": "an agy " + runningKind + " is already running"})
+			return
+		}
+	}
+	job := &agyCliJob{Kind: kind, Running: true}
+	agyJob = job
+	agyJobMu.Unlock()
+
+	go func() {
+		code := 0
+		if err := fn(job); err != nil {
+			fmt.Fprintf(job, "Error: %v\n", err)
+			code = 1
 		}
 		job.mu.Lock()
 		job.Running = false

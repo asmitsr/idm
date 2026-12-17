@@ -49,8 +49,9 @@ type Broadcaster interface {
 type Handler struct {
 	Cfg        *config.Config
 	HubManager *hub.HubManager
-	Hub        Broadcaster
-	OnShutdown func()
+	Hub             Broadcaster
+	OnShutdown      func()
+	OnResetWebProxy func()
 
 	// for GET /api/debug/report (the app's Troubleshoot page): the security token (only to mask it and to test the hub
 	// with the app's header, never sent back), this run's log file, the command line and the agents turned off

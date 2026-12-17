@@ -88,7 +88,11 @@ class ClaudeAccountManager(
                     _status.value = it
                     _failure.value = null
                     _statusError.value = it.auth_error?.let { e -> L.agent.claudeAccountManager.couldNotReadTheSignIn(e) }
-                    if (it.auth?.loggedIn == true) refreshUsage(false) else _usage.value = null
+                    if (it.installed && it.auth?.loggedIn == true) refreshUsage(false) else {
+                        _usage.value = null
+                        _usageError.value = null
+                        _usageUpdatedAt.value = 0L
+                    }
                 }
                 .onFailure {
                     val failure = classify(it)

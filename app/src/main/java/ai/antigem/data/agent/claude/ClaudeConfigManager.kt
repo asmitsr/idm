@@ -355,12 +355,14 @@ class ClaudeConfigManager(
     private val _cliJob = MutableStateFlow<ClaudeCliJob?>(null)
     val cliJob: StateFlow<ClaudeCliJob?> = _cliJob.asStateFlow()
 
-    /** Called when an install/update finishes. */
-    var onCliChanged: () -> Unit = {}
+    /** Called when an install/update/uninstall finishes. */
+    var onCliChanged: (action: String, deleteData: Boolean) -> Unit = { _, _ -> }
 
-    fun startCliJob(action: String) {
+    suspend fun uninstallInfo(): Result<ai.antigem.ui.agents.AgentUninstallInfo> = client.uninstallInfo()
+
+    fun startCliJob(action: String, deleteData: Boolean = false) {
         scope.launch {
-            client.startCliJob(action)
+            client.startCliJob(action, deleteData)
                 .onSuccess { resp ->
                     if (!resp.success) {
                         _messages.tryEmit(resp.error ?: "$action failed to start")
@@ -373,7 +375,7 @@ class ClaudeConfigManager(
                         _cliJob.value = job
                         if (!job.running) {
                             _messages.tryEmit(if (job.exit_code == 0) "Claude Code $action finished" else "Claude Code $action failed (exit ${job.exit_code})")
-                            onCliChanged()
+                            onCliChanged(action, deleteData)
                             break
                         }
                     }

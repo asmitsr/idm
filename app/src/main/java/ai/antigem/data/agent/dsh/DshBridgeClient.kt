@@ -509,9 +509,24 @@ class DshBridgeClient(private val bridge: AgyBridgeService = AgyBridgeService.in
 
     suspend fun stopProcess(): Result<Unit> = runCatching { checked(execute(post("/stop")), L.agent.dshBridgeClient.deepseekHarnessDidNotStop) }
 
-    /** Starts installing ("install"), updating ("update") or removing ("remove") dsh on the server. */
-    suspend fun startCliJob(action: String, deleteSettings: Boolean = false): Result<DshCliJob> = runCatching {
-        val body = if (action == "remove") buildJsonObject { put("delete_settings", deleteSettings) } else JsonObject(emptyMap())
+    /** Inspects what uninstalling DeepSeek Harness will remove (runtime/packages and optional ~/.dsh + settings). */
+    suspend fun uninstallInfo(): Result<ai.antigem.ui.agents.AgentUninstallInfo> = runCatching {
+        val text = execute(get("/cli/uninstall-info"))
+        val info = DshJson.decodeFromString<ai.antigem.ui.agents.AgentUninstallInfo>(text)
+        if (info.success && !info.installed && info.reason.isBlank() && info.method.isBlank()) {
+            error("The bridge is older than the app (no DeepSeek Harness uninstall info). Update the bridge.")
+        }
+        info
+    }
+
+    /** Starts installing ("install"), updating ("update") or removing ("remove" / "uninstall") dsh on the server. */
+    suspend fun startCliJob(action: String, deleteData: Boolean = false): Result<DshCliJob> = runCatching {
+        val body = if (action == "remove" || action == "uninstall") {
+            buildJsonObject {
+                put("delete_data", deleteData)
+                put("delete_settings", deleteData)
+            }
+        } else JsonObject(emptyMap())
         val r = DshJson.decodeFromString<CliJobResponse>(execute(post("/cli/$action", body)))
         if (!r.success) error(r.error ?: "Could not start the $action")
         r.job ?: DshCliJob(kind = action, running = true)

@@ -2314,9 +2314,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
-        claudeConfig.onCliChanged = {
+        claudeConfig.onCliChanged = { action, deleteData ->
+            ai.antigem.data.local.LocalEnvironmentManager.ensureClaudeWrapper(getApplication())
             claudeAccount.refreshStatus()
-            claudeBackend.refreshInfo(force = true)
+            if (action != "uninstall") {
+                claudeBackend.refreshInfo(force = true)
+            } else if (deleteData) {
+                claudeConfig.loadSettings()
+                viewModelScope.launch { claudeBackend.refreshSessions() }
+            }
         }
         if (isClaudeEnabled) claudeAccount.refreshStatus()
         // Claude goes through the same bridge as AGY: follow the bridge coming and going

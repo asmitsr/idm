@@ -393,6 +393,23 @@ private fun AccountPage(deps: ClaudeSettingsDeps) {
         }
     }
 
+    if (status?.installed == true) {
+        val jobRunning = job?.running == true
+        ai.antigem.ui.agents.AgentUninstallCard(
+            agentName = L.common.claudeCode,
+            jobRunning = jobRunning,
+            uninstalling = jobRunning && job?.kind == "uninstall",
+            loadInfo = { deps.config.uninstallInfo() },
+            onConfirmUninstall = { deleteData -> deps.config.startCliJob("uninstall", deleteData) },
+            modifier = Modifier.searchableSetting(
+                SettingsSection.CLAUDE_PAGE,
+                L.claude.settings.uninstallClaudeCode,
+                keywords = "uninstall remove delete free storage",
+                page = "ACCOUNT"
+            )
+        )
+    }
+
     if (showLogin) ClaudeLoginDialog(deps.account) { showLogin = false }
 }
 

@@ -881,6 +881,51 @@ func (m *HubManager) Stop() {
 	m.setStatus(HubStatusStopped, "")
 }
 
+// StopForUninstall ends a managed agy --hub process while keeping the continuous monitor alive (switched to the
+// agyMissing watch state) so a later in-app reinstall starts the hub again without restarting the bridge.
+func (m *HubManager) StopForUninstall() error {
+	m.restartMu.Lock()
+	defer m.restartMu.Unlock()
+
+	m.mu.Lock()
+	if m.isExternal && m.isHubReady() {
+		m.mu.Unlock()
+		return errors.New("an external agy hub is running on port " + m.HubPort + "; stop it before uninstalling agy")
+	}
+	cmd := m.cmd
+	cancel := m.cancel
+	doneChan := m.processDone
+	hasManaged := !m.isExternal && (m.isRunning || m.ownHubAliveLocked())
+	m.isRunning = false
+	m.isExternal = false
+	m.csrfToken = ""
+	m.agyMissing = true
+	if hasManaged {
+		m.stopping = true
+	}
+	m.setStatusLocked(HubStatusStopped, "")
+	m.mu.Unlock()
+
+	if hasManaged {
+		terminateHubProcess(cmd, cancel, doneChan)
+		if doneChan != nil {
+			select {
+			case <-doneChan:
+			case <-time.After(1500 * time.Millisecond):
+			}
+		}
+		m.mu.Lock()
+		if m.cmd == cmd {
+			m.cmd = nil
+			m.processDone = nil
+		}
+		m.agyMissing = true
+		m.setStatusLocked(HubStatusStopped, "")
+		m.mu.Unlock()
+	}
+	return nil
+}
+
 // RestartWith stops a managed agy --hub process (leaving the background monitor alive), runs beforeStart while no old
 // hub process is running (so token swaps or config changes cannot be overwritten by the outgoing hub), and starts a
 // fresh hub so agy runs full post-auth feature initialization. External, disabled, or stopped hubs run beforeStart in

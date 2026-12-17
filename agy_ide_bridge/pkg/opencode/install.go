@@ -19,6 +19,9 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"gemini-server/pkg/cliutil"
+	"gemini-server/pkg/procgroup"
 )
 
 // Installing OpenCode from the app. The official v2 installer (https://opencode.ai/v2/install) downloads the npm
@@ -294,12 +297,17 @@ func (m *Manager) install(ctx context.Context, j *installJob, update bool) error
 	return nil
 }
 
-// handleInstall: GET /api/opencode/cli/job; POST /api/opencode/cli/{install|update}.
+// handleInstall: GET /api/opencode/cli/job | /uninstall-info; POST /api/opencode/cli/{install|update|uninstall}.
 func (m *Manager) handleInstall(w http.ResponseWriter, r *http.Request, action string) {
-	m.jobMu.Lock()
-	job := m.job
-	m.jobMu.Unlock()
+	if r.Method == http.MethodGet && action == "uninstall-info" {
+		info, _, _ := m.uninstallTargets()
+		writeJSON(w, http.StatusOK, info)
+		return
+	}
 	if r.Method == http.MethodGet {
+		m.jobMu.Lock()
+		job := m.job
+		m.jobMu.Unlock()
 		var snap interface{}
 		if job != nil {
 			snap = job.snapshot()
@@ -307,28 +315,53 @@ func (m *Manager) handleInstall(w http.ResponseWriter, r *http.Request, action s
 		writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "job": snap})
 		return
 	}
-	if action != "install" && action != "update" {
+	if r.Method != http.MethodPost || (action != "install" && action != "update" && action != "uninstall") {
 		writeJSON(w, http.StatusNotFound, map[string]interface{}{"success": false, "error": "unknown cli action"})
 		return
 	}
-	if job != nil {
-		job.mu.Lock()
-		running := job.Running
-		job.mu.Unlock()
-		if running {
-			writeJSON(w, http.StatusOK, map[string]interface{}{"success": false, "error": "an install or update is already running"})
+	var uninstallReq cliutil.UninstallRequest
+	if action == "uninstall" {
+		var err error
+		uninstallReq, err = cliutil.DecodeUninstallRequest(r)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]interface{}{"success": false, "error": `expected {"delete_data"?}`})
+			return
+		}
+		info, _, _ := m.uninstallTargets()
+		if !info.Installed {
+			writeJSON(w, http.StatusOK, map[string]interface{}{"success": false, "error": "OpenCode is not installed"})
+			return
+		}
+		if !info.CanUninstall {
+			writeJSON(w, http.StatusOK, map[string]interface{}{"success": false, "error": info.Reason})
 			return
 		}
 	}
 	nj := &installJob{Kind: action, Running: true, Started: time.Now()}
 	m.jobMu.Lock()
+	if m.job != nil {
+		m.job.mu.Lock()
+		running := m.job.Running
+		m.job.mu.Unlock()
+		if running {
+			m.jobMu.Unlock()
+			writeJSON(w, http.StatusOK, map[string]interface{}{"success": false, "error": "an install, update or uninstall is already running"})
+			return
+		}
+	}
 	m.job = nj
 	m.jobMu.Unlock()
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Minute)
 		defer cancel()
 		code := 0
-		if err := m.install(ctx, nj, action == "update"); err != nil {
+		var err error
+		if action == "uninstall" {
+			err = m.uninstall(nj, uninstallReq.DeleteData)
+		} else {
+			err = m.install(ctx, nj, action == "update")
+		}
+		if err != nil {
 			nj.logf("Error: %v", err)
 			code = 1
 		}
@@ -338,4 +371,194 @@ func (m *Manager) handleInstall(w http.ResponseWriter, r *http.Request, action s
 		nj.mu.Unlock()
 	}()
 	writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "job": nj.snapshot()})
+}
+
+const openCodeWrapperMarker = "# OpenCode launcher written by IDM"
+const openCodeWrapperMarkerLegacy = "# OpenCode launcher written by AntiGem"
+
+func (m *Manager) xdgDir(envName string, fallbackParts ...string) string {
+	if v := strings.TrimSpace(os.Getenv(envName)); v != "" {
+		return filepath.Join(v, "opencode")
+	}
+	parts := append([]string{m.HomeDir}, fallbackParts...)
+	parts = append(parts, "opencode")
+	return filepath.Join(parts...)
+}
+
+func (m *Manager) uninstallTargets() (info cliutil.UninstallInfo, binPaths []string, dataPaths []string) {
+	prefix := m.termuxPrefix()
+	installDir := m.installDir()
+	openCodeHome := filepath.Join(m.HomeDir, ".opencode")
+	localBin := filepath.Join(m.HomeDir, ".local", "bin", "opencode")
+
+	rawData := []string{
+		m.xdgDir("XDG_DATA_HOME", ".local", "share"),
+		m.xdgDir("XDG_CONFIG_HOME", ".config"),
+		m.xdgDir("XDG_STATE_HOME", ".local", "state"),
+		m.xdgDir("XDG_CACHE_HOME", ".cache"),
+		m.dataDir(),
+	}
+	dataPaths = cliutil.DedupExisting(rawData)
+	dataBytes := cliutil.TotalSize(dataPaths)
+	// Include any extra non-bin files inside ~/.opencode in data_bytes if present.
+	if extra := cliutil.PathSizeExcluding(openCodeHome, installDir); extra > 0 {
+		dataBytes += extra
+		dataPaths = append(dataPaths, openCodeHome)
+	}
+
+	info = cliutil.UninstallInfo{
+		Success:   true,
+		Method:    "files",
+		DataBytes: dataBytes,
+		DataPaths: cliutil.DisplayPaths(m.HomeDir, prefix, dataPaths),
+	}
+
+	bin, err := m.ResolveBinary()
+	if err != nil {
+		info.Installed = false
+		info.CanUninstall = false
+		info.Reason = "OpenCode is not installed."
+		return info, nil, dataPaths
+	}
+
+	info.Installed = true
+	real, rerr := filepath.EvalSymlinks(bin)
+	if rerr != nil {
+		real = bin
+	}
+	wrapper := ""
+	if prefix != "" {
+		wrapper = filepath.Join(prefix, "bin", "opencode")
+	}
+	isOurWrapper := wrapper != "" && cliutil.SamePath(bin, wrapper) && (cliutil.FileContains(wrapper, openCodeWrapperMarker, 16<<10) || cliutil.FileContains(wrapper, openCodeWrapperMarkerLegacy, 16<<10))
+	managed := cliutil.IsUnder(bin, installDir) ||
+		cliutil.IsUnder(real, installDir) ||
+		cliutil.SamePath(bin, localBin) ||
+		isOurWrapper
+
+	if !managed {
+		info.CanUninstall = false
+		info.Reason = fmt.Sprintf("OpenCode is installed externally at %s; remove it using the tool that installed it.", bin)
+		return info, nil, dataPaths
+	}
+
+	var rawBins []string
+	defaultBin := filepath.Join(installDir, "opencode")
+	if cliutil.Exists(defaultBin) {
+		rawBins = append(rawBins, defaultBin)
+	}
+	if cliutil.Exists(bin) {
+		rawBins = append(rawBins, bin)
+	}
+	// Clean up any partial download/temp files in ~/.opencode/bin.
+	if entries, err := os.ReadDir(installDir); err == nil {
+		for _, e := range entries {
+			if e.IsDir() {
+				continue
+			}
+			n := e.Name()
+			if n == "opencode.new" || (strings.HasPrefix(n, ".download-") && strings.HasSuffix(n, ".tgz")) {
+				rawBins = append(rawBins, filepath.Join(installDir, n))
+			}
+		}
+	}
+	if wrapper != "" && (cliutil.FileContains(wrapper, openCodeWrapperMarker, 16<<10) || cliutil.FileContains(wrapper, openCodeWrapperMarkerLegacy, 16<<10)) {
+		rawBins = append(rawBins, wrapper)
+	}
+
+	binPaths = cliutil.DedupExisting(rawBins)
+	info.CanUninstall = true
+	info.BinaryBytes = cliutil.TotalSize(binPaths)
+	info.BinaryPaths = cliutil.DisplayPaths(m.HomeDir, prefix, binPaths)
+	return info, binPaths, dataPaths
+}
+
+// stopDetachedService stops a detached `opencode serve --service` started from the terminal wrapper if alive.
+// Only runs on Linux/Android where /proc/<pid>/cmdline can verify the PID actually belongs to opencode.
+func (m *Manager) stopDetachedService(j *installJob) {
+	if runtime.GOOS != "linux" && runtime.GOOS != "android" {
+		return
+	}
+	reg := filepath.Join(m.xdgDir("XDG_STATE_HOME", ".local", "state"), "service.json")
+	b, err := os.ReadFile(reg)
+	if err != nil {
+		return
+	}
+	var svc struct {
+		PID int `json:"pid"`
+	}
+	if json.Unmarshal(b, &svc) != nil || svc.PID <= 1 || svc.PID == os.Getpid() {
+		return
+	}
+	cmdBytes, err := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", svc.PID))
+	if err != nil || !strings.Contains(strings.ToLower(string(cmdBytes)), "opencode") {
+		return
+	}
+	j.logf("Stopping background OpenCode terminal service (PID %d)…", svc.PID)
+	procgroup.Terminate(svc.PID, false)
+	if p, err := os.FindProcess(svc.PID); err == nil {
+		_ = p.Signal(os.Interrupt)
+	}
+	time.Sleep(500 * time.Millisecond)
+	if cmdBytes, err := os.ReadFile(fmt.Sprintf("/proc/%d/cmdline", svc.PID)); err == nil &&
+		strings.Contains(strings.ToLower(string(cmdBytes)), "opencode") {
+		procgroup.Terminate(svc.PID, true)
+		if p, err := os.FindProcess(svc.PID); err == nil {
+			_ = p.Kill()
+		}
+	}
+}
+
+func (m *Manager) uninstall(j *installJob, deleteData bool) error {
+	info, binPaths, dataPaths := m.uninstallTargets()
+	if !info.Installed {
+		return errors.New("OpenCode is not installed")
+	}
+	if !info.CanUninstall {
+		return errors.New(info.Reason)
+	}
+	prefix := m.termuxPrefix()
+
+	j.logf("Stopping OpenCode server…")
+	m.Stop()
+	m.stopDetachedService(j)
+
+	var freed int64
+	for _, p := range binPaths {
+		sz := cliutil.PathSize(p)
+		if err := cliutil.SafeRemoveAll(m.HomeDir, prefix, p); err != nil {
+			return fmt.Errorf("could not remove %s: %w", cliutil.DisplayPath(m.HomeDir, prefix, p), err)
+		}
+		freed += sz
+		j.logf("Removed %s (%s)", cliutil.DisplayPath(m.HomeDir, prefix, p), cliutil.FormatBytes(sz))
+	}
+	// Remove ~/.opencode/bin and ~/.opencode if now empty.
+	_ = os.Remove(m.installDir())
+	_ = os.Remove(filepath.Join(m.HomeDir, ".opencode"))
+
+	m.verMu.Lock()
+	m.verBin, m.verModTime, m.version = "", time.Time{}, ""
+	m.verMu.Unlock()
+	m.mu.Lock()
+	m.startErr = nil
+	m.mu.Unlock()
+
+	if deleteData {
+		openCodeHome := filepath.Join(m.HomeDir, ".opencode")
+		if cliutil.Exists(openCodeHome) {
+			dataPaths = append(dataPaths, openCodeHome)
+		}
+		for _, p := range cliutil.DedupExisting(dataPaths) {
+			sz := cliutil.PathSize(p)
+			if err := cliutil.SafeRemoveAll(m.HomeDir, prefix, p); err != nil {
+				return fmt.Errorf("could not remove %s: %w", cliutil.DisplayPath(m.HomeDir, prefix, p), err)
+			}
+			freed += sz
+			j.logf("Removed %s (%s)", cliutil.DisplayPath(m.HomeDir, prefix, p), cliutil.FormatBytes(sz))
+		}
+		j.logf("Uninstalled OpenCode and deleted its data (~%s freed).", cliutil.FormatBytes(freed))
+	} else {
+		j.logf("Uninstalled OpenCode (~%s freed). Your chats, settings, and logins were kept.", cliutil.FormatBytes(freed))
+	}
+	return nil
 }

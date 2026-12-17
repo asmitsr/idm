@@ -403,10 +403,12 @@ class OpenCodeChatBackend(
             }
     }
 
-    /** Installs ([action] "install") or updates ("update") OpenCode on the server and follows the job's log. */
-    fun startCliJob(action: String) {
+    suspend fun uninstallInfo(): Result<ai.antigem.ui.agents.AgentUninstallInfo> = client.uninstallInfo()
+
+    /** Installs ("install"), updates ("update"), or uninstalls ("uninstall") OpenCode on the server and follows the job's log. */
+    fun startCliJob(action: String, deleteData: Boolean = false) {
         backendScope.launch {
-            client.startCliJob(action)
+            client.startCliJob(action, deleteData)
                 .onSuccess { job ->
                     _cliJob.value = job
                     while (isActive) {
@@ -415,14 +417,30 @@ class OpenCodeChatBackend(
                         _cliJob.value = j
                         if (!j.running) {
                             val ok = j.exit_code == 0
-                            _toasts.tryEmit(if (ok) "OpenCode ${if (action == "install") "installed" else "is up to date"}" else "OpenCode $action failed")
+                            _toasts.tryEmit(
+                                if (!ok) "OpenCode $action failed"
+                                else when (action) {
+                                    "install" -> "OpenCode installed"
+                                    "uninstall" -> "OpenCode uninstalled"
+                                    else -> "OpenCode is up to date"
+                                }
+                            )
                             refreshStatus()
                             if (ok) {
-                                // `opencode` works in an open terminal right away, not only after the next restart
+                                // syncs or removes `$PREFIX/bin/opencode` right away, not only after the next restart
                                 ai.antigem.data.local.LocalEnvironmentManager.ensureOpenCodeWrapper(application)
-                                refreshModels()
-                                refreshAgents()
-                                refreshSessions()
+                                if (action == "uninstall") {
+                                    _allModels.value = emptyList()
+                                    _availableModels.value = emptyList()
+                                    _providers.value = emptyList()
+                                    _connectedProviders.value = emptyList()
+                                    _agents.value = emptyList()
+                                    if (deleteData) _conversations.value = emptyList()
+                                } else {
+                                    refreshModels()
+                                    refreshAgents()
+                                    refreshSessions()
+                                }
                             }
                             break
                         }

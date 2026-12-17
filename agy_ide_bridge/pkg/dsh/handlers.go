@@ -16,6 +16,8 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
+
+	"gemini-server/pkg/cliutil"
 )
 
 var upgrader = websocket.Upgrader{
@@ -604,6 +606,11 @@ func (m *Manager) handleSessionAction(w http.ResponseWriter, r *http.Request, re
 // --- install / update / remove jobs ------------------------------------------------------------
 
 func (m *Manager) handleInstall(w http.ResponseWriter, r *http.Request, action string) {
+	if r.Method == http.MethodGet && action == "uninstall-info" {
+		info, _, _ := m.uninstallTargets()
+		writeJSON(w, http.StatusOK, info)
+		return
+	}
 	m.jobMu.Lock()
 	job := m.job
 	m.jobMu.Unlock()
@@ -615,20 +622,30 @@ func (m *Manager) handleInstall(w http.ResponseWriter, r *http.Request, action s
 		writeJSON(w, http.StatusOK, map[string]interface{}{"success": true, "job": snap})
 		return
 	}
-	if r.Method != http.MethodPost || (action != "install" && action != "update" && action != "remove") {
+	isRemove := action == "remove" || action == "uninstall"
+	if r.Method != http.MethodPost || (action != "install" && action != "update" && !isRemove) {
 		writeJSON(w, http.StatusNotFound, map[string]interface{}{"success": false, "error": "unknown cli action"})
 		return
 	}
-	if m.BinPath != "" && action != "remove" {
+	if m.BinPath != "" && !isRemove {
 		writeJSON(w, http.StatusOK, map[string]interface{}{"success": false, "error": "the bridge uses the dsh given with --dsh-bin; update that installation yourself"})
 		return
 	}
-	var body struct {
-		DeleteSettings bool `json:"delete_settings"`
-	}
-	if action == "remove" {
-		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&body); err != nil && err != io.EOF {
-			writeJSON(w, http.StatusBadRequest, map[string]interface{}{"success": false, "error": "expected {\"delete_settings\"?}"})
+	var req cliutil.UninstallRequest
+	if isRemove {
+		var err error
+		req, err = cliutil.DecodeUninstallRequest(r)
+		if err != nil {
+			writeJSON(w, http.StatusBadRequest, map[string]interface{}{"success": false, "error": `expected {"delete_data"?, "delete_settings"?}`})
+			return
+		}
+		info, _, _ := m.uninstallTargets()
+		if !info.Installed {
+			writeJSON(w, http.StatusOK, map[string]interface{}{"success": false, "error": "DeepSeek Harness is not installed"})
+			return
+		}
+		if !info.CanUninstall {
+			writeJSON(w, http.StatusOK, map[string]interface{}{"success": false, "error": info.Reason})
 			return
 		}
 	}
@@ -650,8 +667,8 @@ func (m *Manager) handleInstall(w http.ResponseWriter, r *http.Request, action s
 		ctx, cancel := context.WithTimeout(context.Background(), 45*time.Minute)
 		defer cancel()
 		var err error
-		if action == "remove" {
-			err = m.remove(nj, body.DeleteSettings)
+		if isRemove {
+			err = m.remove(nj, req.DeleteData, req.DeleteSettings)
 		} else {
 			err = m.install(ctx, nj)
 		}

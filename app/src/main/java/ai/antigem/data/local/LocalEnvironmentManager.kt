@@ -231,6 +231,10 @@ object LocalEnvironmentManager {
     /** The app's Claude Code launcher: `$PREFIX/bin/claude` (the bridge is started with `--claude-bin` pointing here). */
     fun getClaudeWrapperFile(context: Context): File = File(getBinDir(context), "claude")
 
+    private const val CLAUDE_WRAPPER_MARKER = "# Claude Code launcher written by IDM"
+    private const val CLAUDE_WRAPPER_MARKER_LEGACY = "# Claude Code launcher written by AntiGem"
+    private val CLAUDE_VERSION_RE = Regex("""^[0-9]+\.[0-9]+\.[0-9]+$""")
+
     /**
      * zsh (the terminal's shell) shows zero-width marks, like the Bangla hasanta U+09CD, as "<09cd>" unless its
      * COMBINING_CHARS option is on; bash and the terminal itself draw them fine. zsh has no environment variable for
@@ -269,6 +273,26 @@ object LocalEnvironmentManager {
             val home = getHomeDir(context).absolutePath
             val bin = getBinDir(context)
             if (!bin.exists()) return
+            val wrapper = getClaudeWrapperFile(context)
+            val localBin = File(home, ".local/bin")
+            val link = File(localBin, "claude")
+            val ours = !isSymlink(wrapper) && wrapper.isFile && wrapper.length() < 8192 &&
+                wrapper.readText().let { it.contains(CLAUDE_WRAPPER_MARKER) || it.contains(CLAUDE_WRAPPER_MARKER_LEGACY) }
+            val hasNative = File(home, ".local/share/claude/versions").listFiles()
+                ?.any { it.isFile && it.length() > 0 && CLAUDE_VERSION_RE.matches(it.name) } == true
+            val hasNpm = File(prefix, "lib/node_modules/@anthropic-ai/claude-code/bin/claude.exe").isFile ||
+                File(prefix, "lib/node_modules/@anthropic-ai/claude-code/bin/claude").isFile
+            if (!hasNative && !hasNpm) {
+                if (ours) wrapper.delete()
+                val linkToWrapper = try {
+                    Os.readlink(link.absolutePath) == wrapper.absolutePath
+                } catch (_: Exception) {
+                    false
+                }
+                if (linkToWrapper) link.delete()
+                return
+            }
+            if (wrapper.exists() && !isSymlink(wrapper) && !ours) return
             // x86_64: the seccomp shim (GLIBC_SIGSYS_SHIM); LD_AUDIT also reaches glibc programs Claude starts
             val shimLine = GLIBC_SIGSYS_SHIM?.let {
                 "# x86_64: rewrites the syscalls Android blocks there for glibc programs (scripts/x86_64-glibc)\n" +
@@ -276,7 +300,7 @@ object LocalEnvironmentManager {
             } ?: ""
             val script = """
                 |#!$prefix/bin/bash
-                |# Claude Code launcher written by IDM on every start (edits are overwritten).
+                |$CLAUDE_WRAPPER_MARKER on every start (edits are overwritten; removed when Claude Code is uninstalled).
                 |# The official Claude binary needs glibc: start the newest installed version through the bundled loader.
                 |# Claude's updater only changes ~/.local/share/claude/versions and ~/.local/bin/claude, never this file.
                 |VERSIONS_DIR="$home/.local/share/claude/versions"
@@ -311,7 +335,6 @@ object LocalEnvironmentManager {
                 |unset LD_PRELOAD
                 |${shimLine}exec "${'$'}LOADER" --library-path "${'$'}GLIBC_LIB" "${'$'}TARGET" "${'$'}@"
                 |""".trimMargin()
-            val wrapper = getClaudeWrapperFile(context)
             if (!wrapper.exists() || isSymlink(wrapper) || wrapper.readText() != script) {
                 if (isSymlink(wrapper)) wrapper.delete()
                 val tmp = File(bin, ".claude.tmp")
@@ -325,9 +348,7 @@ object LocalEnvironmentManager {
                 wrapper.setExecutable(true, false)
             }
             // the terminal finds ~/.local/bin first: keep `claude` there pointing at the launcher
-            val localBin = File(home, ".local/bin")
             localBin.mkdirs()
-            val link = File(localBin, "claude")
             val pointsToWrapper = try {
                 Os.readlink(link.absolutePath) == wrapper.absolutePath
             } catch (_: Exception) {
@@ -346,7 +367,8 @@ object LocalEnvironmentManager {
     /** The app's OpenCode launcher: `$PREFIX/bin/opencode` (only while the in-app install exists, see [ensureOpenCodeWrapper]). */
     fun getOpenCodeWrapperFile(context: Context): File = File(getBinDir(context), "opencode")
 
-    private const val OPENCODE_WRAPPER_MARKER = "# OpenCode launcher written by AntiGem"
+    private const val OPENCODE_WRAPPER_MARKER = "# OpenCode launcher written by IDM"
+    private const val OPENCODE_WRAPPER_MARKER_LEGACY = "# OpenCode launcher written by AntiGem"
 
     /**
      * Writes the OpenCode launcher, so `opencode` works in the terminal. The app installs OpenCode's official glibc build
@@ -368,7 +390,7 @@ object LocalEnvironmentManager {
             val wrapper = getOpenCodeWrapperFile(context)
             // a small regular file with our marker; exists() follows links, so a dangling link counts as free
             val ours = !isSymlink(wrapper) && wrapper.isFile && wrapper.length() < 8192 &&
-                wrapper.readText().contains(OPENCODE_WRAPPER_MARKER)
+                wrapper.readText().let { it.contains(OPENCODE_WRAPPER_MARKER) || it.contains(OPENCODE_WRAPPER_MARKER_LEGACY) }
             if (!target.isFile) {
                 if (ours) wrapper.delete()
                 return

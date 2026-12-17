@@ -36,7 +36,7 @@ jobs:
           fi
           echo "$RELEASE_KEYSTORE_BASE64" | base64 -d > app/release.jks
       - name: Install the Termux terminal library NDK
-        run: sdkmanager "ndk;27.1.12297006"
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.1.12297006"
       - name: Build Debug APK
         env:
           IDM_REQUIRE_CONSISTENT_SIGNING: "1"

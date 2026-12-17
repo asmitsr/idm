@@ -405,8 +405,11 @@ private fun rememberChatLinkHandlers(
     openGroups: () -> Map<String, *>,
     openFileLink: (String) -> Unit,
     onShowMarkdown: (Pair<String, String>) -> Unit,
-    onShowFileDetails: (String) -> Unit
+    onShowFileDetails: (String) -> Unit,
+    onNavigateToBrowser: () -> Unit,
+    onPendingChatLink: (String) -> Unit
 ): Pair<FileLinkHandler, androidx.compose.ui.platform.UriHandler> {
+    val currentOnNavigateToBrowser by rememberUpdatedState(onNavigateToBrowser)
     val fileLinkHandler = remember(scope) {
         FileLinkHandler(
             onOpenFile = { rawUrl ->
@@ -495,6 +498,15 @@ private fun rememberChatLinkHandlers(
                 } else if (uri.startsWith("conversation://", ignoreCase = true)) {
                     val convId = uri.removePrefix("conversation://").substringBefore("#").substringBefore("/").trim()
                     fileLinkHandler.onOpenConversation(convId)
+                } else if (uri.startsWith("http://", ignoreCase = true) || uri.startsWith("https://", ignoreCase = true)) {
+                    when (viewModel.authPreferences.getChatLinkOpenModeSync().uppercase()) {
+                        "IN_APP" -> ai.antigem.ui.components.openUrlInBuiltInBrowser(context, uri, currentOnNavigateToBrowser)
+                        "EXTERNAL" -> runCatching { currentUriHandler.openUri(uri) }.onFailure { e ->
+                            Log.e("ChatScreen", "Failed to open external URI: $uri", e)
+                            AppToastHelper.showToast(L.chat.linkOpener.couldNotOpenExternal, ChatToastType.ERROR)
+                        }
+                        else -> onPendingChatLink(uri)
+                    }
                 } else {
                     try {
                         currentUriHandler.openUri(uri)
@@ -1935,6 +1947,8 @@ fun ChatScreen(
     // row through a static composition local, so a new one rebuilt the whole screen (it was made again whenever
     // "at bottom" flipped, a row was added or the chat list refreshed, which made scrolling and streaming stutter)
     val linkFileOpener by rememberUpdatedState(fileLinkOpener)
+    var pendingChatLinkUrl by remember { mutableStateOf<String?>(null) }
+    val currentOnNavigateToBrowser by rememberUpdatedState(onNavigateToBrowser)
     val (fileLinkHandler, safeUriHandler) = rememberChatLinkHandlers(
         scope = scope,
         context = context,
@@ -1950,7 +1964,9 @@ fun ChatScreen(
         openGroups = { linkOpenGroups },
         openFileLink = { linkFileOpener.open(it) },
         onShowMarkdown = { activeMarkdownDoc = it },
-        onShowFileDetails = { activeFileDetailsPath = it }
+        onShowFileDetails = { activeFileDetailsPath = it },
+        onNavigateToBrowser = onNavigateToBrowser,
+        onPendingChatLink = { pendingChatLinkUrl = it }
     )
 
     val snackbarHostState = remember { SnackbarHostState() }
@@ -4814,6 +4830,33 @@ fun ChatScreen(
 
     // "Open with" sheet, archive contents and progress for tapped file paths
     ai.antigem.ui.files.FileLinkOpenerHost(fileLinkOpener)
+
+    // Built-in vs external browser chooser for tapped http(s) links in chat
+    pendingChatLinkUrl?.let { tappedUrl ->
+        ai.antigem.ui.components.ChatLinkOpenSheet(
+            url = tappedUrl,
+            onChooseBuiltIn = { rememberChoice ->
+                pendingChatLinkUrl = null
+                if (rememberChoice) {
+                    scope.launch { viewModel.authPreferences.saveChatLinkOpenMode("IN_APP") }
+                    AppToastHelper.showToast(L.chat.linkOpener.savedBuiltIn, ChatToastType.INFO)
+                }
+                ai.antigem.ui.components.openUrlInBuiltInBrowser(context, tappedUrl, currentOnNavigateToBrowser)
+            },
+            onChooseExternal = { rememberChoice ->
+                pendingChatLinkUrl = null
+                if (rememberChoice) {
+                    scope.launch { viewModel.authPreferences.saveChatLinkOpenMode("EXTERNAL") }
+                    AppToastHelper.showToast(L.chat.linkOpener.savedExternal, ChatToastType.INFO)
+                }
+                runCatching { currentUriHandler.openUri(tappedUrl) }.onFailure { e ->
+                    Log.e("ChatScreen", "Failed to open external URI: $tappedUrl", e)
+                    AppToastHelper.showToast(L.chat.linkOpener.couldNotOpenExternal, ChatToastType.ERROR)
+                }
+            },
+            onDismiss = { pendingChatLinkUrl = null }
+        )
+    }
 
     // File Details & Quick Action Dialog (Long press / metadata)
     activeFileDetailsPath?.let { path ->

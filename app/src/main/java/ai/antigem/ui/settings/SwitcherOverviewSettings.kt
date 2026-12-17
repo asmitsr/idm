@@ -7,18 +7,23 @@ import ai.antigem.ui.components.floatingSwitcherHandleIcon
 import ai.antigem.ui.components.mergedIntoRow
 import ai.antigem.ui.components.toggleRowSemantics
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -53,6 +58,10 @@ import ai.antigem.ui.settings.search.SearchableSetting
 
 private const val MIN_PILL_SCALE = 0.6f
 private const val MAX_PILL_SCALE = 1.4f
+private const val MIN_EDGE_HANDLE_SCALE = 0.7f
+private const val MAX_EDGE_HANDLE_SCALE = 2.0f
+private const val MIN_LOCK_HOLD_MS = 500
+private const val MAX_LOCK_HOLD_MS = 3000
 
 /** The page overview's mode as state: "SWITCHER" (the switcher pill opens it), "OWN_PILL" (a second pill) or "OFF". */
 @Composable
@@ -63,12 +72,90 @@ fun rememberPageOverviewMode(): String {
     return mode
 }
 
+/** The collapsed switcher handle style as state: "PILL" (default) or "RIGHT_EDGE" (slim right-edge tab). */
+@Composable
+fun rememberFloatingSwitcherStyle(): String {
+    val context = LocalContext.current
+    val prefs = remember(context) { AuthPreferences(context) }
+    val style by prefs.floatingSwitcherStyle.collectAsState(initial = prefs.getFloatingSwitcherStyleSync())
+    return style
+}
+
 /**
- * Top of the Floating App Switcher card: the page overview (on/off, which pill opens it, its layout, its own pill's
- * size) and the switcher pill's size. Only what applies to the chosen setup is shown.
+ * Card 1 of Navigation pills: pill style (floating pill vs right-edge handle), edge handle size (when right-edge),
+ * and overall switcher pill size.
  */
 @Composable
-fun SwitcherOverviewOptions(handleIcon: String) {
+fun SwitcherStyleAndSizeOptions(handleIcon: String) {
+    val context = LocalContext.current
+    val prefs = remember(context) { AuthPreferences(context) }
+    val scope = rememberCoroutineScope()
+    val mode = rememberPageOverviewMode()
+    val pillStyle by prefs.floatingSwitcherStyle.collectAsState(initial = prefs.getFloatingSwitcherStyleSync())
+    val edgeHandleScale by prefs.floatingSwitcherEdgeHandleScale.collectAsState(initial = prefs.getFloatingSwitcherEdgeHandleScaleSync())
+    val switcherScale by prefs.floatingSwitcherScale.collectAsState(initial = prefs.getFloatingSwitcherScaleSync())
+    val isRightEdge = pillStyle.equals("RIGHT_EDGE", ignoreCase = true)
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        SearchableSetting(
+            SettingsSection.FLOATING_PILLS, L.settings.switcherOverviewSettings.pillStyle,
+            keywords = "edge handle right tab floating pill"
+        ) {
+            ChoiceRow(
+                title = L.settings.switcherOverviewSettings.pillStyle,
+                options = listOf(
+                    Triple(
+                        "PILL",
+                        L.settings.switcherOverviewSettings.pillStyleFloating,
+                        L.settings.switcherOverviewSettings.pillStyleFloatingDesc
+                    ),
+                    Triple(
+                        "RIGHT_EDGE",
+                        L.settings.switcherOverviewSettings.pillStyleRightEdge,
+                        L.settings.switcherOverviewSettings.pillStyleRightEdgeDesc
+                    )
+                ),
+                selected = pillStyle,
+                onSelect = { s -> scope.launch { prefs.saveFloatingSwitcherStyle(s) } }
+            )
+        }
+        if (isRightEdge) {
+            Spacer(modifier = Modifier.height(14.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+            Spacer(modifier = Modifier.height(14.dp))
+            SearchableSetting(
+                SettingsSection.FLOATING_PILLS, L.settings.switcherOverviewSettings.edgeHandleSize,
+                hint = L.settings.switcherOverviewSettings.edgeHandleSizeHint,
+                keywords = "edge handle tab sidebar resize bigger smaller arrow"
+            ) {
+                EdgeHandleSizeSlider(
+                    title = L.settings.switcherOverviewSettings.edgeHandleSize,
+                    description = L.settings.switcherOverviewSettings.edgeHandleSizeHint,
+                    value = edgeHandleScale,
+                    onValueChange = { s -> scope.launch { prefs.saveFloatingSwitcherEdgeHandleScale(s) } }
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(14.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+        Spacer(modifier = Modifier.height(14.dp))
+        SearchableSetting(SettingsSection.FLOATING_PILLS, L.settings.switcherOverviewSettings.switcherPillSize, keywords = "scale bigger smaller floating") {
+            PillSizeSlider(
+                title = L.settings.switcherOverviewSettings.switcherPillSize,
+                description = if (mode == "SWITCHER") L.settings.switcherOverviewSettings.thePillAndItsIcon else L.settings.switcherOverviewSettings.thePillAndItsOpenIcon,
+                icon = floatingSwitcherHandleIcon(handleIcon),
+                value = switcherScale,
+                onValueChange = { s -> scope.launch { prefs.saveFloatingSwitcherScale(s) } }
+            )
+        }
+    }
+}
+
+/**
+ * Card 2 of Navigation pills: page overview settings (on/off, trigger pill, layout, scroll, two-finger tap, overview pill size).
+ */
+@Composable
+fun SwitcherPageOverviewOptions() {
     val context = LocalContext.current
     val prefs = remember(context) { AuthPreferences(context) }
     val scope = rememberCoroutineScope()
@@ -76,16 +163,13 @@ fun SwitcherOverviewOptions(handleIcon: String) {
     val layout by prefs.pageOverviewLayout.collectAsState(initial = prefs.getPageOverviewLayoutSync())
     val keepScroll by prefs.pageOverviewKeepScroll.collectAsState(initial = prefs.getPageOverviewKeepScrollSync())
     val twoFingerTap by prefs.pageOverviewTwoFingerTap.collectAsState(initial = prefs.getPageOverviewTwoFingerTapSync())
-    val switcherScale by prefs.floatingSwitcherScale.collectAsState(initial = prefs.getFloatingSwitcherScaleSync())
     val overviewPillScale by prefs.overviewPillScale.collectAsState(initial = prefs.getOverviewPillScaleSync())
-    val keepAboveInput by prefs.floatingSwitcherKeepAboveInput.collectAsState(initial = prefs.getFloatingSwitcherKeepAboveInputSync())
-    val locked by prefs.floatingSwitcherLocked.collectAsState(initial = prefs.getFloatingSwitcherLockedSync())
     val overviewOn = mode == "SWITCHER" || mode == "OWN_PILL"
     val saveMode: (String) -> Unit = { m -> scope.launch { prefs.savePageOverviewMode(m) } }
 
     Column(modifier = Modifier.fillMaxWidth()) {
         SearchableSetting(
-            SettingsSection.APPEARANCE, L.settings.switcherOverviewSettings.pageOverview, hint = L.settings.switcherOverviewSettings.everyPageAsACardWith,
+            SettingsSection.FLOATING_PILLS, L.settings.switcherOverviewSettings.pageOverview, hint = L.settings.switcherOverviewSettings.everyPageAsACardWith,
             keywords = "cards pages tabs switcher"
         ) {
             SettingSwitchRow(
@@ -97,7 +181,9 @@ fun SwitcherOverviewOptions(handleIcon: String) {
         }
         if (overviewOn) {
             Spacer(modifier = Modifier.height(12.dp))
-            SearchableSetting(SettingsSection.APPEARANCE, L.settings.switcherOverviewSettings.openItWith, keywords = "overview pill switcher tap") {
+            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+            Spacer(modifier = Modifier.height(12.dp))
+            SearchableSetting(SettingsSection.FLOATING_PILLS, L.settings.switcherOverviewSettings.openItWith, keywords = "overview pill switcher tap") {
                 ChoiceRow(
                     title = L.settings.switcherOverviewSettings.openItWith,
                     options = listOf(
@@ -115,7 +201,9 @@ fun SwitcherOverviewOptions(handleIcon: String) {
                 )
             }
             Spacer(modifier = Modifier.height(12.dp))
-            SearchableSetting(SettingsSection.APPEARANCE, L.settings.switcherOverviewSettings.overviewLayout, keywords = "cards grid list fit") {
+            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+            Spacer(modifier = Modifier.height(12.dp))
+            SearchableSetting(SettingsSection.FLOATING_PILLS, L.settings.switcherOverviewSettings.overviewLayout, keywords = "cards grid list fit") {
                 ChoiceRow(
                     title = L.settings.switcherOverviewSettings.overviewLayout,
                     options = listOf(
@@ -128,8 +216,10 @@ fun SwitcherOverviewOptions(handleIcon: String) {
                 )
             }
             Spacer(modifier = Modifier.height(12.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+            Spacer(modifier = Modifier.height(12.dp))
             SearchableSetting(
-                SettingsSection.APPEARANCE, L.settings.switcherOverviewSettings.keepScrollPosition, hint = L.settings.switcherOverviewSettings.keepScrollPositionHint,
+                SettingsSection.FLOATING_PILLS, L.settings.switcherOverviewSettings.keepScrollPosition, hint = L.settings.switcherOverviewSettings.keepScrollPositionHint,
                 keywords = "overview keep top"
             ) {
                 SettingSwitchRow(
@@ -140,8 +230,10 @@ fun SwitcherOverviewOptions(handleIcon: String) {
                 )
             }
             Spacer(modifier = Modifier.height(12.dp))
+            HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+            Spacer(modifier = Modifier.height(12.dp))
             SearchableSetting(
-                SettingsSection.APPEARANCE, L.settings.switcherOverviewSettings.twoFingerTap, hint = L.settings.switcherOverviewSettings.twoFingerTapHint,
+                SettingsSection.FLOATING_PILLS, L.settings.switcherOverviewSettings.twoFingerTap, hint = L.settings.switcherOverviewSettings.twoFingerTapHint,
                 keywords = "gesture fingers overview open"
             ) {
                 SettingSwitchRow(
@@ -153,8 +245,10 @@ fun SwitcherOverviewOptions(handleIcon: String) {
             }
             if (mode == "OWN_PILL") {
                 Spacer(modifier = Modifier.height(12.dp))
+                HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+                Spacer(modifier = Modifier.height(12.dp))
                 SearchableSetting(
-                    SettingsSection.APPEARANCE, L.settings.switcherOverviewSettings.overviewPillSize, hint = L.settings.switcherOverviewSettings.theOverviewsOwnPillAndIts,
+                    SettingsSection.FLOATING_PILLS, L.settings.switcherOverviewSettings.overviewPillSize, hint = L.settings.switcherOverviewSettings.theOverviewsOwnPillAndIts,
                     keywords = "scale bigger smaller"
                 ) {
                     PillSizeSlider(
@@ -167,21 +261,26 @@ fun SwitcherOverviewOptions(handleIcon: String) {
                 }
             }
         }
-        Spacer(modifier = Modifier.height(14.dp))
-        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
-        Spacer(modifier = Modifier.height(14.dp))
-        SearchableSetting(SettingsSection.APPEARANCE, L.settings.switcherOverviewSettings.switcherPillSize, keywords = "scale bigger smaller floating") {
-            PillSizeSlider(
-                title = L.settings.switcherOverviewSettings.switcherPillSize,
-                description = if (mode == "SWITCHER") L.settings.switcherOverviewSettings.thePillAndItsIcon else L.settings.switcherOverviewSettings.thePillAndItsOpenIcon,
-                icon = floatingSwitcherHandleIcon(handleIcon),
-                value = switcherScale,
-                onValueChange = { s -> scope.launch { prefs.saveFloatingSwitcherScale(s) } }
-            )
-        }
-        Spacer(modifier = Modifier.height(12.dp))
+    }
+}
+
+/**
+ * Card 3 of Navigation pills: keep above input, lock in place, open-panel lock icon toggle, and long-press lock.
+ */
+@Composable
+fun SwitcherBehaviorAndLockOptions() {
+    val context = LocalContext.current
+    val prefs = remember(context) { AuthPreferences(context) }
+    val scope = rememberCoroutineScope()
+    val keepAboveInput by prefs.floatingSwitcherKeepAboveInput.collectAsState(initial = prefs.getFloatingSwitcherKeepAboveInputSync())
+    val locked by prefs.floatingSwitcherLocked.collectAsState(initial = prefs.getFloatingSwitcherLockedSync())
+    val showLockButton by prefs.floatingSwitcherShowLockButton.collectAsState(initial = prefs.getFloatingSwitcherShowLockButtonSync())
+    val longPressLock by prefs.floatingSwitcherLongPressLock.collectAsState(initial = prefs.getFloatingSwitcherLongPressLockSync())
+    val longPressLockMs by prefs.floatingSwitcherLongPressLockMs.collectAsState(initial = prefs.getFloatingSwitcherLongPressLockMsSync())
+
+    Column(modifier = Modifier.fillMaxWidth()) {
         SearchableSetting(
-            SettingsSection.APPEARANCE, L.settings.switcherOverviewSettings.keepAboveTheInputBox, hint = L.settings.switcherOverviewSettings.keepAboveTheInputBoxHint,
+            SettingsSection.FLOATING_PILLS, L.settings.switcherOverviewSettings.keepAboveTheInputBox, hint = L.settings.switcherOverviewSettings.keepAboveTheInputBoxHint,
             keywords = "keyboard typing pills floating"
         ) {
             SettingSwitchRow(
@@ -192,8 +291,10 @@ fun SwitcherOverviewOptions(handleIcon: String) {
             )
         }
         Spacer(modifier = Modifier.height(12.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+        Spacer(modifier = Modifier.height(12.dp))
         SearchableSetting(
-            SettingsSection.APPEARANCE, L.settings.switcherOverviewSettings.lockThePillsInPlace,
+            SettingsSection.FLOATING_PILLS, L.settings.switcherOverviewSettings.lockThePillsInPlace,
             hint = L.settings.switcherOverviewSettings.draggingTheFloatingPillsMovesNothing, keywords = "drag move fixed pin floating"
         ) {
             SettingSwitchRow(
@@ -202,6 +303,48 @@ fun SwitcherOverviewOptions(handleIcon: String) {
                 checked = locked,
                 onCheckedChange = { on -> scope.launch { prefs.saveFloatingSwitcherLocked(on) } }
             )
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+        Spacer(modifier = Modifier.height(12.dp))
+        SearchableSetting(
+            SettingsSection.FLOATING_PILLS, L.settings.switcherOverviewSettings.showLockButton,
+            hint = L.settings.switcherOverviewSettings.showLockButtonHint, keywords = "hide remove lock icon expanded panel"
+        ) {
+            SettingSwitchRow(
+                title = L.settings.switcherOverviewSettings.showLockButton,
+                description = L.settings.switcherOverviewSettings.showLockButtonHint,
+                checked = showLockButton,
+                onCheckedChange = { show -> scope.launch { prefs.saveFloatingSwitcherShowLockButton(show) } }
+            )
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+        HorizontalDivider(color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f))
+        Spacer(modifier = Modifier.height(12.dp))
+        SearchableSetting(
+            SettingsSection.FLOATING_PILLS, L.settings.switcherOverviewSettings.longPressLock,
+            hint = L.settings.switcherOverviewSettings.longPressLockHint, keywords = "hold lock unlock collapsed pill"
+        ) {
+            SettingSwitchRow(
+                title = L.settings.switcherOverviewSettings.longPressLock,
+                description = L.settings.switcherOverviewSettings.longPressLockHint,
+                checked = longPressLock,
+                onCheckedChange = { on -> scope.launch { prefs.saveFloatingSwitcherLongPressLock(on) } }
+            )
+        }
+        if (longPressLock) {
+            Spacer(modifier = Modifier.height(10.dp))
+            SearchableSetting(
+                SettingsSection.FLOATING_PILLS, L.settings.switcherOverviewSettings.longPressLockDuration,
+                hint = L.settings.switcherOverviewSettings.longPressLockDurationHint, keywords = "hold delay seconds time lock"
+            ) {
+                LockHoldDurationSlider(
+                    title = L.settings.switcherOverviewSettings.longPressLockDuration,
+                    description = L.settings.switcherOverviewSettings.longPressLockDurationHint,
+                    valueMs = longPressLockMs,
+                    onValueChange = { ms -> scope.launch { prefs.saveFloatingSwitcherLongPressLockMs(ms) } }
+                )
+            }
         }
     }
 }
@@ -378,5 +521,161 @@ private fun PillSizeSlider(
                 modifier = Modifier.weight(1f)
             )
         }
+    }
+}
+
+/**
+ * Right-edge handle size slider (70%–200% in 5% steps) with a live preview of the right-edge tab.
+ */
+@Composable
+private fun EdgeHandleSizeSlider(
+    title: String,
+    description: String,
+    value: Float,
+    onValueChange: (Float) -> Unit
+) {
+    var dragValue by remember(value) { mutableFloatStateOf(value.coerceIn(MIN_EDGE_HANDLE_SCALE, MAX_EDGE_HANDLE_SCALE)) }
+    LaunchedEffect(dragValue) {
+        if (dragValue != value) {
+            delay(300)
+            onValueChange(dragValue)
+        }
+    }
+    val previewScale = dragValue.coerceAtMost(1.45f)
+    val edgeShape = RoundedCornerShape(
+        topStart = 12.dp * previewScale,
+        bottomStart = 12.dp * previewScale,
+        topEnd = 0.dp,
+        bottomEnd = 0.dp
+    )
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = title,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = "${(dragValue * 100).roundToInt()}%",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = ClaudeTerracotta
+            )
+        }
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = description,
+            fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .width(56.dp)
+                    .height(74.dp),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                Surface(
+                    shape = edgeShape,
+                    color = MaterialTheme.colorScheme.surface,
+                    border = BorderStroke(1.2.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.18f)),
+                    shadowElevation = 4.dp,
+                    modifier = Modifier
+                        .width(24.dp * previewScale)
+                        .height(48.dp * previewScale)
+                ) {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.CenterStart)
+                                .padding(start = 2.dp * previewScale)
+                                .width(3.dp * previewScale)
+                                .height(18.dp * previewScale)
+                                .clip(CircleShape)
+                                .background(ClaudeTerracotta.copy(alpha = 0.75f))
+                        )
+                        Icon(
+                            imageVector = Icons.Outlined.ChevronLeft,
+                            contentDescription = null,
+                            tint = ClaudeTerracotta,
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(start = 3.dp * previewScale)
+                                .size(14.dp * previewScale)
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.width(8.dp))
+            Slider(
+                value = dragValue,
+                onValueChange = { dragValue = (it * 20).roundToInt() / 20f },
+                valueRange = MIN_EDGE_HANDLE_SCALE..MAX_EDGE_HANDLE_SCALE,
+                steps = 25,
+                colors = SliderDefaults.colors(
+                    thumbColor = ClaudeTerracotta,
+                    activeTrackColor = ClaudeTerracotta
+                ),
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+/**
+ * Hold duration slider (0.5s–3.0s in 0.1s steps) for long-press pill lock/unlock.
+ */
+@Composable
+private fun LockHoldDurationSlider(
+    title: String,
+    description: String,
+    valueMs: Int,
+    onValueChange: (Int) -> Unit
+) {
+    var dragMs by remember(valueMs) {
+        mutableFloatStateOf(valueMs.coerceIn(MIN_LOCK_HOLD_MS, MAX_LOCK_HOLD_MS).toFloat())
+    }
+    LaunchedEffect(dragMs) {
+        val rounded = (dragMs / 100f).roundToInt() * 100
+        if (rounded != valueMs) {
+            delay(300)
+            onValueChange(rounded)
+        }
+    }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = title,
+                fontSize = 12.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = String.format(java.util.Locale.US, "%.1fs", dragMs / 1000f),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = ClaudeTerracotta
+            )
+        }
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(
+            text = description,
+            fontSize = 11.sp,
+            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+        )
+        Slider(
+            value = dragMs,
+            onValueChange = { dragMs = ((it / 100f).roundToInt() * 100).coerceIn(MIN_LOCK_HOLD_MS, MAX_LOCK_HOLD_MS).toFloat() },
+            valueRange = MIN_LOCK_HOLD_MS.toFloat()..MAX_LOCK_HOLD_MS.toFloat(),
+            steps = 24,
+            colors = SliderDefaults.colors(
+                thumbColor = ClaudeTerracotta,
+                activeTrackColor = ClaudeTerracotta
+            ),
+            modifier = Modifier.fillMaxWidth()
+        )
     }
 }

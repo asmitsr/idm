@@ -325,6 +325,8 @@ fun LocalTerminalContent(
         .collectAsState(initial = authPreferences.getTerminalSessionPillEnabledSync())
     val drawerSwipeArea by authPreferences.terminalDrawerSwipeArea
         .collectAsState(initial = authPreferences.getTerminalDrawerSwipeAreaSync())
+    val drawerSwipeHint by authPreferences.terminalDrawerSwipeHint
+        .collectAsState(initial = authPreferences.getTerminalDrawerSwipeHintSync())
     // Settings → Terminal → Extra keys (Termux's format; empty = the default two rows)
     val extraKeysJson by authPreferences.terminalExtraKeys
         .collectAsState(initial = authPreferences.getTerminalExtraKeysSync())
@@ -663,7 +665,7 @@ fun LocalTerminalContent(
                     // swipe right from the left edge: the sessions drawer (before the padding: the real screen edge)
                     .then(
                         if (hasSessionsDrawer) {
-                            Modifier.terminalDrawerEdgeSwipe(drawerState, drawerSwipeArea, statusBarHeightPx.toFloat())
+                            Modifier.terminalDrawerEdgeSwipe(drawerState, drawerSwipeArea, statusBarHeightPx.toFloat(), showMarker = drawerSwipeHint)
                         } else Modifier
                     )
                     .clipToBounds()
@@ -1294,62 +1296,79 @@ private fun ExtraKey(
     var showingPopup by remember { mutableStateOf(false) }
     val hasPopup = onPopup != null
 
-    // One gesture for all keys: a tap; hold to repeat (arrows…: sent at once on touch, then every 55ms after 350ms);
-    // a long press (CTRL / ALT lock); a swipe up sends the popup key. A key with a popup sends on release, so the
-    // swipe can still change it. A sideways drag taken by the bar's pager (the text-box page) sends nothing.
+    // One gesture for all keys: a tap (sent on clean release so swiping sideways across PGUP/PGDN to the pager's
+    // text-box page never triggers a key); hold to repeat (arrows/PGUP/PGDN…: every 55ms after 350ms); a long press
+    // (CTRL / ALT lock); a swipe up sends the popup key. Moving sideways past touch slop or pager scroll cancels it.
     val keyModifier = modifier.pointerInput(enableRepeat, hasPopup) {
         val swipeUpPx = 16.dp.toPx()
+        val touchSlop = viewConfiguration.touchSlop
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false)
-            down.consume()
             isPressed = true
-            val sendOnDown = enableRepeat && !hasPopup
-            if (sendOnDown) currentOnClick()
             var popupMode = false
             var repeated = false
             var longPressed = false
-            val timer = scope.launch {
-                delay(if (enableRepeat) 350L else viewConfiguration.longPressTimeoutMillis)
-                if (enableRepeat) {
-                    repeated = true
-                    while (true) {
-                        currentOnClick()
-                        delay(55)
+            var cancelled = false
+            val timer = if (enableRepeat || currentOnLongClick != null) {
+                scope.launch {
+                    delay(if (enableRepeat) 350L else viewConfiguration.longPressTimeoutMillis)
+                    if (cancelled || popupMode) return@launch
+                    if (enableRepeat) {
+                        repeated = true
+                        while (true) {
+                            currentOnClick()
+                            delay(55)
+                        }
+                    } else if (currentOnLongClick != null) {
+                        longPressed = true
+                        currentOnLongClick?.invoke()
                     }
-                } else if (currentOnLongClick != null) {
-                    longPressed = true
-                    currentOnLongClick?.invoke()
                 }
-            }
+            } else null
             var released = false
             try {
                 while (true) {
                     val event = awaitPointerEvent()
                     val change = event.changes.firstOrNull { it.id == down.id } ?: break
                     if (!change.pressed) {
-                        released = true
-                        change.consume()
+                        if (!change.isConsumed) {
+                            released = true
+                            change.consume()
+                        }
                         break
                     }
-                    if (change.isConsumed) break
-                    if (hasPopup && !popupMode && !repeated && !longPressed && down.position.y - change.position.y > swipeUpPx) {
+                    if (change.isConsumed) {
+                        cancelled = true
+                        break
+                    }
+                    val dx = kotlin.math.abs(change.position.x - down.position.x)
+                    val dy = down.position.y - change.position.y
+                    if (hasPopup && !popupMode && !repeated && !longPressed && dy > swipeUpPx && dy > dx) {
                         popupMode = true
                         showingPopup = true
-                        timer.cancel()
+                        timer?.cancel()
+                    } else if (!popupMode && (dx > touchSlop || (!hasPopup && kotlin.math.abs(dy) > touchSlop) || (hasPopup && dy < -touchSlop))) {
+                        cancelled = true
+                        timer?.cancel()
+                        break
                     }
                     // the pager scrolled (it handles the event after the key)
                     val after = awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Final)
-                    if (after.changes.any { it.id == down.id && it.isConsumed && it.pressed }) break
+                    if (after.changes.any { it.id == down.id && it.isConsumed && it.pressed }) {
+                        cancelled = true
+                        break
+                    }
                 }
             } finally {
-                timer.cancel()
+                cancelled = true
+                timer?.cancel()
                 isPressed = false
                 showingPopup = false
             }
             if (released) {
                 when {
                     popupMode -> currentOnPopup?.invoke()
-                    !sendOnDown && !repeated && !longPressed -> currentOnClick()
+                    !repeated && !longPressed -> currentOnClick()
                 }
             }
         }

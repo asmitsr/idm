@@ -205,23 +205,32 @@ private fun swipeBand(state: TerminalDrawerState, area: String, height: Float, t
  * only 200dp of an edge from it, so that band sits where the user chose ([area], Settings → Terminal) and a faint
  * marker on the edge shows it. Elsewhere on the edge the swipe still works with 3-button navigation.
  */
-fun Modifier.terminalDrawerEdgeSwipe(state: TerminalDrawerState, area: String, topInsetPx: Float): Modifier = this
+fun Modifier.terminalDrawerEdgeSwipe(
+    state: TerminalDrawerState,
+    area: String,
+    topInsetPx: Float,
+    showMarker: Boolean = true
+): Modifier = this
     .systemGestureExclusion { coords ->
         val (top, bottom) = swipeBand(state, area, coords.size.height.toFloat(), topInsetPx)
         Rect(0f, top, state.edgePx, bottom)
     }
-    .drawWithContent {
-        drawContent()
-        val (top, bottom) = swipeBand(state, area, size.height, topInsetPx)
-        val markerHeight = minOf(state.markerHeightPx, bottom - top)
-        drawRoundRect(
-            // mid gray: visible on dark and light terminal themes
-            color = Color.Gray.copy(alpha = 0.45f),
-            topLeft = Offset(state.markerInsetPx, (top + bottom - markerHeight) / 2f),
-            size = Size(state.markerWidthPx, markerHeight),
-            cornerRadius = CornerRadius(state.markerWidthPx / 2f)
-        )
-    }
+    .then(
+        if (showMarker) {
+            Modifier.drawWithContent {
+                drawContent()
+                val (top, bottom) = swipeBand(state, area, size.height, topInsetPx)
+                val markerHeight = minOf(state.markerHeightPx, bottom - top)
+                drawRoundRect(
+                    // mid gray: visible on dark and light terminal themes
+                    color = Color.Gray.copy(alpha = 0.45f),
+                    topLeft = Offset(state.markerInsetPx, (top + bottom - markerHeight) / 2f),
+                    size = Size(state.markerWidthPx, markerHeight),
+                    cornerRadius = CornerRadius(state.markerWidthPx / 2f)
+                )
+            }
+        } else Modifier
+    )
     .pointerInput(state) {
         val slop = viewConfiguration.touchSlop
         awaitEachGesture {
@@ -267,9 +276,9 @@ fun Modifier.terminalDrawerEdgeSwipe(state: TerminalDrawerState, area: String, t
     }
 
 /**
- * Termux's left drawer: the gear (terminal settings) at the top, the sessions (tap = switch; each row has Rename and
- * Close session icons), and a row of icons at the bottom: settings (when [onOpenSettings] is set), keyboard, new
- * session (long press: a Bash one) and close all sessions (asks first). Draw it above the terminal, filling it.
+ * Termux's left drawer: the sessions (tap = switch; each row has Rename and Close session icons), and a row of icons
+ * at the bottom: settings (when [onOpenSettings] is set), keyboard, new session (long press: a Bash one) and close all
+ * sessions (asks first). Draw it above the terminal, filling it.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -323,24 +332,7 @@ fun TerminalSessionsDrawer(
                 shadowElevation = 12.dp
             ) {
                 Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
-                    if (onOpenSettings != null) {
-                        IconButton(
-                            onClick = {
-                                state.snapClosed()
-                                onOpenSettings()
-                            },
-                            modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(44.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Settings,
-                                contentDescription = L.components.terminalSessionsDrawer.terminalSettings,
-                                tint = AppColors.editorText.copy(alpha = 0.8f),
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
-                    } else {
-                        Box(modifier = Modifier.height(8.dp))
-                    }
+                    Box(modifier = Modifier.height(8.dp))
 
                     LazyColumn(modifier = Modifier.weight(1f).fillMaxWidth()) {
                         items(sessions, key = { it.id }) { sess ->

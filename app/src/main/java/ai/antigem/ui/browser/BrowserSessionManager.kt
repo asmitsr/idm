@@ -614,6 +614,11 @@ class BrowserSessionManager private constructor() {
         ai.antigem.ui.browser.mcp.CdpEndpoint.restore(context)
     }
 
+    /** Safe one-time init for entry points (like floating chat) that may open a browser tab before MainActivity ran. */
+    fun ensureInitialized(context: Context) {
+        if (appContext == null) init(context)
+    }
+
     fun getActiveTab(): BrowserTabSession? {
         return tabs.find { it.id == activeTabId } ?: tabs.firstOrNull()
     }

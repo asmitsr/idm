@@ -2512,6 +2512,7 @@ private val INLINE_MARKDOWN_PATTERN: Pattern = Pattern.compile(
     "(conversation://[a-zA-Z0-9_./\\-#]+)|" +                                         // 8: Bare conversation link
     "(`([^`\\n]+)`)|" +                                                               // 9: Inline code `code`
     "(<code>(.*?)</code>)|" +                                                         // 11: HTML code <code>code</code>
+    "(?:https?://[^\\s<>\"'`]+)|" +                                                   // Bare http(s) URL (non-capturing: keeps group indices intact)
     "((?:[$]{2}|[$](?!\\s))([^$\\n]+)(?:[$]{2}|(?<!\\s)[$](?!\\d)))|" +                                                 // 13: Inline Math $formula$
     "(\\\\\\((.*?)\\\\\\))|" +                                                        // 15: Inline Math \(formula\)
     "(\\*{3}(.+?)\\*{3})|" +                                                          // 17: Bold-Italic ***text***
@@ -2568,7 +2569,7 @@ object MarkdownTextCache {
         // Fast path for plain text without markdown tokens
         if (!text.contains('*') && !text.contains('_') && !text.contains('`') &&
             !text.contains('[') && !text.contains('<') && !text.contains('$') &&
-            !text.contains('\\') && !text.contains('~')
+            !text.contains('\\') && !text.contains('~') && !text.contains("://")
         ) {
             val clean = if (text.contains("<br", ignoreCase = true)) text.replace(BR_REGEX, "\n") else text
             val str = if (isStrikethrough) {
@@ -2637,7 +2638,7 @@ private fun appendFormattedContent(
 ) {
     if (depth >= 3 || (!content.contains('[') && !content.contains('<') && !content.contains('`') &&
         !content.contains('$') && !content.contains('*') && !content.contains('_') &&
-        !content.contains("conversation://", ignoreCase = true) && !content.contains("file://", ignoreCase = true))) {
+        !content.contains("://"))) {
         builder.append(content)
         return
     }
@@ -2887,6 +2888,38 @@ private fun buildRichAnnotatedString(
             builder.append(" $fileName ")
             builder.pop()
             builder.pop()
+        } else if (fullMatch.startsWith("http://", ignoreCase = true) || fullMatch.startsWith("https://", ignoreCase = true)) {
+            // Bare http(s) URL: trim trailing sentence punctuation and unmatched closing brackets without regex backtracking
+            var trimEnd = fullMatch.length
+            while (trimEnd > 0) {
+                val c = fullMatch[trimEnd - 1]
+                val drop = when (c) {
+                    '.', ',', ';', ':', '!', '?' -> true
+                    ')' -> fullMatch.substring(0, trimEnd).count { it == ')' } > fullMatch.substring(0, trimEnd).count { it == '(' }
+                    ']' -> fullMatch.substring(0, trimEnd).count { it == ']' } > fullMatch.substring(0, trimEnd).count { it == '[' }
+                    '}' -> fullMatch.substring(0, trimEnd).count { it == '}' } > fullMatch.substring(0, trimEnd).count { it == '{' }
+                    else -> false
+                }
+                if (drop) trimEnd-- else break
+            }
+            val cleanUrl = fullMatch.substring(0, trimEnd)
+            val tail = fullMatch.substring(trimEnd)
+            if (cleanUrl.substringAfter("://").isNotEmpty()) {
+                builder.pushLink(LinkAnnotation.Url(url = cleanUrl))
+                builder.pushStyle(
+                    SpanStyle(
+                        color = GeminiBlue,
+                        fontWeight = FontWeight.SemiBold,
+                        textDecoration = TextDecoration.Underline
+                    )
+                )
+                builder.append(cleanUrl)
+                builder.pop()
+                builder.pop()
+                if (tail.isNotEmpty()) builder.append(tail)
+            } else {
+                builder.append(fullMatch)
+            }
         } else if ((fullMatch.startsWith("`") && fullMatch.endsWith("`")) || fullMatch.startsWith("<code", ignoreCase = true)) {
             // Inline code `...` or <code>...</code> with Color Swatch preview support
             val codeContent = if (fullMatch.startsWith("`")) fullMatch.removeSurrounding("`") else fullMatch.replace(INLINE_TAG_STRIP_REGEX, "")

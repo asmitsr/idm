@@ -35,9 +35,10 @@ v1 scope in active development. Debug builds run on GitHub Actions for every cha
 
 ## Build
 
-Requires JDK 21 and Go (see `go.mod`). Debug APK:
+Requires JDK 21, Android NDK 27.1.12297006 (for the Termux terminal library) and Go (see `go.mod`). Debug APK:
 
 ```bash
+git submodule update --init --depth 1 termux-am
 ./scripts/build_all_apks.sh debug
 ```
 

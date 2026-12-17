@@ -341,6 +341,13 @@ fun MessageBubble(
 
                             Spacer(modifier = Modifier.width(4.dp))
 
+                            MessageReadAloudControls(
+                                messageId = message.id,
+                                content = message.content
+                            )
+
+                            Spacer(modifier = Modifier.width(4.dp))
+
                             IconButton(
                                 onClick = { onRetry(message) },
                                 modifier = Modifier.a11yMinTouchTarget(LocalTalkBackOn.current).size(28.dp)
@@ -839,6 +846,13 @@ fun AssistantMessageFooter(
             if (showSelectText) {
                 SelectTextSheet(content = message.content) { showSelectText = false }
             }
+
+            Spacer(modifier = Modifier.width(4.dp))
+
+            MessageReadAloudControls(
+                messageId = message.id,
+                content = message.content
+            )
 
             if (canRetry) Spacer(modifier = Modifier.width(4.dp))
 

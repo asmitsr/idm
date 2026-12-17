@@ -1245,6 +1245,7 @@ fun ChatScreen(
             inputExpanded = false
             ToolCallExpansionCache.setChat(conversationKey)
             CodeBlockExpansionCache.setChat(conversationKey)
+            ai.antigem.data.audio.ChatReadAloud.stop()
         }
     }
     // A setup failure didn't reach the agent. Return the unsent text without overwriting new typing.
@@ -3595,6 +3596,9 @@ fun ChatScreen(
                         }
                     }
                 }
+
+                // Active Read Aloud Mini-Bar (Pause / Stop / Speed for both full replies and selected text)
+                ai.antigem.ui.components.ChatReadAloudBar(visible = !inputExpanded)
 
                 // Dynamic Bridge / Project / Model Initialization Banner
                 AnimatedVisibility(

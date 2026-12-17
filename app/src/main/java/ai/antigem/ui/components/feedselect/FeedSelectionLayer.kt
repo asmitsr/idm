@@ -75,6 +75,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ai.antigem.data.audio.ChatReadAloud
 import ai.antigem.data.clipboard.SafeClipboard
 import ai.antigem.i18n.L
 import kotlin.math.hypot
@@ -238,6 +239,13 @@ fun FeedSelectionLayer(
         val text = state.selectedText()
         if (text.isNotEmpty() && SafeClipboard.copy(context, "Copied text", text)) {
             Toast.makeText(context, L.common.copied, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun playSelection() {
+        val text = state.selectedText()
+        if (text.isNotBlank()) {
+            ChatReadAloud.playSelection(context, text)
         }
     }
 
@@ -484,6 +492,10 @@ fun FeedSelectionLayer(
                         copySelection()
                         state.clear()
                     },
+                    onPlay = {
+                        playSelection()
+                        state.clear()
+                    },
                     onSelectAll = { state.selectAll() },
                     modifier = Modifier.layout { measurable, constraints ->
                         val placeable = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
@@ -625,7 +637,12 @@ private fun barPosition(
 }
 
 @Composable
-private fun FeedCopyBar(onCopy: () -> Unit, onSelectAll: () -> Unit, modifier: Modifier = Modifier) {
+private fun FeedCopyBar(
+    onCopy: () -> Unit,
+    onPlay: () -> Unit,
+    onSelectAll: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(10.dp),
@@ -642,7 +659,23 @@ private fun FeedCopyBar(onCopy: () -> Unit, onSelectAll: () -> Unit, modifier: M
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier
                     .clickable(onClick = onCopy)
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+            )
+            VerticalDivider(
+                modifier = Modifier
+                    .fillMaxHeight()
+                    .padding(vertical = 8.dp)
+                    .width(0.5.dp),
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+            )
+            Text(
+                text = L.common.play,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Medium,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier
+                    .clickable(onClick = onPlay)
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
             )
             VerticalDivider(
                 modifier = Modifier
@@ -658,7 +691,7 @@ private fun FeedCopyBar(onCopy: () -> Unit, onSelectAll: () -> Unit, modifier: M
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier
                     .clickable(onClick = onSelectAll)
-                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
             )
         }
     }

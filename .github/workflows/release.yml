@@ -43,7 +43,7 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Install the Termux terminal library NDK
-        run: sdkmanager "ndk;27.1.12297006"
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;27.1.12297006"
 
       # The release is the newer of version.json's stable release and its beta (scripts/release_version.py, the same
       # rule as the Gradle build, which also checks the file). A beta is published as a pre-release that is not

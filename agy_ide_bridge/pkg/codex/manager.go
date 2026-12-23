@@ -217,7 +217,7 @@ func (m *Manager) termuxPrefix() string {
 }
 
 // termuxNative reports a native Termux environment (not proot Ubuntu, which has its own /etc/os-release), where
-// Codex comes from the Termux package repository (`pkg install codex`).
+// Codex comes from the Termux package repository (`pkg install openssl codex`).
 func (m *Manager) termuxNative() bool {
 	prefix := m.termuxPrefix()
 	if prefix == "" {
@@ -268,7 +268,7 @@ func (m *Manager) ResolveBinary() (string, error) {
 		}
 	}
 	if m.termuxNative() {
-		return "", fmt.Errorf("%w (install it with `pkg install codex`, or pass --codex-bin)", errNotInstalled)
+		return "", fmt.Errorf("%w (install it with `pkg install openssl codex`, or pass --codex-bin)", errNotInstalled)
 	}
 	return "", fmt.Errorf("%w (install it from the app, or pass --codex-bin)", errNotInstalled)
 }

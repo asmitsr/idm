@@ -51,7 +51,7 @@ data class CodexStatus(
     val error: String? = null,
     val logs: List<String>? = null,
     val uptime_seconds: Long? = null,
-    /** Codex comes from the Termux package repository (`pkg install codex`). */
+    /** Codex comes from the Termux package repository (`pkg install openssl codex`). */
     val termux_package: Boolean = false
 )
 

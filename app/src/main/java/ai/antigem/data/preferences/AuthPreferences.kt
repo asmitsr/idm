@@ -155,7 +155,7 @@ class AuthPreferences(private val context: Context) {
         const val DEFAULT_CLAUDE_BINARY_PATH = "~/../usr/bin/claude"
         /** Where the official OpenCode installer (and the app's own installer) puts it. */
         const val DEFAULT_OPENCODE_BINARY_PATH = "~/.opencode/bin/opencode"
-        /** Codex: the Termux package (`pkg install codex`). */
+        /** Codex: the Termux package (`pkg install openssl codex`). */
         const val DEFAULT_CODEX_BINARY_PATH = "~/../usr/bin/codex"
 
         const val TOKEN_PREFIX = "x-ag"

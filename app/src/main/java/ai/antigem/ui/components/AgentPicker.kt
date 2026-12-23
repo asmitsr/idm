@@ -1,5 +1,6 @@
 package ai.antigem.ui.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.selection.selectable
@@ -27,7 +28,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -79,7 +84,7 @@ fun AgentKind.accent(): Color = when (this) {
 }
 
 /**
- * Picker for the agent of a new chat: a row of round badges (the agent's letters in its color, its name below, a ring
+ * Picker for the agent of a new chat: a row of round badges (the agent's own drawn mark in its color, its name below, a ring
  * on the chosen one). Shows only [agents] (the enabled ones) and nothing when there is a single one; [statusColors]
  * adds each agent's status dot and [statusLabels] its status for TalkBack ("Codex, Not installed"). More agents than
  * fit the width scroll sideways.
@@ -136,15 +141,85 @@ val CenteredAbovePinnedLast: Arrangement.Vertical = object : Arrangement.Vertica
     }
 }
 
-/** The letters on an agent's badge; On-device has a phone instead (no brand name to shorten). */
-private fun AgentKind.badgeLetters(): String? = when (this) {
-    AgentKind.AGY -> "AGY"
-    AgentKind.CLAUDE -> "CC"
-    AgentKind.OPENCODE -> "OC"
-    AgentKind.CODEX -> "CX"
-    AgentKind.LOCAL -> null
-    AgentKind.DSH -> "DS"
-    AgentKind.GEMINI -> "GC"
+/**
+ * Each agent's own mark, drawn here as simple vector shapes (no copied logo files):
+ * Antigravity an orbit ring, Claude a sunburst, OpenCode code brackets, Codex a hexagon,
+ * DeepSeek a wave, Gemini a four-point sparkle. On-device keeps its phone icon.
+ */
+@Composable
+private fun AgentGlyph(agent: AgentKind, tint: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width; val h = size.height
+        val cx = w / 2f; val cy = h / 2f
+        val stroke = Stroke(width = w * 0.09f, cap = StrokeCap.Round)
+        fun pt(x: Float, y: Float) = Offset(w * x, h * y)
+        when (agent) {
+            AgentKind.AGY -> {
+                // orbit ring tilted, with a planet dot on it and a core dot
+                drawArc(color = tint, startAngle = -30f, sweepAngle = 300f, useCenter = false,
+                    topLeft = pt(0.08f, 0.22f), size = androidx.compose.ui.geometry.Size(w * 0.84f, h * 0.56f), style = stroke)
+                drawCircle(color = tint, radius = w * 0.10f, center = pt(0.86f, 0.30f))
+                drawCircle(color = tint, radius = w * 0.11f, center = Offset(cx, cy))
+            }
+            AgentKind.CLAUDE -> {
+                // sunburst: eight rays of alternating length
+                for (i in 0 until 8) {
+                    val a = Math.toRadians((i * 45).toDouble())
+                    val inner = w * 0.14f
+                    val outer = if (i % 2 == 0) w * 0.46f else w * 0.34f
+                    drawLine(color = tint,
+                        start = Offset(cx + (inner * kotlin.math.cos(a)).toFloat(), cy + (inner * kotlin.math.sin(a)).toFloat()),
+                        end = Offset(cx + (outer * kotlin.math.cos(a)).toFloat(), cy + (outer * kotlin.math.sin(a)).toFloat()),
+                        strokeWidth = w * 0.10f, cap = StrokeCap.Round)
+                }
+            }
+            AgentKind.OPENCODE -> {
+                // code brackets </> without the slash: < >
+                val left = Path().apply { moveTo(w * 0.38f, h * 0.22f); lineTo(w * 0.16f, cy); lineTo(w * 0.38f, h * 0.78f) }
+                val right = Path().apply { moveTo(w * 0.62f, h * 0.22f); lineTo(w * 0.84f, cy); lineTo(w * 0.62f, h * 0.78f) }
+                drawPath(left, tint, style = stroke); drawPath(right, tint, style = stroke)
+                drawCircle(color = tint, radius = w * 0.07f, center = Offset(cx, cy))
+            }
+            AgentKind.CODEX -> {
+                // hexagon knot outline with a core dot
+                val hex = Path()
+                for (i in 0 until 6) {
+                    val a = Math.toRadians((i * 60 - 90).toDouble())
+                    val x = cx + (w * 0.42f * kotlin.math.cos(a)).toFloat()
+                    val y = cy + (h * 0.42f * kotlin.math.sin(a)).toFloat()
+                    if (i == 0) hex.moveTo(x, y) else hex.lineTo(x, y)
+                }
+                hex.close()
+                drawPath(hex, tint, style = stroke)
+                drawCircle(color = tint, radius = w * 0.10f, center = Offset(cx, cy))
+            }
+            AgentKind.DSH -> {
+                // two stacked waves
+                for (row in 0..1) {
+                    val yBase = h * (0.38f + row * 0.26f)
+                    val wave = Path().apply {
+                        moveTo(w * 0.10f, yBase)
+                        cubicTo(w * 0.28f, yBase - h * 0.18f, w * 0.40f, yBase + h * 0.10f, w * 0.55f, yBase)
+                        cubicTo(w * 0.70f, yBase - h * 0.10f, w * 0.80f, yBase - h * 0.16f, w * 0.90f, yBase - h * 0.06f)
+                    }
+                    drawPath(wave, tint, style = stroke)
+                }
+            }
+            AgentKind.GEMINI -> {
+                // four-point sparkle
+                val spark = Path().apply {
+                    moveTo(cx, h * 0.06f)
+                    quadraticBezierTo(cx, cy, w * 0.94f, cy)
+                    quadraticBezierTo(cx, cy, cx, h * 0.94f)
+                    quadraticBezierTo(cx, cy, w * 0.06f, cy)
+                    quadraticBezierTo(cx, cy, cx, h * 0.06f)
+                    close()
+                }
+                drawPath(spark, tint)
+            }
+            AgentKind.LOCAL -> Unit
+        }
+    }
 }
 
 @Composable
@@ -184,12 +259,11 @@ private fun AgentBadge(
                         .clip(CircleShape)
                         .background(if (isSelected) accent else accent.copy(alpha = 0.14f))
                 ) {
-                    val letters = agent.badgeLetters()
                     val tint = if (isSelected) Color.White else accent
-                    if (letters != null) {
-                        Text(text = letters, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, color = tint, maxLines = 1)
-                    } else {
+                    if (agent == AgentKind.LOCAL) {
                         Icon(imageVector = Icons.Outlined.PhoneAndroid, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+                    } else {
+                        AgentGlyph(agent = agent, tint = tint, modifier = Modifier.size(24.dp))
                     }
                 }
                 statusColor?.let { dot ->

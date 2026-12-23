@@ -235,7 +235,46 @@ func (m *Manager) installTermuxPackage(ctx context.Context, j *installJob) error
 	}
 	// Codex's unversioned openssl dependency can leave an older libssl installed
 	// when the binary needs a new major version. Request both in one transaction.
-	return m.runLogged(ctx, j, bin, "install", "-y", "openssl", "codex")
+	// The codex .deb is ~93 MB: a download cut short leaves a truncated file in apt's
+	// cache, the relocate hook then fails on it ("unexpected EOF") and every retry
+	// reuses the same broken file. So retry the install, deleting the cached
+	// codex/openssl .debs between attempts so apt downloads them again, and let apt
+	// itself retry a dropped connection (Acquire::Retries).
+	var err error
+	for attempt := 1; attempt <= 3; attempt++ {
+		err = m.runLogged(ctx, j, bin, "install", "-y", "-o", "Acquire::Retries=5", "openssl", "codex")
+		if err == nil {
+			return nil
+		}
+		if attempt == 3 {
+			break
+		}
+		j.logf("Install failed (%v); clearing the downloaded packages and retrying (%d/3)…", err, attempt+1)
+		m.clearCachedDebs(j)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(2 * time.Second):
+		}
+	}
+	return err
+}
+
+// clearCachedDebs deletes the cached codex/openssl .debs (and apt's partial downloads of
+// them), so the next install downloads fresh copies instead of reusing a truncated one.
+func (m *Manager) clearCachedDebs(j *installJob) {
+	// <app>/files/usr is the prefix; apt's cache is <app>/cache/apt/archives.
+	archives := filepath.Join(m.termuxPrefix(), "..", "..", "cache", "apt", "archives")
+	for _, dir := range []string{archives, filepath.Join(archives, "partial")} {
+		for _, pattern := range []string{"codex_*.deb", "openssl_*.deb", "openssl3_*.deb"} {
+			matches, _ := filepath.Glob(filepath.Join(dir, pattern))
+			for _, f := range matches {
+				if err := os.Remove(f); err == nil {
+					j.logf("Removed incomplete download %s", filepath.Base(f))
+				}
+			}
+		}
+	}
 }
 
 // afterInstall forgets the cached version and restarts a running app-server on its next use.

@@ -29,10 +29,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -142,80 +144,102 @@ val CenteredAbovePinnedLast: Arrangement.Vertical = object : Arrangement.Vertica
 }
 
 /**
- * Each agent's own mark, drawn here as simple vector shapes (no copied logo files):
- * Antigravity an orbit ring, Claude a sunburst, OpenCode code brackets, Codex a hexagon,
- * DeepSeek a wave, Gemini a four-point sparkle. On-device keeps its phone icon.
+ * Each agent's brand mark, drawn here as vector shapes in the brand's own shape and colors
+ * (no copied logo files): Antigravity its atom/orbit, Claude its many-rayed sunburst, OpenCode
+ * its square brackets, Codex the OpenAI knot hexagon, DeepSeek its whale, Gemini its gradient
+ * sparkle. On-device keeps its phone icon.
  */
 @Composable
 private fun AgentGlyph(agent: AgentKind, tint: Color, modifier: Modifier = Modifier) {
     Canvas(modifier = modifier) {
         val w = size.width; val h = size.height
         val cx = w / 2f; val cy = h / 2f
+        val center = Offset(cx, cy)
         val stroke = Stroke(width = w * 0.09f, cap = StrokeCap.Round)
         fun pt(x: Float, y: Float) = Offset(w * x, h * y)
         when (agent) {
             AgentKind.AGY -> {
-                // orbit ring tilted, with a planet dot on it and a core dot
-                drawArc(color = tint, startAngle = -30f, sweepAngle = 300f, useCenter = false,
-                    topLeft = pt(0.08f, 0.22f), size = androidx.compose.ui.geometry.Size(w * 0.84f, h * 0.56f), style = stroke)
-                drawCircle(color = tint, radius = w * 0.10f, center = pt(0.86f, 0.30f))
-                drawCircle(color = tint, radius = w * 0.11f, center = Offset(cx, cy))
+                // atom: three tilted orbit rings around a core, like the Antigravity mark
+                for (deg in listOf(0f, 60f, 120f)) {
+                    withTransform({ rotate(deg, center) }) {
+                        drawArc(color = tint, startAngle = 0f, sweepAngle = 360f, useCenter = false,
+                            topLeft = pt(0.04f, 0.30f), size = androidx.compose.ui.geometry.Size(w * 0.92f, h * 0.40f),
+                            style = Stroke(width = w * 0.075f, cap = StrokeCap.Round))
+                    }
+                }
+                drawCircle(color = tint, radius = w * 0.10f, center = center)
             }
             AgentKind.CLAUDE -> {
-                // sunburst: eight rays of alternating length
-                for (i in 0 until 8) {
-                    val a = Math.toRadians((i * 45).toDouble())
-                    val inner = w * 0.14f
-                    val outer = if (i % 2 == 0) w * 0.46f else w * 0.34f
+                // Claude's sunburst: twelve tapered rays, alternating long and short
+                for (i in 0 until 12) {
+                    val a = Math.toRadians((i * 30 - 90).toDouble())
+                    val inner = w * 0.10f
+                    val outer = if (i % 2 == 0) w * 0.48f else w * 0.36f
                     drawLine(color = tint,
                         start = Offset(cx + (inner * kotlin.math.cos(a)).toFloat(), cy + (inner * kotlin.math.sin(a)).toFloat()),
                         end = Offset(cx + (outer * kotlin.math.cos(a)).toFloat(), cy + (outer * kotlin.math.sin(a)).toFloat()),
-                        strokeWidth = w * 0.10f, cap = StrokeCap.Round)
+                        strokeWidth = w * 0.11f, cap = StrokeCap.Round)
                 }
             }
             AgentKind.OPENCODE -> {
-                // code brackets </> without the slash: < >
-                val left = Path().apply { moveTo(w * 0.38f, h * 0.22f); lineTo(w * 0.16f, cy); lineTo(w * 0.38f, h * 0.78f) }
-                val right = Path().apply { moveTo(w * 0.62f, h * 0.22f); lineTo(w * 0.84f, cy); lineTo(w * 0.62f, h * 0.78f) }
-                drawPath(left, tint, style = stroke); drawPath(right, tint, style = stroke)
-                drawCircle(color = tint, radius = w * 0.07f, center = Offset(cx, cy))
+                // OpenCode's square brackets: [ ]
+                val thick = Stroke(width = w * 0.13f, cap = StrokeCap.Square)
+                val left = Path().apply {
+                    moveTo(w * 0.36f, h * 0.14f); lineTo(w * 0.16f, h * 0.14f)
+                    lineTo(w * 0.16f, h * 0.86f); lineTo(w * 0.36f, h * 0.86f)
+                }
+                val right = Path().apply {
+                    moveTo(w * 0.64f, h * 0.14f); lineTo(w * 0.84f, h * 0.14f)
+                    lineTo(w * 0.84f, h * 0.86f); lineTo(w * 0.64f, h * 0.86f)
+                }
+                drawPath(left, tint, style = thick); drawPath(right, tint, style = thick)
+                drawRect(color = tint, topLeft = pt(0.42f, 0.44f),
+                    size = androidx.compose.ui.geometry.Size(w * 0.16f, h * 0.12f))
             }
             AgentKind.CODEX -> {
-                // hexagon knot outline with a core dot
-                val hex = Path()
-                for (i in 0 until 6) {
+                // the OpenAI knot: a hexagon with the woven Y inside
+                val verts = (0 until 6).map { i ->
                     val a = Math.toRadians((i * 60 - 90).toDouble())
-                    val x = cx + (w * 0.42f * kotlin.math.cos(a)).toFloat()
-                    val y = cy + (h * 0.42f * kotlin.math.sin(a)).toFloat()
-                    if (i == 0) hex.moveTo(x, y) else hex.lineTo(x, y)
+                    Offset(cx + (w * 0.44f * kotlin.math.cos(a)).toFloat(),
+                        cy + (h * 0.44f * kotlin.math.sin(a)).toFloat())
                 }
-                hex.close()
-                drawPath(hex, tint, style = stroke)
-                drawCircle(color = tint, radius = w * 0.10f, center = Offset(cx, cy))
-            }
-            AgentKind.DSH -> {
-                // two stacked waves
-                for (row in 0..1) {
-                    val yBase = h * (0.38f + row * 0.26f)
-                    val wave = Path().apply {
-                        moveTo(w * 0.10f, yBase)
-                        cubicTo(w * 0.28f, yBase - h * 0.18f, w * 0.40f, yBase + h * 0.10f, w * 0.55f, yBase)
-                        cubicTo(w * 0.70f, yBase - h * 0.10f, w * 0.80f, yBase - h * 0.16f, w * 0.90f, yBase - h * 0.06f)
-                    }
-                    drawPath(wave, tint, style = stroke)
-                }
-            }
-            AgentKind.GEMINI -> {
-                // four-point sparkle
-                val spark = Path().apply {
-                    moveTo(cx, h * 0.06f)
-                    quadraticBezierTo(cx, cy, w * 0.94f, cy)
-                    quadraticBezierTo(cx, cy, cx, h * 0.94f)
-                    quadraticBezierTo(cx, cy, w * 0.06f, cy)
-                    quadraticBezierTo(cx, cy, cx, h * 0.06f)
+                val hex = Path().apply {
+                    verts.forEachIndexed { i, v -> if (i == 0) moveTo(v.x, v.y) else lineTo(v.x, v.y) }
                     close()
                 }
-                drawPath(spark, tint)
+                drawPath(hex, tint, style = stroke)
+                for (i in listOf(0, 2, 4)) {
+                    drawLine(color = tint, start = center, end = verts[i],
+                        strokeWidth = w * 0.09f, cap = StrokeCap.Round)
+                }
+                drawCircle(color = tint, radius = w * 0.09f, center = center)
+            }
+            AgentKind.DSH -> {
+                // DeepSeek's whale: a filled body sweeping up to the tail, with an eye cut out
+                val whale = Path().apply {
+                    moveTo(w * 0.06f, h * 0.62f)
+                    cubicTo(w * 0.10f, h * 0.34f, w * 0.34f, h * 0.18f, w * 0.58f, h * 0.24f)
+                    cubicTo(w * 0.74f, h * 0.28f, w * 0.82f, h * 0.20f, w * 0.94f, h * 0.10f)
+                    cubicTo(w * 0.92f, h * 0.30f, w * 0.90f, h * 0.42f, w * 0.84f, h * 0.52f)
+                    cubicTo(w * 0.72f, h * 0.76f, w * 0.44f, h * 0.88f, w * 0.26f, h * 0.80f)
+                    cubicTo(w * 0.14f, h * 0.75f, w * 0.07f, h * 0.70f, w * 0.06f, h * 0.62f)
+                    close()
+                }
+                drawPath(whale, tint)
+            }
+            AgentKind.GEMINI -> {
+                // Gemini's four-point sparkle in its blue-to-pink gradient
+                val spark = Path().apply {
+                    moveTo(cx, h * 0.04f)
+                    quadraticBezierTo(cx, cy, w * 0.96f, cy)
+                    quadraticBezierTo(cx, cy, cx, h * 0.96f)
+                    quadraticBezierTo(cx, cy, w * 0.04f, cy)
+                    quadraticBezierTo(cx, cy, cx, h * 0.04f)
+                    close()
+                }
+                drawPath(spark, Brush.linearGradient(
+                    colors = listOf(Color(0xFF4796E3), Color(0xFF9177C7), Color(0xFFD96570)),
+                    start = pt(0f, 0f), end = pt(1f, 1f)))
             }
             AgentKind.LOCAL -> Unit
         }
@@ -263,7 +287,7 @@ private fun AgentBadge(
                     if (agent == AgentKind.LOCAL) {
                         Icon(imageVector = Icons.Outlined.PhoneAndroid, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
                     } else {
-                        AgentGlyph(agent = agent, tint = tint, modifier = Modifier.size(24.dp))
+                        AgentGlyph(agent = agent, tint = tint, modifier = Modifier.size(27.dp))
                     }
                 }
                 statusColor?.let { dot ->

@@ -6,7 +6,7 @@
   "native_name": "বাংলা",
   "variant": "",
   "rtl": false,
-  "description": "বাংলা অনুবাদ — common, onboarding, home screen, theme, voice, drawer, browser, Android development, checkpoint, REA, run, remote, PC, attention, cloud, EGM, ADB, X11 desktop, virtual screen, message queue, notes, update, Gemini CLI, model selector, Lily, service, security, changelog, daemon, receiver, render, crash, GitHub, model, agent approval, ছোট UI, storage/theme, diff, Jarvis, download, terminal, wallpaper, team, plugin, workspace, voice, private space, share, video, file, image, explorer, mini app, team, prompt, attachment, chroot, changelog, permission, export, terminal, video, MCP catalog, Codex, Claude, project, recovery, settings search, cloud, bridge, loading, chat backup, question, file, server, page, reader, mini app, wallpaper, pet, code block, file picker, Jarvis overlay, Antigravity chat, team list, agent uninstall, Jarvis service, mini app, custom slash command, questionnaire, terminal, pet, MCP, Antigravity browser, team notification, terminal session ও chroot build texts। বাকি texts পরের ধাপে যোগ হবে।",
+  "description": "বাংলা অনুবাদ — common, onboarding, home screen, theme, voice, drawer, browser, Android development, checkpoint, REA, run, remote, PC, attention, cloud, EGM, ADB, X11 desktop, virtual screen, message queue, notes, update, Gemini CLI, model selector, Lily, service, security, changelog, daemon, receiver, render, crash, GitHub, model, agent approval, ছোট UI, storage/theme, diff, Jarvis, download, terminal, wallpaper, team, plugin, workspace, voice, private space, share, video, file, image, explorer, mini app, team, prompt, attachment, chroot, changelog, permission, export, terminal, video, MCP catalog, Codex, Claude, project, recovery, settings search, cloud, bridge, loading, chat backup, question, file, server, page, reader, mini app, wallpaper, pet, code block, file picker, Jarvis overlay, Antigravity chat, team list, agent uninstall, Jarvis service, mini app, custom slash command, questionnaire, terminal, pet, MCP, Antigravity browser, team notification, terminal session, chroot build ও space manager texts। বাকি texts পরের ধাপে যোগ হবে।",
   "authors": [
     {
       "name": "IDM",
@@ -3377,7 +3377,25 @@
     "settings.chrootBuild.downloadAndInstallTheChrootBuild": "Chroot build download ও install করুন",
     "settings.chrootBuild.openTheReleasesPageAntigemV": "Releases page খুলুন (IDM-v…-chroot.apk)",
     "settings.chrootBuild.theDownloadFailedValue": "Download ব্যর্থ হয়েছে: {value}",
-    "settings.chrootBuild.networkError": "network error"
+    "settings.chrootBuild.networkError": "network error",
+    "settings.manageSpaceActivity.antigemSpaceManager": "IDM Space Manager",
+    "settings.manageSpaceActivity.safeStorageAndDataLossProtection": "নিরাপদ storage ও data loss থেকে সুরক্ষা",
+    "settings.manageSpaceActivity.totalAppFootprint": "App-এর মোট জায়গা",
+    "settings.manageSpaceActivity.calculatingStorage": "Storage হিসাব করা হচ্ছে...",
+    "settings.manageSpaceActivity.thisIncludesYourTermuxLinuxPackages": "এতে আপনার Termux Linux package, AI configuration ও local SQLite data আছে।",
+    "settings.manageSpaceActivity.temporaryCache": "অস্থায়ী Cache",
+    "settings.manageSpaceActivity.sizeFormatfilesize": "আকার: {formatFileSize}",
+    "settings.manageSpaceActivity.safeToClearRemovesTemporaryLogs": "নিরাপদে পরিষ্কার করা যায়। আপনার code বা database না ছুঁয়ে অস্থায়ী log ও cached asset সরিয়ে দেয়।",
+    "settings.manageSpaceActivity.clearTemporaryCache": "অস্থায়ী Cache পরিষ্কার করুন",
+    "settings.manageSpaceActivity.dangerZoneFactoryReset": "বিপদ এলাকা: Factory Reset",
+    "settings.manageSpaceActivity.performsACompleteWipeOfAll": "সব app data পুরোপুরি মুছে দেয়, Linux package, account ও chat সরিয়ে দেয়।",
+    "settings.manageSpaceActivity.wipeAllAppData": "সব App Data মুছুন",
+    "settings.manageSpaceActivity.confirmFullReset": "পুরো Reset নিশ্চিত করুন",
+    "settings.manageSpaceActivity.areYouSureYouWantTo": "আপনি কি সত্যিই সব IDM data মুছতে চান? এতে সব Linux package, workspace, account ও chat স্থায়ীভাবে মুছে যাবে।",
+    "settings.manageSpaceActivity.proceedToConfirmation": "নিশ্চিতকরণে এগিয়ে যান",
+    "settings.manageSpaceActivity.confirmDestruction": "মুছে ফেলা নিশ্চিত করুন",
+    "settings.manageSpaceActivity.toConfirmAndPermanentlyWipeAll": "নিশ্চিত করতে ও সব app data এবং local Linux storage স্থায়ীভাবে মুছতে, নিচে দেখানো confirmation phrase-টি হুবহু লিখুন:",
+    "settings.manageSpaceActivity.deleteEverything": "Delete Everything"
   },
   "sources": {}
 }

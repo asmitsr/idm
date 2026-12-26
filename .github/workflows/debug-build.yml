@@ -8,6 +8,13 @@ on:
 permissions:
   contents: write
 
+# Only the newest build runs/publishes; parallel builds racing to
+# upload to the same latest-apk release caused HTTP 404 failures
+# and could overwrite the newest APK with an older one.
+concurrency:
+  group: debug-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest

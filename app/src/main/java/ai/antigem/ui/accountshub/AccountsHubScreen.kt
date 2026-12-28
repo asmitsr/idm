@@ -1,6 +1,8 @@
 package ai.antigem.ui.accountshub
 
 import android.annotation.SuppressLint
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
@@ -23,6 +25,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -38,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.webkit.ProfileStore
@@ -45,7 +49,17 @@ import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
 import org.json.JSONArray
 import org.json.JSONObject
+import java.security.MessageDigest
 import java.util.UUID
+import android.util.Base64
+import java.net.HttpURLConnection
+import java.net.URL
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.spec.GCMParameterSpec
+import java.security.KeyStore
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
 
 /**
  * Accounts Hub: several AI web accounts side by side, each in its own
@@ -71,7 +85,9 @@ val HUB_PROVIDERS = listOf(
     HubProvider("claude", "Claude", "https://claude.ai/"),
     HubProvider("gemini", "Gemini", "https://gemini.google.com/"),
     HubProvider("deepseek", "DeepSeek", "https://chat.deepseek.com/"),
-    HubProvider("grok", "Grok", "https://grok.com/")
+    HubProvider("grok", "Grok", "https://grok.com/"),
+    HubProvider("manus", "Manus", "https://manus.im/"),
+    HubProvider("perplexity", "Perplexity", "https://www.perplexity.ai/")
 )
 
 data class HubAccount(
@@ -125,6 +141,33 @@ object AccountsHubStore {
         return HubAccount(id, provider.id, name.trim(), "hub-$id")
     }
 
+    // Privacy PIN: only a salted SHA-256 hash is kept, never the PIN itself.
+    fun hasPin(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).contains("pin_hash")
+
+    fun setPin(context: Context, pin: String?) {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        if (pin.isNullOrBlank()) prefs.remove("pin_hash").remove("pin_salt")
+        else {
+            val salt = UUID.randomUUID().toString()
+            prefs.putString("pin_salt", salt).putString("pin_hash", hashPin(salt, pin))
+        }
+        prefs.apply()
+    }
+
+    fun checkPin(context: Context, pin: String): Boolean {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val salt = prefs.getString("pin_salt", null) ?: return true
+        return prefs.getString("pin_hash", null) == hashPin(salt, pin)
+    }
+
+    private fun hashPin(salt: String, pin: String): String =
+        MessageDigest.getInstance("SHA-256").digest("$salt:$pin".toByteArray())
+            .joinToString("") { "%02x".format(it) }
+
+    /** Clears one account's session (cookies/storage); next open starts signed out. */
+    fun clearSession(account: HubAccount) = deleteProfile(account)
+
     /** Removes the account's isolated WebView profile (cookies/storage) too. */
     fun deleteProfile(account: HubAccount) {
         if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
@@ -134,15 +177,38 @@ object AccountsHubStore {
 }
 
 @Composable
-fun AccountsHubScreen(cardBg: Color, cardBorder: Color) {
+fun AccountsHubScreen(cardBg: Color, cardBorder: Color, onOpenApiKeys: (() -> Unit)? = null) {
     val context = LocalContext.current
     var accounts by remember { mutableStateOf(AccountsHubStore.load(context)) }
     var openAccount by remember { mutableStateOf<HubAccount?>(null) }
     var adding by remember { mutableStateOf<HubProvider?>(null) }
+    var renaming by remember { mutableStateOf<HubAccount?>(null) }
+    var search by remember { mutableStateOf("") }
+    var prompt by remember { mutableStateOf("") }
+    var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var comparing by remember { mutableStateOf<List<HubAccount>>(emptyList()) }
+    var unlocked by remember { mutableStateOf(!AccountsHubStore.hasPin(context)) }
+    var pinDialog by remember { mutableStateOf(false) }
+    var cookieTarget by remember { mutableStateOf<HubAccount?>(null) }
+    var syncStatus by remember { mutableStateOf("") }
+    var notebook by remember {
+        mutableStateOf(
+            context.getSharedPreferences("accounts_hub", Context.MODE_PRIVATE)
+                .getString("notebook", "") ?: ""
+        )
+    }
     val isolated = remember {
         WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
     }
 
+    if (!unlocked) {
+        PinGate(onUnlock = { unlocked = true })
+        return
+    }
+    if (comparing.isNotEmpty()) {
+        CompareView(comparing, prompt, onClose = { comparing = emptyList() })
+        return
+    }
     val current = openAccount
     if (current != null) {
         AccountWebView(account = current, onClose = { openAccount = null })
@@ -163,10 +229,37 @@ fun AccountsHubScreen(cardBg: Color, cardBorder: Color) {
                     "share one sign-in. Update Android System WebView to use separate accounts."
         )
         Spacer(Modifier.height(16.dp))
+        OutlinedTextField(
+            value = search, onValueChange = { search = it },
+            label = { Text("Search accounts") }, singleLine = true,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = prompt, onValueChange = { prompt = it },
+            label = { Text("Broadcast prompt (tick 2-4 accounts below)") },
+            modifier = Modifier.fillMaxWidth()
+        )
+        Row {
+            Button(
+                enabled = selected.size in 2..4,
+                onClick = { comparing = accounts.filter { it.id in selected } }
+            ) { Text("Compare selected") }
+            TextButton(onClick = {
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("prompt", prompt))
+            }) { Text("Copy prompt") }
+            TextButton(onClick = { pinDialog = true }) {
+                Text(if (AccountsHubStore.hasPin(context)) "Change PIN" else "Set PIN lock")
+            }
+        }
+        Spacer(Modifier.height(8.dp))
 
         HUB_PROVIDERS.forEach { provider ->
             Text(provider.name, fontWeight = FontWeight.SemiBold)
-            accounts.filter { it.providerId == provider.id }.forEach { account ->
+            accounts.filter { it.providerId == provider.id &&
+                (search.isBlank() || it.name.contains(search, true) || provider.name.contains(search, true)) }
+                .forEach { account ->
                 Card(
                     Modifier.fillMaxWidth().padding(vertical = 4.dp)
                         .clickable { openAccount = account }
@@ -175,10 +268,30 @@ fun AccountsHubScreen(cardBg: Color, cardBorder: Color) {
                         Modifier.fillMaxWidth().padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        Checkbox(
+                            checked = account.id in selected,
+                            onCheckedChange = { on ->
+                                selected = if (on) selected + account.id else selected - account.id
+                            }
+                        )
                         Text(
                             account.name.ifBlank { provider.name },
                             Modifier.weight(1f)
                         )
+                        TextButton(onClick = { renaming = account }) { Text("Rename") }
+                        TextButton(onClick = { cookieTarget = account }) { Text("Cookies") }
+                        TextButton(onClick = {
+                            val i = accounts.indexOf(account)
+                            if (i > 0) {
+                                accounts = accounts.toMutableList().also {
+                                    it[i] = it[i - 1]; it[i - 1] = account
+                                }
+                                AccountsHubStore.save(context, accounts)
+                            }
+                        }) { Text("Up") }
+                        TextButton(onClick = { AccountsHubStore.clearSession(account) }) {
+                            Text("Clear")
+                        }
                         IconButton(onClick = {
                             AccountsHubStore.deleteProfile(account)
                             accounts = accounts - account
@@ -195,6 +308,156 @@ fun AccountsHubScreen(cardBg: Color, cardBorder: Color) {
             }
             Spacer(Modifier.height(12.dp))
         }
+
+
+        Spacer(Modifier.height(8.dp))
+        Text("API keys (BYOK)", fontWeight = FontWeight.SemiBold)
+        Text("Use your own provider API keys in IDM's existing provider settings. " +
+            "Accounts Hub does not store API keys.")
+        if (onOpenApiKeys != null) TextButton(onClick = onOpenApiKeys) {
+            Text("Open provider / API key settings")
+        }
+        Spacer(Modifier.height(8.dp))
+        Text("Sync account list and notebook (WebDAV)", fontWeight = FontWeight.SemiBold)
+        Text("Syncs only account names, providers and notebook/templates. " +
+            "Never cookies, sessions or passwords. Use HTTPS WebDAV you trust.")
+        var davUrl by remember { mutableStateOf(context.getSharedPreferences("accounts_hub", Context.MODE_PRIVATE).getString("dav_url", "") ?: "") }
+        var davUser by remember { mutableStateOf(context.getSharedPreferences("accounts_hub", Context.MODE_PRIVATE).getString("dav_user", "") ?: "") }
+        var davPass by remember { mutableStateOf(HubSecretStore.load(context)) }
+        OutlinedTextField(davUrl, { davUrl = it }, label = { Text("WebDAV file URL (https://.../accounts-hub.json)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(davUser, { davUser = it }, label = { Text("WebDAV username") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(davPass, { davPass = it }, label = { Text("WebDAV password (remembered encrypted on this phone)") }, singleLine = true, visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth())
+        Row {
+            Button(onClick = {
+                saveDavSettings(context, davUrl, davUser, davPass)
+                syncStatus = "Uploading..."
+                Thread {
+                    val r = webDavTransfer(davUrl, davUser, davPass, exportMetadata(accounts, notebook))
+                    android.os.Handler(android.os.Looper.getMainLooper()).post { syncStatus = r }
+                }.start()
+            }) { Text("Upload") }
+            TextButton(onClick = {
+                saveDavSettings(context, davUrl, davUser, davPass)
+                syncStatus = "Downloading..."
+                Thread {
+                    val r = webDavTransfer(davUrl, davUser, davPass, null)
+                    android.os.Handler(android.os.Looper.getMainLooper()).post {
+                        val parsed = parseMetadata(r)
+                        if (parsed == null) syncStatus = r else {
+                            accounts = parsed.first.map { AccountsHubStore.newAccount(it.second, it.first) }
+                            AccountsHubStore.save(context, accounts)
+                            notebook = parsed.second
+                            context.getSharedPreferences("accounts_hub", Context.MODE_PRIVATE).edit().putString("notebook", notebook).apply()
+                            syncStatus = "Downloaded. Sign in again on each account; sessions never sync."
+                        }
+                    }
+                }.start()
+            }) { Text("Download") }
+            TextButton(onClick = {
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("accounts-hub", exportMetadata(accounts, notebook)))
+                syncStatus = "Metadata JSON copied. It has no cookies or passwords."
+            }) { Text("Copy export JSON") }
+        }
+        if (syncStatus.isNotBlank()) Text(syncStatus)
+        Text("Per-account proxy/timezone is not included: Android WebView proxy is global, " +
+            "not per profile, and spoofing location to evade provider limits is not supported.")
+        Spacer(Modifier.height(8.dp))
+        Text("Notebook / prompt templates", fontWeight = FontWeight.SemiBold)
+        OutlinedTextField(
+            value = notebook,
+            onValueChange = {
+                notebook = it
+                context.getSharedPreferences("accounts_hub", Context.MODE_PRIVATE)
+                    .edit().putString("notebook", it).apply()
+            },
+            label = { Text("Notes and reusable prompts (saved on this phone only)") },
+            modifier = Modifier.fillMaxWidth()
+        )
+    }
+
+
+    cookieTarget?.let { account ->
+        var cookieText by remember(account) { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { cookieTarget = null },
+            title = { Text("Import cookies for ${account.provider.name}") },
+            text = {
+                Column {
+                    Text("Only for your own account. Cookies are a live sign-in: anyone with them " +
+                        "can act as you. They go straight into this account's WebView profile, " +
+                        "are never stored, logged or synced by IDM. Paste as name=value; name2=value2")
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(cookieText, { cookieText = it }, label = { Text("Cookie string") }, modifier = Modifier.fillMaxWidth())
+                }
+            },
+            confirmButton = {
+                Button(enabled = cookieText.isNotBlank(), onClick = {
+                    importCookies(account, cookieText)
+                    cookieText = ""
+                    cookieTarget = null
+                }) { Text("Import") }
+            },
+            dismissButton = { TextButton(onClick = { cookieTarget = null }) { Text("Cancel") } }
+        )
+    }
+
+    if (pinDialog) {
+        var pin by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { pinDialog = false },
+            title = { Text("Privacy PIN lock") },
+            text = {
+                Column {
+                    Text("4+ digits. Leave empty and save to remove the lock. " +
+                        "If you forget it, clear IDM app data to reset.")
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = pin, onValueChange = { pin = it.filter(Char::isDigit) },
+                        label = { Text("New PIN (empty = remove)") }, singleLine = true,
+                        visualTransformation = PasswordVisualTransformation()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    enabled = pin.isEmpty() || pin.length >= 4,
+                    onClick = {
+                        AccountsHubStore.setPin(context, pin.ifEmpty { null })
+                        pinDialog = false
+                    }
+                ) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pinDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    renaming?.let { account ->
+        var name by remember(account) { mutableStateOf(account.name) }
+        AlertDialog(
+            onDismissRequest = { renaming = null },
+            title = { Text("Rename account") },
+            text = {
+                OutlinedTextField(
+                    value = name, onValueChange = { name = it },
+                    label = { Text("Name") }, singleLine = true
+                )
+            },
+            confirmButton = {
+                Button(onClick = {
+                    accounts = accounts.map {
+                        if (it.id == account.id) it.copy(name = name.trim()) else it
+                    }
+                    AccountsHubStore.save(context, accounts)
+                    renaming = null
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { renaming = null }) { Text("Cancel") }
+            }
+        )
     }
 
     adding?.let { provider ->
@@ -246,8 +509,10 @@ private fun AccountWebView(account: HubAccount, onClose: () -> Unit) {
             TextButton(onClick = onClose) { Text("Back") }
             Text(
                 account.name.ifBlank { account.provider.name },
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f)
             )
+            TextButton(onClick = { webView?.reload() }) { Text("Reload") }
         }
         AndroidView(
             modifier = Modifier.fillMaxSize(),
@@ -273,4 +538,191 @@ private fun AccountWebView(account: HubAccount, onClose: () -> Unit) {
             }
         )
     }
+}
+
+@Composable
+private fun PinGate(onUnlock: () -> Unit) {
+    val context = LocalContext.current
+    var pin by remember { mutableStateOf("") }
+    var wrong by remember { mutableStateOf(false) }
+    Column(Modifier.fillMaxSize().padding(24.dp)) {
+        Text("Accounts Hub locked", fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(8.dp))
+        OutlinedTextField(
+            value = pin, onValueChange = { pin = it.filter(Char::isDigit); wrong = false },
+            label = { Text("Enter PIN") }, singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth()
+        )
+        if (wrong) Text("Wrong PIN")
+        Spacer(Modifier.height(8.dp))
+        Button(onClick = {
+            if (AccountsHubStore.checkPin(context, pin)) onUnlock() else wrong = true
+        }) { Text("Unlock") }
+    }
+}
+
+/**
+ * Broadcast/compare: 2-4 accounts stacked, each in its isolated session.
+ * "Fill prompt" only puts the text into the page's input box; the user
+ * reviews and presses send themselves — nothing is auto-sent.
+ */
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun CompareView(accounts: List<HubAccount>, prompt: String, onClose: () -> Unit) {
+    BackHandler { onClose() }
+    Column(Modifier.fillMaxSize()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = onClose) { Text("Back") }
+            Text("Compare ${accounts.size} accounts", fontWeight = FontWeight.SemiBold)
+        }
+        accounts.forEach { account ->
+            var view by remember(account.id) { mutableStateOf<WebView?>(null) }
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    account.name.ifBlank { account.provider.name },
+                    Modifier.weight(1f), fontWeight = FontWeight.SemiBold
+                )
+                TextButton(onClick = { view?.let { fillPrompt(it, prompt) } }) {
+                    Text("Fill prompt")
+                }
+            }
+            AndroidView(
+                modifier = Modifier.fillMaxWidth().weight(1f),
+                factory = { ctx ->
+                    WebView(ctx).apply {
+                        if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+                            ProfileStore.getInstance().getOrCreateProfile(account.profileName)
+                            WebViewCompat.setProfile(this, account.profileName)
+                        }
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                        webViewClient = WebViewClient()
+                        webChromeClient = WebChromeClient()
+                        view = this
+                        loadUrl(account.provider.url)
+                    }
+                },
+                onRelease = { it.stopLoading(); it.destroy() }
+            )
+        }
+    }
+}
+
+private fun fillPrompt(view: WebView, prompt: String) {
+    val escaped = prompt.replace("\\", "\\\\").replace("'", "\\'")
+        .replace("\n", "\\n")
+    view.evaluateJavascript(
+        "(function(){var t='$escaped';" +
+            "var e=document.querySelector('textarea,[contenteditable=\"true\"]');" +
+            "if(!e)return 'none';e.focus();" +
+            "if(e.tagName==='TEXTAREA'){e.value=t;}else{e.innerText=t;}" +
+            "e.dispatchEvent(new Event('input',{bubbles:true}));return 'ok';})()",
+        null
+    )
+}
+
+/** Metadata only: names, providers, notebook. Never cookies/sessions/passwords/profile ids. */
+private fun exportMetadata(accounts: List<HubAccount>, notebook: String): String {
+    val arr = JSONArray()
+    accounts.forEach { arr.put(JSONObject().put("name", it.name).put("providerId", it.providerId)) }
+    return JSONObject().put("version", 1).put("accounts", arr).put("notebook", notebook).toString(2)
+}
+
+private fun parseMetadata(raw: String): Pair<List<Pair<String, HubProvider>>, String>? = runCatching {
+    val o = JSONObject(raw)
+    val arr = o.getJSONArray("accounts")
+    val list = List(arr.length()) { i ->
+        val a = arr.getJSONObject(i)
+        a.optString("name") to HUB_PROVIDERS.first { it.id == a.getString("providerId") }
+    }
+    list to o.optString("notebook")
+}.getOrNull()
+
+private fun saveDavSettings(context: Context, url: String, user: String, pass: String) {
+    context.getSharedPreferences("accounts_hub", Context.MODE_PRIVATE).edit()
+        .putString("dav_url", url.trim()).putString("dav_user", user.trim()).apply()
+    HubSecretStore.save(context, pass)
+}
+
+/** WebDAV PUT (body != null) or GET. Returns status text or downloaded body. */
+private fun webDavTransfer(url: String, user: String, pass: String, body: String?): String {
+    if (!url.startsWith("https://")) return "Use an https:// WebDAV URL."
+    return runCatching {
+        val conn = URL(url.trim()).openConnection() as HttpURLConnection
+        conn.connectTimeout = 15000; conn.readTimeout = 15000
+        if (user.isNotBlank()) {
+            val auth = Base64.encodeToString("$user:$pass".toByteArray(), Base64.NO_WRAP)
+            conn.setRequestProperty("Authorization", "Basic $auth")
+        }
+        if (body != null) {
+            conn.requestMethod = "PUT"; conn.doOutput = true
+            conn.setRequestProperty("Content-Type", "application/json")
+            conn.outputStream.use { it.write(body.toByteArray()) }
+        }
+        val code = conn.responseCode
+        if (code !in 200..299) "WebDAV failed: HTTP $code"
+        else if (body != null) "Uploaded account list and notebook."
+        else conn.inputStream.bufferedReader().use { it.readText() }
+    }.getOrElse { "WebDAV failed: ${it.message}" }
+}
+
+/** WebDAV password encrypted with an Android Keystore AES-GCM key; never plaintext at rest. */
+private object HubSecretStore {
+    private const val ALIAS = "accounts_hub_dav"
+    private fun key(): javax.crypto.SecretKey {
+        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (ks.getEntry(ALIAS, null) as? KeyStore.SecretKeyEntry)?.let { return it.secretKey }
+        val gen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        gen.init(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).build())
+        return gen.generateKey()
+    }
+    fun save(context: Context, secret: String) {
+        val prefs = context.getSharedPreferences("accounts_hub", Context.MODE_PRIVATE).edit()
+        if (secret.isEmpty()) { prefs.remove("dav_pass_enc").apply(); return }
+        runCatching {
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.ENCRYPT_MODE, key())
+            val enc = cipher.doFinal(secret.toByteArray())
+            val packed = Base64.encodeToString(cipher.iv, Base64.NO_WRAP) + ":" +
+                Base64.encodeToString(enc, Base64.NO_WRAP)
+            prefs.putString("dav_pass_enc", packed).apply()
+        }
+    }
+    fun load(context: Context): String {
+        val packed = context.getSharedPreferences("accounts_hub", Context.MODE_PRIVATE)
+            .getString("dav_pass_enc", null) ?: return ""
+        return runCatching {
+            val (iv, enc) = packed.split(":", limit = 2)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key(),
+                GCMParameterSpec(128, Base64.decode(iv, Base64.NO_WRAP)))
+            String(cipher.doFinal(Base64.decode(enc, Base64.NO_WRAP)))
+        }.getOrDefault("")
+    }
+}
+
+/**
+ * User-supplied cookies for their own account, written only into that
+ * account's WebView profile CookieManager. Never stored/logged/exported here.
+ */
+private fun importCookies(account: HubAccount, raw: String) {
+    val manager: CookieManager = if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
+        runCatching {
+            ProfileStore.getInstance().getOrCreateProfile(account.profileName).cookieManager
+        }.getOrDefault(CookieManager.getInstance())
+    } else CookieManager.getInstance()
+    raw.split(";").map { it.trim() }.filter { it.contains("=") }.forEach { pair ->
+        manager.setCookie(account.provider.url, "$pair; Path=/; Secure")
+    }
+    manager.flush()
 }

@@ -1149,7 +1149,8 @@ fun SettingsDialog(
                     )
                     SettingsSection.ACCOUNTS_HUB -> ai.antigem.ui.accountshub.AccountsHubScreen(
                         cardBg = cardBg,
-                        cardBorder = cardBorder
+                        cardBorder = cardBorder,
+                        onOpenApiKeys = { currentSection = SettingsSection.OPENCODE_PAGE }
                     )
                     SettingsSection.ADB_CONNECT -> AdbConnectScreen(
                         cardBg = cardBg,

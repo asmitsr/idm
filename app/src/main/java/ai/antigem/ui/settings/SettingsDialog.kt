@@ -185,6 +185,7 @@ enum class SettingsSection(private val titleText: () -> String, private val subt
     DIAGNOSTICS({ L.settings.dialog.diagnosticsPerformance }, { L.settings.dialog.liveNetworkConnectionsActiveStreams }),
     UTILITIES({ L.settings.dialog.utilities }, { L.settings.dialog.handyDeviceTools }),
     GITHUB({ "GitHub" }, { L.settings.dialog.signInWithTheGithubCli }),
+    ACCOUNTS_HUB({ "Accounts Hub" }, { "Your AI accounts, each in its own session" }),
     ADB_CONNECT({ L.settings.dialog.adbConnect }, { L.settings.dialog.shellAccessToThisPhoneThrough }),
     ANDROID_AUTOMATION({ L.settings.dialog.androidAutomation }, { L.settings.dialog.letAiAgentsSeeAndControl }),
     NETWORK_INTERCEPTOR({ L.settings.dialog.networkInterceptor }, { L.settings.dialog.networkInterceptorSubtitle }),
@@ -1146,6 +1147,10 @@ fun SettingsDialog(
                             onDismiss()
                         }
                     )
+                    SettingsSection.ACCOUNTS_HUB -> ai.antigem.ui.accountshub.AccountsHubScreen(
+                        cardBg = cardBg,
+                        cardBorder = cardBorder
+                    )
                     SettingsSection.ADB_CONNECT -> AdbConnectScreen(
                         cardBg = cardBg,
                         cardBorder = cardBorder
@@ -1434,6 +1439,7 @@ private fun MainSettingsMenu(
                 row(SettingsSection.TERMINAL, Icons.Outlined.Terminal, c.accentIndigo,
                     if (useSshTerminal || ai.antigem.data.preferences.AuthPreferences.currentRemoteMode) "SSH" else L.settings.dialog.local),
                 githubRow,
+                row(SettingsSection.ACCOUNTS_HUB, Icons.Outlined.AccountCircle, c.accentTeal),
                 deviceTools.adb,
                 deviceTools.automation,
                 row(SettingsSection.NETWORK_INTERCEPTOR, Icons.Outlined.NetworkCheck, c.accentTeal),

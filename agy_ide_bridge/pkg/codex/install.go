@@ -240,9 +240,18 @@ func (m *Manager) installTermuxPackage(ctx context.Context, j *installJob) error
 	// reuses the same broken file. So retry the install, deleting the cached
 	// codex/openssl .debs between attempts so apt downloads them again, and let apt
 	// itself retry a dropped connection (Acquire::Retries).
+	// A truncated .deb from an earlier cut download poisons every retry (the
+	// relocate hook dies with "unexpected EOF"), so clear the cache BEFORE the
+	// first attempt too, not only between attempts.
+	m.clearCachedDebs(j)
 	var err error
 	for attempt := 1; attempt <= 3; attempt++ {
-		err = m.runLogged(ctx, j, bin, "install", "-y", "-o", "Acquire::Retries=5", "openssl", "codex")
+		err = m.runLogged(ctx, j, bin, "install", "-y", "--fix-missing",
+			"-o", "Acquire::Retries=5", "-o", "Acquire::http::Timeout=30",
+			"-o", "Acquire::https::Timeout=30", "openssl", "codex")
+		if err == nil {
+			err = m.verifyCachedDebs(ctx, j)
+		}
 		if err == nil {
 			return nil
 		}
@@ -257,7 +266,32 @@ func (m *Manager) installTermuxPackage(ctx context.Context, j *installJob) error
 		case <-time.After(2 * time.Second):
 		}
 	}
-	return err
+	return fmt.Errorf("download did not finish cleanly after 3 tries — check the internet connection and tap Install Codex again (%w)", err)
+}
+
+// verifyCachedDebs checks each cached codex/openssl .deb is a readable archive
+// (dpkg-deb --info) and non-trivial in size, so a truncated download is caught
+// here with a clear message instead of a cryptic relocate-hook EOF later.
+// apt itself verifies the repo hash on download; this catches local truncation.
+func (m *Manager) verifyCachedDebs(ctx context.Context, j *installJob) error {
+	archives := filepath.Join(m.termuxPrefix(), "..", "..", "cache", "apt", "archives")
+	dpkgDeb := filepath.Join(m.termuxPrefix(), "bin", "dpkg-deb")
+	for _, pattern := range []string{"codex_*.deb", "openssl_*.deb", "openssl3_*.deb"} {
+		matches, _ := filepath.Glob(filepath.Join(archives, pattern))
+		for _, f := range matches {
+			info, err := os.Stat(f)
+			if err != nil || info.Size() < 1024 {
+				return fmt.Errorf("incomplete download %s", filepath.Base(f))
+			}
+			if _, err := os.Stat(dpkgDeb); err == nil {
+				if err := m.command(ctx, dpkgDeb, "--info", f).Run(); err != nil {
+					return fmt.Errorf("incomplete download %s", filepath.Base(f))
+				}
+			}
+			j.logf("Verified %s (%d MB)", filepath.Base(f), info.Size()>>20)
+		}
+	}
+	return nil
 }
 
 // clearCachedDebs deletes the cached codex/openssl .debs (and apt's partial downloads of

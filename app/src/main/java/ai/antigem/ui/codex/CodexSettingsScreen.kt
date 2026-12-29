@@ -255,8 +255,13 @@ fun CodexSettingsScreen(
                     fontSize = 12.sp,
                     color = if (!j.running && j.exit_code != 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f)
                 )
+                if (!j.running && j.exit_code != 0) Text(
+                    "Install did not finish — the download was cut. Check your internet and tap Install Codex again; the app clears the broken download and retries by itself.",
+                    fontSize = 12.5.sp, lineHeight = 17.sp, color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
                 Text(
-                    j.log.trim().lines().takeLast(14).joinToString("\n"),
+                    j.log.trim().lines().takeLast(8).joinToString("\n"),
                     fontSize = 10.5.sp, fontFamily = FontFamily.Monospace, lineHeight = 14.sp,
                     modifier = Modifier.fillMaxWidth().padding(top = 4.dp).clip(RoundedCornerShape(8.dp))
                         .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f)).padding(8.dp)

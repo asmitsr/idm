@@ -354,6 +354,23 @@ private fun AccountPage(deps: ClaudeSettingsDeps) {
         }
     }
 
+    // Third-party APIs (FreeModel, OpenRouter, any Anthropic-compatible site) run Claude Code
+    // the PC way: base URL + API key + model, injected per chat. Entry lives on the Providers
+    // page; this card makes it findable from Account, where users look first.
+    ClaudeCard(Modifier.searchableSetting(
+        SettingsSection.CLAUDE_PAGE, L.claude.settings.customProviders,
+        keywords = "third party api freemodel openrouter base url api key anthropic compatible", page = "PROVIDERS"
+    )) {
+        Text(L.claude.settings.customProviders, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.height(6.dp))
+        Hint(L.claude.settings.openrouterKimiAndOtherAnthropic)
+        Spacer(Modifier.height(6.dp))
+        Hint(
+            if (providers.isEmpty()) "No third-party API added yet. Go back and open this row to add FreeModel or any other API with its base URL, API key and model."
+            else "${providers.size} third-party API(s) added. Go back and open this row to edit, then pick its model in a new chat."
+        )
+    }
+
     val usageRefreshing by deps.account.isRefreshingUsage.collectAsState()
     val usageError by deps.account.usageError.collectAsState()
     val usageUpdatedAt by deps.account.usageUpdatedAt.collectAsState()

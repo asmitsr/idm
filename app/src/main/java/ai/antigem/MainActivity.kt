@@ -370,12 +370,29 @@ class MainActivity : ComponentActivity() {
             // the settings file was found damaged and rebuilt (AuthPreferences.rebuildSettings): told once, after the update notices
             val settingsResetNotice by ai.antigem.data.preferences.AuthPreferences.settingsResetNotice.collectAsState()
 
+            var lastUpdateCheckAt by remember { mutableStateOf(0L) }
             LaunchedEffect(Unit) {
                 showBetaOffNotice = ai.antigem.data.updater.BetaUpdates.offNoticeDue(this@MainActivity)
+                lastUpdateCheckAt = System.currentTimeMillis()
                 updateManager.checkForUpdates().onSuccess { info ->
                     pendingUpdateInfo = info
                 }
                 appUpdateCheckDone = true
+            }
+
+            // A build published while the app was open in the background was never offered (the check
+            // above runs once at start): look again when the app comes to the foreground, at most
+            // every 5 minutes, and only while no update dialog is already waiting.
+            androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) {
+                val now = System.currentTimeMillis()
+                if (appUpdateCheckDone && pendingUpdateInfo == null && now - lastUpdateCheckAt > 5 * 60_000L) {
+                    lastUpdateCheckAt = now
+                    kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.Main).launch {
+                        updateManager.checkForUpdates().onSuccess { info ->
+                            if (info != null) pendingUpdateInfo = info
+                        }
+                    }
+                }
             }
 
             // The app in a community language: its update is looked for in the background each time the app comes to the

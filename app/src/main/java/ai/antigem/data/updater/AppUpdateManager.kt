@@ -196,13 +196,22 @@ class AppUpdateManager(private val context: Context) {
             val published = runCatching {
                 java.time.Instant.parse(updatedAt).toEpochMilli()
             }.getOrDefault(0L)
-            val installedAt = runCatching {
-                context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
-            }.getOrDefault(0L)
-            if (url.isNotBlank() && published > installedAt) {
+            // Newer means built after this one. Comparing against the install time missed updates
+            // whenever an older APK was installed after a newer one was published, and every debug
+            // build shares version.json's versionCode. The asset is published ~15 minutes after its
+            // own build starts, so allow that margin or a build would offer itself as its own update.
+            val builtAt = BuildConfig.BUILD_TIME_MS
+            val newer = if (builtAt > 0) published > builtAt + 25 * 60_000L else {
+                val installedAt = runCatching {
+                    context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
+                }.getOrDefault(0L)
+                published > installedAt
+            }
+            if (url.isNotBlank() && newer) {
                 Result.success(
                     AppUpdateInfo(
-                        versionCode = BuildConfig.VERSION_CODE + 1,
+                        // per-asset, so the background worker notifies once per published build
+                        versionCode = (published / 1000).toInt(),
                         versionName = "${BuildConfig.VERSION_NAME} (latest debug)",
                         currentVersionCode = BuildConfig.VERSION_CODE,
                         currentVersionName = BuildConfig.VERSION_NAME,

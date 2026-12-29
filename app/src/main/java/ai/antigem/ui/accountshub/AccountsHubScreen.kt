@@ -9,6 +9,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -177,7 +178,7 @@ object AccountsHubStore {
 }
 
 @Composable
-fun AccountsHubScreen(cardBg: Color, cardBorder: Color, onOpenApiKeys: (() -> Unit)? = null) {
+fun AccountsHubScreen(cardBg: Color, cardBorder: BorderStroke, onOpenApiKeys: (() -> Unit)? = null) {
     val context = LocalContext.current
     var accounts by remember { mutableStateOf(AccountsHubStore.load(context)) }
     var openAccount by remember { mutableStateOf<HubAccount?>(null) }

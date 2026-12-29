@@ -103,7 +103,7 @@ data class HubAccount(
     val name: String,
     val profileName: String
 ) {
-    val provider: HubProvider get() = ALL_HUB_PROVIDERS.first { it.id == providerId }
+    val provider: HubProvider get() = ALL_HUB_PROVIDERS.firstOrNull { it.id == providerId } ?: HubCustomSiteRegistry.provider(providerId)
 }
 
 /** Account list only (names + profile ids). Never credentials. */
@@ -504,6 +504,40 @@ fun AccountsHubScreen(cardBg: Color, cardBorder: BorderStroke, onOpenApiKeys: ((
         HubHelpSection()
         Spacer(Modifier.height(16.dp))
         HubBugReportSection()
+        Spacer(Modifier.height(16.dp))
+        HubPromptVaultSection(onBroadcast = { prompt = it; syncStatus = "Prompt ready above in Agent Compare." },
+            onSaveToNotebook = { text ->
+                notebook = if (notebook.isBlank()) text else notebook + "\n\n" + text
+                context.getSharedPreferences("accounts_hub", Context.MODE_PRIVATE).edit().putString("notebook", notebook).apply()
+            })
+        Spacer(Modifier.height(16.dp))
+        HubGroupChatSection(accounts) { group -> comparing = group; comparingActive = true }
+        Spacer(Modifier.height(16.dp))
+        HubQuotaDashboardSection(accounts, false)
+        Spacer(Modifier.height(16.dp))
+        HubEncryptedBackupSection(accounts, categories, notebook,
+            onStatus = { syncStatus = it },
+            onRestorePayload = { payload ->
+                val parsed = parseMetadata(payload) ?: return@HubEncryptedBackupSection "Restore failed: unknown account in backup."
+                accounts = parsed.first.map { (name, provider) -> AccountsHubStore.newAccount(provider, name) }
+                AccountsHubStore.save(context, accounts)
+                notebook = parsed.second
+                context.getSharedPreferences("accounts_hub", Context.MODE_PRIVATE).edit().putString("notebook", notebook).apply()
+                "Restored. Sign in again on each provider."
+            },
+            onSyncUploadEncrypted = null)
+        Spacer(Modifier.height(16.dp))
+        HubCustomSitesSection(
+            onOpenCustomSite = { site ->
+                HubCustomSiteRegistry.register(site)
+                openAccount = HubAccount(site.id, site.id, site.name, site.profileName)
+            },
+            onStatus = { syncStatus = it })
+        Spacer(Modifier.height(16.dp))
+        HubPromptShortcutsSection(onBroadcast = { prompt = it; syncStatus = "Shortcut ready above in Agent Compare." },
+            onStatus = { syncStatus = it })
+        Spacer(Modifier.height(16.dp))
+        HubProxyPoolsSection(accounts) { syncStatus = it }
     }
 
     advancedTarget?.let { account ->

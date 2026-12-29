@@ -248,6 +248,32 @@ private fun MuseAgentCard(onOpen: () -> Unit) {
     }
 }
 
+/** Agent Compare: one prompt to web agents (Muse first) + BYOK models, pick the winner. */
+@Composable
+private fun AgentCompareCard(onOpen: () -> Unit) {
+    val accent = Color(0xFF7C5CFF)
+    Surface(
+        onClick = onOpen, shape = RoundedCornerShape(16.dp),
+        color = accent.copy(alpha = 0.08f),
+        border = BorderStroke(1.5.dp, accent.copy(alpha = 0.8f)),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(40.dp).clip(CircleShape).background(accent.copy(alpha = 0.18f)),
+                contentAlignment = Alignment.Center) {
+                Text("VS", color = accent, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(L.agents.setupUi.agentCompare, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(L.agents.setupUi.agentCompareDescription, fontSize = 12.sp, lineHeight = 16.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.62f))
+            }
+            Text("›", fontSize = 20.sp, color = accent)
+        }
+    }
+}
+
 /** Settings → Agents: change the selection; applying stops the local server and restarts the app with the new agents. */
 @Composable
 fun AgentsSettingsPage(
@@ -259,7 +285,8 @@ fun AgentsSettingsPage(
     onOpenAgentMemory: (() -> Unit)? = null,
     onOpenQueue: (() -> Unit)? = null,
     onOpenEgm: (() -> Unit)? = null,
-    onOpenMuse: (() -> Unit)? = null
+    onOpenMuse: (() -> Unit)? = null,
+    onOpenAgentCompare: (() -> Unit)? = null
 ) {
     var selected by remember(enabled) { mutableStateOf(enabled) }
     var confirm by remember { mutableStateOf(false) }
@@ -276,6 +303,13 @@ fun AgentsSettingsPage(
                 SettingsSection.AGENTS, L.agents.setupUi.muse, hint = L.agents.setupUi.museDescription,
                 keywords = "muse meta ai accounts hub web"
             ) { MuseAgentCard(onOpenMuse) }
+            Spacer(Modifier.height(10.dp))
+        }
+        if (onOpenAgentCompare != null) {
+            SearchableSetting(
+                SettingsSection.AGENTS, L.agents.setupUi.agentCompare, hint = L.agents.setupUi.agentCompareDescription,
+                keywords = "compare agents broadcast winner muse chatgpt claude gemini byok"
+            ) { AgentCompareCard(onOpenAgentCompare) }
             Spacer(Modifier.height(10.dp))
         }
         AgentSelector(selected, { selected = it })

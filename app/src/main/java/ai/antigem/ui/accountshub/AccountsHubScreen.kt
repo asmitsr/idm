@@ -181,7 +181,7 @@ object AccountsHubStore {
 }
 
 @Composable
-fun AccountsHubScreen(cardBg: Color, cardBorder: BorderStroke, onOpenApiKeys: (() -> Unit)? = null, initialProviderId: String? = null, onInitialConsumed: (() -> Unit)? = null) {
+fun AccountsHubScreen(cardBg: Color, cardBorder: BorderStroke, onOpenApiKeys: (() -> Unit)? = null, initialProviderId: String? = null, onInitialConsumed: (() -> Unit)? = null, initialCompare: Boolean = false) {
     val context = LocalContext.current
     var accounts by remember { mutableStateOf(AccountsHubStore.load(context)) }
     // Opened from the Agents list (Muse card): go straight to that provider's first account,
@@ -196,8 +196,13 @@ fun AccountsHubScreen(cardBg: Color, cardBorder: BorderStroke, onOpenApiKeys: ((
     var renaming by remember { mutableStateOf<HubAccount?>(null) }
     var search by remember { mutableStateOf("") }
     var prompt by remember { mutableStateOf("") }
-    var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selected by remember { mutableStateOf<Set<String>>(
+        if (initialCompare) ALL_HUB_PROVIDERS.mapNotNull { prov ->
+            accounts.firstOrNull { it.providerId == prov.id }?.id
+        }.take(4).toSet() else emptySet()) }
+    var selectedByok by remember { mutableStateOf<Set<String>>(emptySet()) }
     var comparing by remember { mutableStateOf<List<HubAccount>>(emptyList()) }
+    var comparingActive by remember { mutableStateOf(false) }
     var unlocked by remember { mutableStateOf(!AccountsHubStore.hasPin(context)) }
     androidx.compose.runtime.LaunchedEffect(Unit) { if (initialProviderId != null) onInitialConsumed?.invoke() }
     var pinDialog by remember { mutableStateOf(false) }
@@ -227,7 +232,7 @@ fun AccountsHubScreen(cardBg: Color, cardBorder: BorderStroke, onOpenApiKeys: ((
         PinGate(onUnlock = { unlocked = true })
         return
     }
-    if (comparing.isNotEmpty()) {
+    if (comparingActive) {
         HubCompareScreen(comparing, prompt,
             onSaveWinnerToNotebook = { text ->
                 notebook = if (notebook.isBlank()) text else notebook + "\n\n" + text
@@ -235,8 +240,9 @@ fun AccountsHubScreen(cardBg: Color, cardBorder: BorderStroke, onOpenApiKeys: ((
                     .edit().putString("notebook", notebook).apply()
             },
             fileChooserCallback = fileChooserCallback,
+            byokEndpoints = HUB_API_ENDPOINTS.filter { it.id in selectedByok },
             onClose = {
-                comparing = emptyList()
+                comparing = emptyList(); comparingActive = false
                 // The global proxy must not leak into the rest of IDM.
                 HubAdvanced.clearProxy { }
             })
@@ -291,14 +297,14 @@ fun AccountsHubScreen(cardBg: Color, cardBorder: BorderStroke, onOpenApiKeys: ((
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = prompt, onValueChange = { prompt = it },
-            label = { Text("Broadcast prompt (tick 2-4 accounts below)") },
+            label = { Text("Agent Compare prompt — one task for every agent") },
             modifier = Modifier.fillMaxWidth()
         )
         Row {
             Button(
-                enabled = selected.size in 2..4,
-                onClick = { comparing = accounts.filter { it.id in selected } }
-            ) { Text("Compare selected") }
+                enabled = selected.size + selectedByok.size in 2..7 && selected.size <= 4,
+                onClick = { comparing = accounts.filter { it.id in selected }; comparingActive = true }
+            ) { Text("Agent Compare") }
             TextButton(onClick = {
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText("prompt", prompt))
@@ -307,6 +313,16 @@ fun AccountsHubScreen(cardBg: Color, cardBorder: BorderStroke, onOpenApiKeys: ((
                 Text(if (AccountsHubStore.hasPin(context)) "Change PIN" else "Set PIN lock")
             }
         }
+        Text("BYOK models in compare (key saved in API Studio):", fontWeight = FontWeight.SemiBold)
+        HUB_API_ENDPOINTS.forEach { endpoint ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = endpoint.id in selectedByok, onCheckedChange = { on ->
+                    selectedByok = if (on) selectedByok + endpoint.id else selectedByok - endpoint.id
+                })
+                Text(endpoint.name + if (endpoint.needsKey && !HubApiKeyStore.has(context, endpoint.id)) " (no key yet)" else "")
+            }
+        }
+        Text("Tick web accounts below (Muse first) and/or BYOK models, write one prompt, tap Agent Compare, send to all, then pick the 🏆 winner.")
         Spacer(Modifier.height(8.dp))
 
         ALL_HUB_PROVIDERS.forEach { provider ->

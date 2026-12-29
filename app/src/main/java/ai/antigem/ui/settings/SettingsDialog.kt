@@ -442,6 +442,7 @@ fun SettingsDialog(
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
     var hubInitialProvider by remember { mutableStateOf<String?>(null) }
+    var hubInitialCompare by remember { mutableStateOf(false) }
     var currentSection by remember { mutableStateOf(initialSection ?: if (initialClaudePage != null && claude != null) SettingsSection.CLAUDE_PAGE else SettingsSection.MAIN) }
     // the Ubuntu chroot shown on its page (null: the one in use)
     var chrootManagePath by remember { mutableStateOf<String?>(null) }
@@ -1014,7 +1015,8 @@ fun SettingsDialog(
                         onOpenAgentMemory = { currentSection = SettingsSection.AGENT_MEMORY },
                         onOpenQueue = { currentSection = SettingsSection.MESSAGE_QUEUE },
                         onOpenEgm = { currentSection = SettingsSection.EGM },
-                        onOpenMuse = { hubInitialProvider = "muse"; currentSection = SettingsSection.ACCOUNTS_HUB }
+                        onOpenMuse = { hubInitialProvider = "muse"; hubInitialCompare = false; currentSection = SettingsSection.ACCOUNTS_HUB },
+                        onOpenAgentCompare = { hubInitialProvider = null; hubInitialCompare = true; currentSection = SettingsSection.ACCOUNTS_HUB }
                     )
                     SettingsSection.GLOBAL_CONTEXT -> GlobalContextScreen()
                     SettingsSection.EGM -> EgmScreen(cardBg = cardBg, cardBorder = cardBorder)
@@ -1152,7 +1154,7 @@ fun SettingsDialog(
                     SettingsSection.ACCOUNTS_HUB -> ai.antigem.ui.accountshub.AccountsHubScreen(
                         cardBg = cardBg,
                         cardBorder = cardBorder,
-                        initialProviderId = hubInitialProvider,
+                        initialProviderId = hubInitialProvider, initialCompare = hubInitialCompare,
                         onInitialConsumed = { hubInitialProvider = null },
                         onOpenApiKeys = { currentSection = SettingsSection.OPENCODE_PAGE }
                     )

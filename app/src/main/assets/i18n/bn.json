@@ -558,8 +558,7 @@
     "homescreen.shortcutIcon.couldntSaveTheIcon": "আইকন সংরক্ষণ করা যায়নি।",
     "homescreen.shortcutIcon.iconNumber": "আইকন {number}",
     "homescreen.shortcutIcon.colorNumber": "রঙ {number}",
-    "homescreen.shortcutIcon.noAppToPickAPicture": "ছবি বেছে নেওয়ার কোনো অ্যাপ নেই।"
-,
+    "homescreen.shortcutIcon.noAppToPickAPicture": "ছবি বেছে নেওয়ার কোনো অ্যাপ নেই।",
     "theme.appTheme.mainAccentButtonsSelectedItemsLinks": "প্রধান accent: বোতাম, বেছে নেওয়া item, link, পাঠানোর বোতাম, সক্রিয় icon",
     "theme.appTheme.textAndIconsOnPrimary": "Primary-র ওপরের লেখা ও icon",
     "theme.appTheme.softAccentFillSelectedChipsHighlighted": "নরম accent fill (বেছে নেওয়া chip, highlight করা সারি)",
@@ -977,7 +976,10 @@
     "drawer.chatHistoryDrawer.noChatsInThisCategory": "এই category-তে কোনো চ্যাট নেই।",
     "drawer.chatHistoryDrawer.newJarvisChat": "নতুন Jarvis চ্যাট",
     "drawer.chatHistoryDrawer.anyAgentAndModelGiveIt": "যেকোনো agent ও model। বড় একটি কাজ দিন: এটি plan করবে, agent-দের দল চালাবে এবং চালিয়ে যাবে",
-    "drawer.chatHistoryDrawer.chatsFound": {"one": "{count}টি চ্যাট পাওয়া গেছে", "other": "{count}টি চ্যাট পাওয়া গেছে"},
+    "drawer.chatHistoryDrawer.chatsFound": {
+      "one": "{count}টি চ্যাট পাওয়া গেছে",
+      "other": "{count}টি চ্যাট পাওয়া গেছে"
+    },
     "drawer.chatHistoryDrawer.areYouSureYouWantTo": "আপনি কি নিশ্চিত \"{value}\" মুছতে চান? এতে সব message ও trajectory তথ্য স্থায়ীভাবে মুছে যাবে।",
     "drawer.chatHistoryDrawer.noValueChatsFoundMatchingSearchquery": "\"{searchQuery}\"-এর সাথে মেলে এমন কোনো {value}চ্যাট পাওয়া যায়নি",
     "drawer.chatHistoryDrawer.noChatsMatchQueryTryDifferent": "\"{query}\"-এর সাথে কোনো চ্যাট মেলেনি। অন্য keyword চেষ্টা করুন বা filter reset করুন।",
@@ -1062,7 +1064,10 @@
     "browser.screen.unlock": "Unlock করুন",
     "browser.screen.searchGoogleForTrimmed": "Google-এ \"{trimmed}\" খুঁজুন",
     "browser.screen.openTabSwitcher": "Tab switcher খুলুন",
-    "browser.screen.tabsCount": {"one": "খোলা tab ১টি", "other": "খোলা tab {count}টি"},
+    "browser.screen.tabsCount": {
+      "one": "খোলা tab ১টি",
+      "other": "খোলা tab {count}টি"
+    },
     "browser.screen.selectedTab": "বাছাই করা tab",
     "browser.screen.showDiagnosticLogsCount": "Diagnostic Log দেখান ({count})",
     "browser.screen.tabsTitle": "Tab ({count})",
@@ -1074,7 +1079,10 @@
     "browser.cdp.switchTitle": "Endpoint চালু",
     "browser.cdp.switchText": "IDM আবার চালু হলেও চালু থাকে। কোনো script সংযুক্ত না থাকলে এটি শুধু অপেক্ষা করে; একটি সংযোগ করলেই browser-এর DevTools চালু হয়।",
     "browser.cdp.listeningPort": "127.0.0.1:{port}-এ শুনছে",
-    "browser.cdp.connectedCount": {"one": "{count}টি script সংযুক্ত", "other": "{count}টি script সংযুক্ত"},
+    "browser.cdp.connectedCount": {
+      "one": "{count}টি script সংযুক্ত",
+      "other": "{count}টি script সংযুক্ত"
+    },
     "browser.cdp.warning": "এই URL যার কাছে আছে সে এই browser-এর প্রতিটি tab পড়তে ও নিয়ন্ত্রণ করতে পারবে, আপনি sign in করা site-সহ। এর ভিতরের token এই ফোনের অন্য app-কে বাইরে রাখে: এটি শুধু নিজের script-কেই দিন।",
     "browser.cdp.playwright": "Playwright",
     "browser.cdp.puppeteer": "Puppeteer",
@@ -1255,7 +1263,10 @@
     "checkpoint.projectCheckpoints.youCanChangeThisAnyTime": "Settings → Project checkpoints থেকে যেকোনো সময় এটা বদলাতে পারবেন।",
     "checkpoint.projectCheckpoints.keepCheckpoints": "Checkpoint রাখুন",
     "checkpoint.projectCheckpoints.notForThisProject": "এই project-এর জন্য নয়",
-    "checkpoint.projectCheckpoints.deletedCheckpointsFreed": {"one": "{count}টি checkpoint delete হয়েছে · {formatBytes} খালি হয়েছে", "other": "{count}টি checkpoint delete হয়েছে · {formatBytes} খালি হয়েছে"},
+    "checkpoint.projectCheckpoints.deletedCheckpointsFreed": {
+      "one": "{count}টি checkpoint delete হয়েছে · {formatBytes} খালি হয়েছে",
+      "other": "{count}টি checkpoint delete হয়েছে · {formatBytes} খালি হয়েছে"
+    },
     "checkpoint.restore.chatAndFiles": "Chat ও file",
     "checkpoint.restore.theChatGoesBackToBefore": "Chat এই message-এর আগের অবস্থায় ফিরে যায় (এর text input box-এ ফিরে আসে) আর file-গুলোও ফিরে যায়",
     "checkpoint.restore.filesOnly": "শুধু file",
@@ -1291,7 +1302,10 @@
     "checkpoint.restore.undoRestore": "Restore undo করুন",
     "checkpoint.restore.valueMinAgo": "{value} min আগে",
     "checkpoint.restore.valueHAgo": "{value} h আগে",
-    "checkpoint.restore.otherChatsStillRunning": {"one": "এই project-এ আরও {count}টি chat এখনো চলছে এবং restore-এর পর আবার file বদলাতে পারে।", "other": "এই project-এ আরও {count}টি chat এখনো চলছে এবং restore-এর পর আবার file বদলাতে পারে।"},
+    "checkpoint.restore.otherChatsStillRunning": {
+      "one": "এই project-এ আরও {count}টি chat এখনো চলছে এবং restore-এর পর আবার file বদলাতে পারে।",
+      "other": "এই project-এ আরও {count}টি chat এখনো চলছে এবং restore-এর পর আবার file বদলাতে পারে।"
+    },
     "checkpoint.restore.onlyTheProjectFilesGoBack": "শুধু project-এর file ফিরে যায়; chat যেমন আছে তেমনই থাকে",
     "checkpoint.restore.undoBringsTheFilesBackThe": "Undo file-গুলো ফিরিয়ে আনে; chat-এর অংশ undo করা যায় না।",
     "checkpoint.restore.filesStayAsTheyAreNow": "File এখন যেমন আছে তেমনই থাকবে ({count}টি এই checkpoint থেকে আলাদা হতো)।",
@@ -1605,7 +1619,10 @@
     "attention.notifier.asksValue": "জিজ্ঞেস করে: {value}",
     "attention.notifier.asksAQuestion": "আপনাকে একটি প্রশ্ন জিজ্ঞেস করে",
     "attention.notifier.planReady": "আপনার review-এর জন্য plan তৈরি",
-    "attention.notifier.moreWaiting": {"one": "+{count} আরও অপেক্ষায়", "other": "+{count} আরও অপেক্ষায়"},
+    "attention.notifier.moreWaiting": {
+      "one": "+{count} আরও অপেক্ষায়",
+      "other": "+{count} আরও অপেক্ষায়"
+    },
     "attention.notifier.finished": "শেষ হয়েছে",
     "attention.notifier.finishedInValue": "{value}-তে শেষ হয়েছে",
     "attention.notifier.stoppedWithError": "Error-এ থেমেছে",
@@ -1616,11 +1633,17 @@
     "attention.notifier.replyToValue": "{value}-কে উত্তর দিন",
     "attention.notifier.aChatNeedsYou": "একটি chat-এর আপনার অনুমোদন বা উত্তর দরকার",
     "attention.notifier.aChatFinished": "একটি chat শেষ হয়েছে",
-    "attention.notifier.chatUpdates": {"one": "{count}টি chat update", "other": "{count}টি chat update"},
+    "attention.notifier.chatUpdates": {
+      "one": "{count}টি chat update",
+      "other": "{count}টি chat update"
+    },
     "attention.notifier.sentToValue": "{value}-তে পাঠানো হয়েছে",
     "attention.notifier.didNotWorkValue": "কাজ করেনি: {value}",
     "attention.notifier.workingOnValue": "কাজ চলছে: {value}",
-    "attention.notifier.chatsWorking": {"one": "{count}টি chat কাজ করছে", "other": "{count}টি chat কাজ করছে"},
+    "attention.notifier.chatsWorking": {
+      "one": "{count}টি chat কাজ করছে",
+      "other": "{count}টি chat কাজ করছে"
+    },
     "attention.banner.dismiss": "সরিয়ে দিন",
     "attention.settings.needsYou": "Chat-এর আপনাকে দরকার হলে জানান",
     "attention.settings.needsYouInfo": "যেকোনো chat থেকে অনুমোদন ও প্রশ্ন, notification-এ Approve ও Deny সহ। Lock screen থেকে অনুমোদন করতে আগে unlock করতে বলবে।",
@@ -2056,7 +2079,10 @@
     "models.quotaGroupUi.noGroup": "কোনো group নেই",
     "models.quotaGroupUi.automatic": "Automatic",
     "models.providerFilter.all": "সব",
-    "models.providerFilter.chipDescription": {"one": "{name}, 1টি model", "other": "{name}, {count}টি model"},
+    "models.providerFilter.chipDescription": {
+      "one": "{name}, 1টি model",
+      "other": "{name}, {count}টি model"
+    },
     "models.providerFilter.hasTheChatsModel": "chat-এর model আছে",
     "models.thinkingSelectorBottom.thinkingReasoningLevel": "Thinking ও Reasoning Level",
     "models.thinkingSelectorBottom.configureReasoningDepthAndTokenBudget": "Reasoning-এর গভীরতা আর token budget ঠিক করুন",
@@ -2107,10 +2133,22 @@
     "changelog.changelog.lastMonth": "গত মাসে",
     "changelog.changelog.lastYear": "গত বছরে",
     "changelog.changelog.today": "আজ",
-    "changelog.changelog.countDaysAgo": {"one": "{count} দিন আগে", "other": "{count} দিন আগে"},
-    "changelog.changelog.countWeeksAgo": {"one": "{count} সপ্তাহ আগে", "other": "{count} সপ্তাহ আগে"},
-    "changelog.changelog.countMonthsAgo": {"one": "{count} মাস আগে", "other": "{count} মাস আগে"},
-    "changelog.changelog.countYearsAgo": {"one": "{count} বছর আগে", "other": "{count} বছর আগে"},
+    "changelog.changelog.countDaysAgo": {
+      "one": "{count} দিন আগে",
+      "other": "{count} দিন আগে"
+    },
+    "changelog.changelog.countWeeksAgo": {
+      "one": "{count} সপ্তাহ আগে",
+      "other": "{count} সপ্তাহ আগে"
+    },
+    "changelog.changelog.countMonthsAgo": {
+      "one": "{count} মাস আগে",
+      "other": "{count} মাস আগে"
+    },
+    "changelog.changelog.countYearsAgo": {
+      "one": "{count} বছর আগে",
+      "other": "{count} বছর আগে"
+    },
     "daemon.gitApiClient.initFailed": "Init ব্যর্থ হয়েছে",
     "daemon.gitApiClient.failedToSetConfig": "Config set করা যায়নি",
     "daemon.gitApiClient.commitNetworkError": "Commit-এ network error",
@@ -2246,7 +2284,10 @@
     "components.floatingVideoPlayerOverlay.stopClose": "থামান ও বন্ধ করুন",
     "components.fullScreenImage.imageViewer": "Image Viewer",
     "components.fullScreenImage.resetZoom": "Zoom reset করুন",
-    "components.toolOutput.lineCount": {"one": "{count} line", "other": "{count} line"},
+    "components.toolOutput.lineCount": {
+      "one": "{count} line",
+      "other": "{count} line"
+    },
     "files.fileProbe.cannotOpenName": "{name} খোলা যাচ্ছে না",
     "ide.fileTreeState.onlyTheFirstEntriescountEntriesAre": "শুধু প্রথম {entriesCount}টি entry দেখানো হচ্ছে",
     "ide.fileTreeState.emptyFolder": "খালি folder",
@@ -2296,7 +2337,10 @@
     "ide.daemonLogs.noLogEntriesYet": "এখনো কোনো log entry নেই",
     "jarvis.events.jarvisIsSetToChatOnly": "Jarvis শুধু chat-এর জন্য set করা আছে (Settings → Jarvis → Floating button ও voice)",
     "jarvis.events.noVoiceAgentIsSetSettings": "কোনো voice agent set করা নেই (Settings → Jarvis → Voice agent)",
-    "jarvis.events.countUpdatesForTheVoiceJarvis": {"one": "voice Jarvis-এর {count}টি update পৌঁছানো যায়নি: {why}।", "other": "voice Jarvis-এর {count}টি update পৌঁছানো যায়নি: {why}।"},
+    "jarvis.events.countUpdatesForTheVoiceJarvis": {
+      "one": "voice Jarvis-এর {count}টি update পৌঁছানো যায়নি: {why}।",
+      "other": "voice Jarvis-এর {count}টি update পৌঁছানো যায়নি: {why}।"
+    },
     "jarvis.tileService.handsFree": "Hands-free",
     "jarvis.tileService.tapToTalk": "কথা বলতে tap করুন",
     "jarvis.tileService.off": "Off",
@@ -2314,8 +2358,14 @@
     "privateSpace.overview.notSetUp": "Set up করা হয়নি",
     "chat.chatTalkBackAnnouncer.compactingTheConversation": "Conversation compact করা হচ্ছে",
     "teams.teamCore.teamsValue": "Teams: {value}",
-    "teams.teamCore.countWorking": {"one": "{count}টি কাজ করছে", "other": "{count}টি কাজ করছে"},
-    "teams.teamCore.countNeedYou": {"one": "{count}টির আপনাকে লাগবে", "other": "{count}টির আপনাকে লাগবে"},
+    "teams.teamCore.countWorking": {
+      "one": "{count}টি কাজ করছে",
+      "other": "{count}টি কাজ করছে"
+    },
+    "teams.teamCore.countNeedYou": {
+      "one": "{count}টির আপনাকে লাগবে",
+      "other": "{count}টির আপনাকে লাগবে"
+    },
     "agent.openCodeAuth.account": "Account",
     "agent.openCodeAuth.theSignInFailed": "Sign-in ব্যর্থ হয়েছে।",
     "agent.openCodeAuth.apiKey": "API key",
@@ -2407,13 +2457,19 @@
     "components.projectPickerBottom.chatWithoutAttachingToADirectory": "কোনো directory না জুড়ে chat করুন",
     "components.projectPickerBottom.useGitRepository": "Git repository ব্যবহার করুন...",
     "components.projectPickerBottom.browseOrOpenOtherFolder": "অন্য folder খুঁজুন বা খুলুন...",
-    "components.projectPickerBottom.availableWorkspaces": {"one": "{count}টি workspace পাওয়া যাচ্ছে", "other": "{count}টি workspace পাওয়া যাচ্ছে"},
+    "components.projectPickerBottom.availableWorkspaces": {
+      "one": "{count}টি workspace পাওয়া যাচ্ছে",
+      "other": "{count}টি workspace পাওয়া যাচ্ছে"
+    },
     "components.queuedMessagesCard.n1QueuedMessage": "1টি queued message",
     "components.queuedMessagesCard.messagescountQueuedMessages": "{messagesCount}টি queued message",
     "components.queuedMessagesCard.sendsWhenTheAgentIsDone": "Agent শেষ হলে পাঠানো হবে",
     "components.queuedMessagesCard.sendNowValue": "এখন পাঠান: {value}",
     "components.queuedMessagesCard.deleteValue": "মুছুন: {value}",
-    "components.queuedMessagesCard.attachmentsCount": {"one": "1টি attachment", "other": "{count}টি attachment"},
+    "components.queuedMessagesCard.attachmentsCount": {
+      "one": "1টি attachment",
+      "other": "{count}টি attachment"
+    },
     "components.speechToTextMode.speechToText": "Speech to Text",
     "components.speechToTextMode.selectSpeechRecognitionMethod": "Speech recognition-এর উপায় বেছে নিন",
     "components.speechToTextMode.autoTranscribe": "Auto Transcribe",
@@ -2444,7 +2500,10 @@
     "netcap.service.status": "{apps} · {count}টি request",
     "netcap.service.allowVpn": "Capture শুরু করতে VPN-কে অনুমতি দিন",
     "netcap.service.vpnDenied": "VPN-কে অনুমতি দেওয়া হয়নি",
-    "components.perfMeter.processes": {"one": "{count}টি process", "other": "{count}টি process"},
+    "components.perfMeter.processes": {
+      "one": "{count}টি process",
+      "other": "{count}টি process"
+    },
     "components.perfMeter.app": "App",
     "components.perfMeter.others": "Bridge ও agents",
     "components.perfMeter.thisApp": "এই app",
@@ -2622,9 +2681,18 @@
     "privateSpace.common.showValue": "দেখান",
     "privateSpace.common.hiddenValue": "লুকানো মান",
     "privateSpace.common.copyField": "{name} copy করুন",
-    "privateSpace.common.copiedClears": {"one": "Copy হয়েছে। {count} second-এ clipboard থেকে মুছে যাবে।", "other": "Copy হয়েছে। {count} second-এ clipboard থেকে মুছে যাবে।"},
-    "privateSpace.common.copiedClearsOldAndroid": {"one": "Copy হয়েছে। {count} second-এ clipboard থেকে মুছে যাবে। এই Android version-এ ততক্ষণ অন্য app clipboard পড়তে পারে।", "other": "Copy হয়েছে। {count} second-এ clipboard থেকে মুছে যাবে। এই Android version-এ ততক্ষণ অন্য app clipboard পড়তে পারে।"},
-    "privateSpace.common.copiedClearsKeyboard": {"one": "Copy হয়েছে। {count} second-এ clipboard থেকে মুছে যাবে। এই Android version-এ আপনার keyboard তার clipboard history-তে এটা রেখে দিতে পারে।", "other": "Copy হয়েছে। {count} second-এ clipboard থেকে মুছে যাবে। এই Android version-এ আপনার keyboard তার clipboard history-তে এটা রেখে দিতে পারে।"},
+    "privateSpace.common.copiedClears": {
+      "one": "Copy হয়েছে। {count} second-এ clipboard থেকে মুছে যাবে।",
+      "other": "Copy হয়েছে। {count} second-এ clipboard থেকে মুছে যাবে।"
+    },
+    "privateSpace.common.copiedClearsOldAndroid": {
+      "one": "Copy হয়েছে। {count} second-এ clipboard থেকে মুছে যাবে। এই Android version-এ ততক্ষণ অন্য app clipboard পড়তে পারে।",
+      "other": "Copy হয়েছে। {count} second-এ clipboard থেকে মুছে যাবে। এই Android version-এ ততক্ষণ অন্য app clipboard পড়তে পারে।"
+    },
+    "privateSpace.common.copiedClearsKeyboard": {
+      "one": "Copy হয়েছে। {count} second-এ clipboard থেকে মুছে যাবে। এই Android version-এ আপনার keyboard তার clipboard history-তে এটা রেখে দিতে পারে।",
+      "other": "Copy হয়েছে। {count} second-এ clipboard থেকে মুছে যাবে। এই Android version-এ আপনার keyboard তার clipboard history-তে এটা রেখে দিতে পারে।"
+    },
     "privateSpace.common.typeToConfirm": "নিশ্চিত করতে {word} লিখুন",
     "teams.teamChatMenu.continueWithAMember": "একজন member নিয়ে এগোন…",
     "teams.teamChatMenu.makeThisChatAMembers": "এই chat একজন member-এর করুন…",
@@ -2673,7 +2741,10 @@
     "components.interactiveUiView.exitFullscreen": "Fullscreen থেকে বেরোন",
     "components.interactiveUiView.buildingTheApp": "App তৈরি হচ্ছে…",
     "components.interactiveUiView.runNow": "এখন চালান",
-    "components.interactiveUiView.countFiles": {"one": "{count} file", "other": "{count} file"},
+    "components.interactiveUiView.countFiles": {
+      "one": "{count} file",
+      "other": "{count} file"
+    },
     "files.fileExplorerApi.theIdeBridgeIsOutdatedRestart": "IDE bridge পুরোনো হয়ে গেছে। এটা ব্যবহার করতে সেটা আবার চালু করুন (বা server-এ update করুন)।",
     "files.fileExplorerApi.theIdeBridgeRefusedTheRequest": "IDE bridge অনুরোধটা ফিরিয়ে দিয়েছে (security token)।",
     "files.fileExplorerApi.failed": "ব্যর্থ হয়েছে",
@@ -2869,7 +2940,10 @@
     "settings.search.removeQuery": "{query} সরান",
     "settings.search.clearSearch": "Search মুছুন",
     "settings.search.closeSearch": "Search বন্ধ করুন",
-    "settings.search.countResults": {"one": "{count}টি result", "other": "{count}টি result"},
+    "settings.search.countResults": {
+      "one": "{count}টি result",
+      "other": "{count}টি result"
+    },
     "settings.search.clearRecentSearches": "সাম্প্রতিক search মুছুন",
     "agent.agyCloud.cloudProject": "Cloud project",
     "agent.agyCloud.cloudAgentsStartAboutAMinute": "Antigravity server চালুর প্রায় এক মিনিট পর cloud agent চালু হয়। একটু পরে আবার চেষ্টা করুন।",
@@ -2930,7 +3004,10 @@
     "agents.agentQuestion.submit": "জমা দিন",
     "agents.agentQuestion.labelHasValue": "{label}-এ {value} আছে",
     "agents.agentQuestion.aQuestion": "একটা প্রশ্ন",
-    "agents.agentQuestion.questionsCount": {"one": "1টা প্রশ্ন", "other": "{count}টা প্রশ্ন"},
+    "agents.agentQuestion.questionsCount": {
+      "one": "1টা প্রশ্ন",
+      "other": "{count}টা প্রশ্ন"
+    },
     "agents.agentQuestion.pageProgress": "{total}-এর মধ্যে {page}",
     "claude.uiKit.inMinsM": "{mins} মিনিটে",
     "claude.uiKit.inValueHValue2M": "{value} ঘণ্টা {value2} মিনিটে",
@@ -2982,8 +3059,14 @@
     "components.pageOverview.noNotes": "কোনো note নেই",
     "components.pageOverview.nothingRunning": "কিছু চলছে না",
     "components.pageOverview.newChat": "নতুন chat",
-    "components.pageOverview.countSessions": {"one": "{count}টা session", "other": "{count}টা session"},
-    "components.pageOverview.countTabs": {"one": "{count}টা tab", "other": "{count}টা tab"},
+    "components.pageOverview.countSessions": {
+      "one": "{count}টা session",
+      "other": "{count}টা session"
+    },
+    "components.pageOverview.countTabs": {
+      "one": "{count}টা tab",
+      "other": "{count}টা tab"
+    },
     "components.readAloud.readAloud": "জোরে পড়ুন",
     "components.readAloud.resume": "আবার শুরু করুন",
     "components.readAloud.playbackSpeed": "চলার গতি",
@@ -3100,7 +3183,10 @@
     "jarvis.overlay.reply": "উত্তর",
     "jarvis.overlay.openPanel": "Jarvis panel খুলুন",
     "jarvis.overlay.needsYourAttention": "আপনার মনোযোগ দরকার",
-    "jarvis.overlay.tasksRunning": {"one": "1টা কাজ চলছে", "other": "{count}টা কাজ চলছে"},
+    "jarvis.overlay.tasksRunning": {
+      "one": "1টা কাজ চলছে",
+      "other": "{count}টা কাজ চলছে"
+    },
     "components.codeBlock.openLink": "Link খুলবেন?",
     "files.filePickerSettings.showHiddenFolders": "লুকানো folder দেখান",
     "files.filePickerSettings.sshClaudeBashrcAndOtherDot": "~/.ssh, ~/.claude, ~/.bashrc আর অন্য dot file। এগুলোতে key আর login থাকে, আর আপনি folder দিলে একটা app আপনার shell-এর start file বদলে দিতে পারে: দরকার না হলে বন্ধ রাখুন।",
@@ -3199,8 +3285,14 @@
     "jarvis.service.handsFreeIsOn": "Hands-free চালু",
     "jarvis.service.jarvisIsListening": "Jarvis শুনছে",
     "jarvis.service.shownWhileJarvisListensForYour": "Jarvis আপনার কণ্ঠ শোনার সময় দেখায়",
-    "jarvis.service.countTasksNeedYou": {"one": " · {count}টা কাজে আপনাকে দরকার", "other": " · {count}টা কাজে আপনাকে দরকার"},
-    "jarvis.service.countTasksRunning": {"one": " · {count}টা কাজ চলছে", "other": " · {count}টা কাজ চলছে"},
+    "jarvis.service.countTasksNeedYou": {
+      "one": " · {count}টা কাজে আপনাকে দরকার",
+      "other": " · {count}টা কাজে আপনাকে দরকার"
+    },
+    "jarvis.service.countTasksRunning": {
+      "one": " · {count}টা কাজ চলছে",
+      "other": " · {count}টা কাজ চলছে"
+    },
     "jarvis.service.sayPhrase": "“{phrase}” বলুন",
     "jarvis.service.jarvisHandsFree": "Jarvis hands-free",
     "miniapps.activity.miniApps": "Mini Apps",
@@ -3338,11 +3430,23 @@
     "teams.teamNotifier.valueNeedYou": "{value}-এর আপনাকে দরকার",
     "teams.teamNotifier.whileYouWereAway": "আপনি দূরে থাকার সময়",
     "teams.teamNotifier.aMembersWorkWaitsForYour": "একজন member-এর কাজ আপনার অনুমোদন বা উত্তরের অপেক্ষায় আছে",
-    "teams.teamNotifier.countUpdates": {"one": "{count}টা update", "other": "{count}টা update"},
+    "teams.teamNotifier.countUpdates": {
+      "one": "{count}টা update",
+      "other": "{count}টা update"
+    },
     "teams.teamNotifier.teamsThisMorning": "আজ সকালে Teams",
-    "teams.teamNotifier.countTasksDone": {"one": "{count}টা কাজ শেষ", "other": "{count}টা কাজ শেষ"},
-    "teams.teamNotifier.countTasksFailed": {"one": "{count}টা কাজ ব্যর্থ", "other": "{count}টা কাজ ব্যর্থ"},
-    "teams.teamNotifier.countUnreadMessages": {"one": "{count}টা অপঠিত message", "other": "{count}টা অপঠিত message"},
+    "teams.teamNotifier.countTasksDone": {
+      "one": "{count}টা কাজ শেষ",
+      "other": "{count}টা কাজ শেষ"
+    },
+    "teams.teamNotifier.countTasksFailed": {
+      "one": "{count}টা কাজ ব্যর্থ",
+      "other": "{count}টা কাজ ব্যর্থ"
+    },
+    "teams.teamNotifier.countUnreadMessages": {
+      "one": "{count}টা অপঠিত message",
+      "other": "{count}টা অপঠিত message"
+    },
     "teams.teamNotifier.morningSummaryAndRoutineResultsYou": "সকালের সারাংশ আর routine result যা আপনি শুনতে চেয়েছেন",
     "components.terminalSessionsDrawer.terminalSettings": "Terminal settings",
     "components.terminalSessionsDrawer.switchToThisSession": "এই session-এ যান",
@@ -3416,7 +3520,10 @@
     "components.gitClone.noRepositories": "কোনো repository নেই।",
     "components.gitClone.noRepositoryMatchesQ": "\"{q}\"-এর সাথে কোনো repository মেলে না।",
     "settings.languageTexts.progress": "{total}টি text-এর মধ্যে {translated}টি অনুবাদ হয়েছে",
-    "settings.languageTexts.englishAbout": {"one": "{count}টি text: প্রতিটি ভাষা যেখান থেকে অনুবাদ করে", "other": "{count}টি text: প্রতিটি ভাষা যেখান থেকে অনুবাদ করে"},
+    "settings.languageTexts.englishAbout": {
+      "one": "{count}টি text: প্রতিটি ভাষা যেখান থেকে অনুবাদ করে",
+      "other": "{count}টি text: প্রতিটি ভাষা যেখান থেকে অনুবাদ করে"
+    },
     "settings.languageTexts.builtInReadOnly": "{name} built-in। Text বদলাতে duplicate করুন।",
     "settings.languageTexts.communityReadOnly": "{name} একটি download করা ভাষা, তাই update এটাকে বদলে দেয়। Text বদলাতে duplicate করুন: আপনার copy আপনারই থাকবে।",
     "settings.languageTexts.duplicateToEdit": "Duplicate করুন",
@@ -3427,7 +3534,10 @@
     "settings.languageTexts.filterTranslated": "অনুবাদ হয়েছে",
     "settings.languageTexts.filterAll": "সব",
     "settings.languageTexts.allParts": "সব অংশ",
-    "settings.languageTexts.shown": {"one": "{count}টি text", "other": "{count}টি text"},
+    "settings.languageTexts.shown": {
+      "one": "{count}টি text",
+      "other": "{count}টি text"
+    },
     "settings.languageTexts.nothingHere": "এখানে কিছু নেই",
     "settings.languageTexts.englishChanged": "English বদলেছে",
     "settings.languageTexts.notTranslated": "অনুবাদ হয়নি: English দেখাবে",
@@ -3612,9 +3722,18 @@
     "components.chatTelemetry.usingDefaultSystemInstruction": "Default system নির্দেশনা ব্যবহার হচ্ছে",
     "components.chatTelemetry.aggregatedUsageTelemetryForValue": "\"{value}\"-এর মোট ব্যবহারের telemetry:",
     "components.chatTelemetry.none": "কিছুই না",
-    "components.chatTelemetry.countTurns": {"one": "{count} পালা", "other": "{count} পালা"},
-    "components.chatTelemetry.countResponses": {"one": "{count} উত্তর", "other": "{count} উত্তর"},
-    "components.chatTelemetry.countTools": {"one": "{count} tool", "other": "{count} tool"},
+    "components.chatTelemetry.countTurns": {
+      "one": "{count} পালা",
+      "other": "{count} পালা"
+    },
+    "components.chatTelemetry.countResponses": {
+      "one": "{count} উত্তর",
+      "other": "{count} উত্তর"
+    },
+    "components.chatTelemetry.countTools": {
+      "one": "{count} tool",
+      "other": "{count} tool"
+    },
     "components.chatTelemetry.currentChat": "চলতি Chat",
     "settings.agentHistory.couldNotReachTheBridge": "Bridge-এ পৌঁছানো যায়নি।",
     "settings.agentHistory.chatsSavedForTheAgentsTo": "Agent-রা খুঁজে দেখতে পারবে বলে save করা chat: আপনার message আর উত্তরগুলো, কোনো tool output নয়। একটা খুলে পড়ুন বা edit করুন, অথবা সরিয়ে দিন। সরানো chat আবার save হয় না (নতুন chat হয়)। Edit করলে আপনার text থাকে, আর chat-এর নতুন message শেষে যোগ হয়।",
@@ -3634,8 +3753,14 @@
     "settings.agentHistory.removeThisSavedChat": "এই save করা chat-টা সরাবেন?",
     "settings.agentHistory.theAgentsCanNoLongerLook": "Agent-রা আর এটা খুঁজে দেখতে পারবে না, আর এই chat আবার save হবে না। Chat-টা নিজে থেকে যাবে।",
     "settings.agentHistory.couldNotRemoveTheChat": "Chat-টা সরানো যায়নি।",
-    "settings.agentHistory.savedChats": {"one": "{count}টা save করা chat", "other": "{count}টা save করা chat"},
-    "settings.agentHistory.shownOfSavedChats": {"one": "{count}টা save করা chat-এর {shownCount}টা", "other": "{count}টা save করা chat-এর {shownCount}টা"},
+    "settings.agentHistory.savedChats": {
+      "one": "{count}টা save করা chat",
+      "other": "{count}টা save করা chat"
+    },
+    "settings.agentHistory.shownOfSavedChats": {
+      "one": "{count}টা save করা chat-এর {shownCount}টা",
+      "other": "{count}টা save করা chat-এর {shownCount}টা"
+    },
     "settings.agentHistory.noSavedChatMatchesQ": "কোনো save করা chat \"{q}\"-এর সাথে মেলে না।",
     "settings.agentHistory.theyAreNotSavedAgainNew": "এগুলো আবার save হয় না; নতুন chat হয়। Chat-গুলো নিজে থেকে যায়।",
     "privateSpace.field.username": "Username বা email",
@@ -3694,8 +3819,14 @@
     "privateSpace.quick.fingerprintOn": "Fingerprint unlock চালু আছে।",
     "privateSpace.quick.fingerprintFailed": "Fingerprint unlock চালু করা যায়নি। {error}",
     "privateSpace.quick.pin": "Quick PIN",
-    "privateSpace.quick.pinOffHint": {"one": "IDM-এর নিজের keypad-এ 6 বা তার বেশি অঙ্ক। {count} বার ভুল চেষ্টার পর security chip এর key মুছে দেয়, যেকোনো app বা tool-এর জন্য।", "other": "IDM-এর নিজের keypad-এ 6 বা তার বেশি অঙ্ক। {count} বার ভুল চেষ্টার পর security chip এর key মুছে দেয়, যেকোনো app বা tool-এর জন্য।"},
-    "privateSpace.quick.pinOnHint": {"one": "চালু আছে। Security chip {count} বার ভুল চেষ্টা করতে দেয়, তারপর শুধু master password-ই এটা খুলতে পারে।", "other": "চালু আছে। Security chip {count} বার ভুল চেষ্টা করতে দেয়, তারপর শুধু master password-ই এটা খুলতে পারে।"},
+    "privateSpace.quick.pinOffHint": {
+      "one": "IDM-এর নিজের keypad-এ 6 বা তার বেশি অঙ্ক। {count} বার ভুল চেষ্টার পর security chip এর key মুছে দেয়, যেকোনো app বা tool-এর জন্য।",
+      "other": "IDM-এর নিজের keypad-এ 6 বা তার বেশি অঙ্ক। {count} বার ভুল চেষ্টার পর security chip এর key মুছে দেয়, যেকোনো app বা tool-এর জন্য।"
+    },
+    "privateSpace.quick.pinOnHint": {
+      "one": "চালু আছে। Security chip {count} বার ভুল চেষ্টা করতে দেয়, তারপর শুধু master password-ই এটা খুলতে পারে।",
+      "other": "চালু আছে। Security chip {count} বার ভুল চেষ্টা করতে দেয়, তারপর শুধু master password-ই এটা খুলতে পারে।"
+    },
     "privateSpace.quick.pinOldAndroid": "Android 12 বা তার নতুন লাগবে (security chip-কে চেষ্টার সংখ্যা সীমিত রাখতে হবে)।",
     "privateSpace.quick.changePin": "PIN বদলান",
     "privateSpace.quick.choosePin": "একটা PIN বেছে নিন",
@@ -3841,7 +3972,10 @@
     "privateSpace.setup.passwordIntro": "এই password আপনার Private Space আর এর backup-এর সবকিছু রক্ষা করে। লম্বা আর শক্তিশালী করুন। পরে fingerprint বা ছোট PIN দিয়ে unlock করতে পারবেন, কিন্তু backup-এর জন্য সবসময় এই password লাগে।",
     "privateSpace.setup.masterPassword": "Master password",
     "privateSpace.setup.confirmPassword": "আবার type করুন",
-    "privateSpace.setup.ruleLength": {"one": "কমপক্ষে {count}টা character", "other": "কমপক্ষে {count}টা character"},
+    "privateSpace.setup.ruleLength": {
+      "one": "কমপক্ষে {count}টা character",
+      "other": "কমপক্ষে {count}টা character"
+    },
     "privateSpace.setup.ruleStrong": "শক্তিশালী বা খুব শক্তিশালী",
     "privateSpace.setup.ruleMatch": "দুটো মিলেছে",
     "privateSpace.setup.ruleMet": "হয়ে গেছে",
@@ -4045,7 +4179,10 @@
     "privateSpace.backup.usePasswordInstead": "এর বদলে master password ব্যবহার করুন",
     "privateSpace.backup.wrongPassword": "এই backup-এর জন্য ভুল password।",
     "privateSpace.backup.openedTitle": "Backup খোলা হয়েছে",
-    "privateSpace.backup.openedCount": {"one": "এই backup-এ {count}টি item আছে।", "other": "এই backup-এ {count}টি item আছে।"},
+    "privateSpace.backup.openedCount": {
+      "one": "এই backup-এ {count}টি item আছে।",
+      "other": "এই backup-এ {count}টি item আছে।"
+    },
     "privateSpace.backup.fromThisSpace": "এটা এই Private Space থেকে তৈরি।",
     "privateSpace.backup.fromOtherSpace": "এটা অন্য Private Space থেকে তৈরি (অন্য ফোন বা পুরোনো একটা)।",
     "privateSpace.backup.merge": "আমার space-এ merge করুন",
@@ -4158,15 +4295,33 @@
     "privateSpace.lock.fingerprintFailed": "Fingerprint দিয়ে unlock হয়নি। আপনার PIN বা master password ব্যবহার করুন।",
     "privateSpace.lock.wrongPassword": "ভুল master password।",
     "privateSpace.lock.wrongRecovery": "এই recovery key দিয়ে এটি খুলছে না।",
-    "privateSpace.lock.wrongPin": {"one": "ভুল PIN। {count}টি চেষ্টা বাকি।", "other": "ভুল PIN। {count}টি চেষ্টা বাকি।"},
-    "privateSpace.lock.triesLeft": {"one": "PIN বন্ধ হওয়ার আগে {count}টি চেষ্টা বাকি", "other": "PIN বন্ধ হওয়ার আগে {count}টি চেষ্টা বাকি"},
-    "privateSpace.lock.pinDigitsEntered": {"one": "{count}টি অঙ্ক দেওয়া হয়েছে", "other": "{count}টি অঙ্ক দেওয়া হয়েছে"},
+    "privateSpace.lock.wrongPin": {
+      "one": "ভুল PIN। {count}টি চেষ্টা বাকি।",
+      "other": "ভুল PIN। {count}টি চেষ্টা বাকি।"
+    },
+    "privateSpace.lock.triesLeft": {
+      "one": "PIN বন্ধ হওয়ার আগে {count}টি চেষ্টা বাকি",
+      "other": "PIN বন্ধ হওয়ার আগে {count}টি চেষ্টা বাকি"
+    },
+    "privateSpace.lock.pinDigitsEntered": {
+      "one": "{count}টি অঙ্ক দেওয়া হয়েছে",
+      "other": "{count}টি অঙ্ক দেওয়া হয়েছে"
+    },
     "privateSpace.lock.deleteDigit": "অঙ্ক মুছুন",
     "privateSpace.lock.noticeFingerprintChanged": "এই ফোনের fingerprint বদলেছে, তাই fingerprint unlock বন্ধ করা হয়েছে। Master password দিয়ে unlock করুন, তারপর settings-এ আবার চালু করুন।",
-    "privateSpace.lock.noticePinLockedOut": {"one": "{count} বার ভুল PIN: PIN বন্ধ করা হয়েছে ও security chip থেকে এর key মুছে ফেলা হয়েছে। Master password দিয়ে unlock করে settings-এ নতুন PIN বসান।", "other": "{count} বার ভুল PIN: PIN বন্ধ করা হয়েছে ও security chip থেকে এর key মুছে ফেলা হয়েছে। Master password দিয়ে unlock করে settings-এ নতুন PIN বসান।"},
+    "privateSpace.lock.noticePinLockedOut": {
+      "one": "{count} বার ভুল PIN: PIN বন্ধ করা হয়েছে ও security chip থেকে এর key মুছে ফেলা হয়েছে। Master password দিয়ে unlock করে settings-এ নতুন PIN বসান।",
+      "other": "{count} বার ভুল PIN: PIN বন্ধ করা হয়েছে ও security chip থেকে এর key মুছে ফেলা হয়েছে। Master password দিয়ে unlock করে settings-এ নতুন PIN বসান।"
+    },
     "privateSpace.lock.noticeTampered": "Fingerprint ও PIN unlock বন্ধ করা হয়েছে: security chip-এ Private Space-এর একটি key IDM-এর বাইরে বদলানো হয়েছে। Master password দিয়ে unlock করুন। আপনি এটি না করে থাকলে, এই ফোনের কোনো app বা AI agent Private Space-এ হাত দিচ্ছে: settings-এ নতুন recovery key বানান, আর আপনার agent-রা কী চালাতে পারে তা যাচাই করুন।",
-    "privateSpace.lock.noticePinOutside": {"one": "শেষ PIN unlock-এর পর থেকে IDM-এর PIN pad-এর বাইরে {count}টি PIN চেষ্টা করা হয়েছে। এটি আপনি না হলে, এই ফোনের কোনো app বা AI agent আপনার PIN আন্দাজ করছে: PIN বদলান ও settings-এ নতুন recovery key বানান।", "other": "শেষ PIN unlock-এর পর থেকে IDM-এর PIN pad-এর বাইরে {count}টি PIN চেষ্টা করা হয়েছে। এটি আপনি না হলে, এই ফোনের কোনো app বা AI agent আপনার PIN আন্দাজ করছে: PIN বদলান ও settings-এ নতুন recovery key বানান।"},
-    "privateSpace.lock.masterDue": {"one": "ভুলে না যাওয়ার জন্য প্রতিদিন আপনার master password চাওয়া হয়। এটি দিলে fingerprint ও PIN আবার কাজ করবে।", "other": "ভুলে না যাওয়ার জন্য প্রতি {count} দিনে আপনার master password চাওয়া হয়। এটি দিলে fingerprint ও PIN আবার কাজ করবে।"},
+    "privateSpace.lock.noticePinOutside": {
+      "one": "শেষ PIN unlock-এর পর থেকে IDM-এর PIN pad-এর বাইরে {count}টি PIN চেষ্টা করা হয়েছে। এটি আপনি না হলে, এই ফোনের কোনো app বা AI agent আপনার PIN আন্দাজ করছে: PIN বদলান ও settings-এ নতুন recovery key বানান।",
+      "other": "শেষ PIN unlock-এর পর থেকে IDM-এর PIN pad-এর বাইরে {count}টি PIN চেষ্টা করা হয়েছে। এটি আপনি না হলে, এই ফোনের কোনো app বা AI agent আপনার PIN আন্দাজ করছে: PIN বদলান ও settings-এ নতুন recovery key বানান।"
+    },
+    "privateSpace.lock.masterDue": {
+      "one": "ভুলে না যাওয়ার জন্য প্রতিদিন আপনার master password চাওয়া হয়। এটি দিলে fingerprint ও PIN আবার কাজ করবে।",
+      "other": "ভুলে না যাওয়ার জন্য প্রতি {count} দিনে আপনার master password চাওয়া হয়। এটি দিলে fingerprint ও PIN আবার কাজ করবে।"
+    },
     "privateSpace.lock.eraseTitle": "Private Space মুছবেন?",
     "privateSpace.lock.eraseText": "আপনার Private Space-এর সবকিছু চিরতরে মুছে যাবে। শুধু master password ও recovery key দুটোই হারালেই এটি করুন। আপনার সংরক্ষিত backup-এ হাত দেওয়া হবে না।",
     "privateSpace.lock.eraseWord": "DELETE",
@@ -4192,7 +4347,10 @@
     "privateSpace.item.inTrashNote": "এই item-টি trash-এ আছে।",
     "privateSpace.item.created": "তৈরি {date}",
     "privateSpace.item.updated": "বদলানো হয়েছে {date}",
-    "privateSpace.item.history": {"one": "পুরোনো মান ({count})", "other": "পুরোনো মান ({count})"},
+    "privateSpace.item.history": {
+      "one": "পুরোনো মান ({count})",
+      "other": "পুরোনো মান ({count})"
+    },
     "privateSpace.item.historyEntry": "{field} · {date} পর্যন্ত ব্যবহৃত",
     "privateSpace.item.totpHint": "Site-এর 2FA setup থেকে setup key বা otpauth:// link paste করুন",
     "privateSpace.item.totpInvalid": "এটি বৈধ 2FA setup key নয়।",
@@ -4220,7 +4378,10 @@
     "teams.planUi.name": "নাম",
     "teams.planUi.theFileSuggestedAgentWhichIs": "File-টি {agent} সুপারিশ করেছিল, যা এখানে নেই।",
     "teams.planUi.bringTheirMemoryAndLessonsToo": "তাদের memory ও lesson-ও আনুন",
-    "teams.planUi.countRoutinesComePausedTurnThem": {"one": "{count}টি routine paused অবস্থায় আসে: Routines page-এ চালু করুন।", "other": "{count}টি routine paused অবস্থায় আসে: Routines page-এ চালু করুন।"},
+    "teams.planUi.countRoutinesComePausedTurnThem": {
+      "one": "{count}টি routine paused অবস্থায় আসে: Routines page-এ চালু করুন।",
+      "other": "{count}টি routine paused অবস্থায় আসে: Routines page-এ চালু করুন।"
+    },
     "teams.planUi.create": "তৈরি করুন",
     "teams.planUi.exportName": "{name} export করুন",
     "teams.planUi.includeMemoryAndLessons": "Memory ও lesson অন্তর্ভুক্ত করুন",
@@ -4604,7 +4765,10 @@
     "pets.store.title": "Pet Store",
     "pets.store.subtitle": "আরো pet, community-র তৈরি",
     "pets.store.bannerSub": "আরো pet, community-র তৈরি। একটি নিন, এটি আপনার, offline-ও।",
-    "pets.store.bannerUpdates": {"one": "{count}টি pet-এর update আছে", "other": "{count}টি pet-এর update আছে"},
+    "pets.store.bannerUpdates": {
+      "one": "{count}টি pet-এর update আছে",
+      "other": "{count}টি pet-এর update আছে"
+    },
     "pets.store.open": "খুলুন",
     "pets.store.intro": "GitHub-এ প্রকাশিত pet। খেলতে একটি নিন; এটি আপনার ফোনে থাকে।",
     "pets.store.refresh": "Refresh করুন",
@@ -4693,7 +4857,10 @@
     "teams.needsUi.keep": "রাখুন",
     "teams.needsUi.dontKeep": "রাখবেন না",
     "teams.needsUi.nameSuggestsARoutine": "{name} একটি routine-এর পরামর্শ দিচ্ছে",
-    "teams.needsUi.countThingsWaitFromBeforeAntigem": {"one": "IDM বন্ধ হওয়ার আগের {count}টি জিনিস অপেক্ষা করছে", "other": "IDM বন্ধ হওয়ার আগের {count}টি জিনিস অপেক্ষা করছে"},
+    "teams.needsUi.countThingsWaitFromBeforeAntigem": {
+      "one": "IDM বন্ধ হওয়ার আগের {count}টি জিনিস অপেক্ষা করছে",
+      "other": "IDM বন্ধ হওয়ার আগের {count}টি জিনিস অপেক্ষা করছে"
+    },
     "teams.needsUi.nothingRunsByItselfAfterAntigem": "IDM restart-এর পর কিছুই নিজে নিজে চলে না। Continue দিলে শেষ হবে; Drop দিলে বাতিল হবে।",
     "teams.needsUi.continueText": "Continue",
     "teams.needsUi.drop": "Drop",
@@ -4763,8 +4930,14 @@
     "components.networkInspector.errorMessage": "Error Message",
     "components.networkInspector.noRequestHeadersRecorded": "কোনো request header record হয়নি।",
     "components.networkInspector.noResponseHeadersRecorded": "কোনো response header record হয়নি।",
-    "components.networkInspector.callsRecorded": {"one": "{count}টি call record হয়েছে", "other": "{count}টি call record হয়েছে"},
-    "components.networkInspector.activeStreams": {"one": "{count}টি active stream", "other": "{count}টি active stream"},
+    "components.networkInspector.callsRecorded": {
+      "one": "{count}টি call record হয়েছে",
+      "other": "{count}টি call record হয়েছে"
+    },
+    "components.networkInspector.activeStreams": {
+      "one": "{count}টি active stream",
+      "other": "{count}টি active stream"
+    },
     "components.networkInspector.all": "সব",
     "components.networkInspector.connected": "Connected",
     "components.chatInputBar.serverIsOfflineStartTheServer": "Server offline আছে। Message পাঠাতে server চালু করুন।",
@@ -4820,7 +4993,10 @@
     "chat.trajectoryEngine.scheduleTimer": "Timer Schedule করুন",
     "chat.trajectoryEngine.timerExpired": "Timer শেষ হয়েছে",
     "chat.trajectoryEngine.taskCompleted": "Task সম্পন্ন হয়েছে",
-    "chat.trajectoryEngine.countStepsSummarized": {"one": "{count} step summarized", "other": "{count} steps summarized"},
+    "chat.trajectoryEngine.countStepsSummarized": {
+      "one": "{count} step summarized",
+      "other": "{count} steps summarized"
+    },
     "chat.trajectoryEngine.fallbackSummaryTheModelsSummaryFailed": "fallback summary (model-এর নিজেরটা fail করেছে)",
     "chat.trajectoryEngine.invalidToolCall": "(Hub এই call চালাতে পারেনি: অজানা tool বা ভুল argument)",
     "chat.trajectoryEngine.invalidArguments": "Hub এই call-এর argument পড়তে পারেনি:\n{args}",
@@ -4905,8 +5081,14 @@
     "settings.webViewExtensions.customAntigemPluginMcp": "Custom IDM Plugin MCP",
     "settings.webViewExtensions.enableOrInstallAPluginIn": "আগে Settings → Custom IDM Plugins-এ plugin enable বা install করুন।",
     "settings.webViewExtensions.nameLabelToolcountMcpToolsValue": "{name} · {label} · {toolCount} MCP tools{value}",
-    "settings.webViewExtensions.skillsCount": {"one": " · {count} skill", "other": " · {count} skills"},
-    "settings.webViewExtensions.nameTools": {"one": "{name} · {count} tool", "other": "{name} · {count} tools"},
+    "settings.webViewExtensions.skillsCount": {
+      "one": " · {count} skill",
+      "other": " · {count} skills"
+    },
+    "settings.webViewExtensions.nameTools": {
+      "one": "{name} · {count} tool",
+      "other": "{name} · {count} tools"
+    },
     "settings.webViewExtensions.fromRepoValue": "{repo} থেকে{value}",
     "settings.webViewExtensions.addAnEnabledPluginToYour": "MCP settings → Custom IDM Plugin MCP-তে enabled plugin আপনার model-এ যোগ করুন; এর skill get_skills / get_skill tool হিসেবে সাথে আসে। Chat-এ /plu: লিখে model-কে plugin বা এর কোনো skill-এর দিকে নির্দেশ করুন। Update বা reload করলে plugin-এর worker restart হয়; MCP connection ও stored data থাকে।",
     "settings.webViewExtensions.notApprovedNewInThisFolder": "Approve করা নয় (এই folder-এ নতুন, বা file change হয়েছে): চালু করে approve না করা পর্যন্ত বন্ধ থাকে",
@@ -5167,7 +5349,10 @@
     "components.markdown.columnValue": "Column {value}",
     "components.markdown.error": "Error",
     "components.markdown.executionNotice": "Execution Notice",
-    "components.markdown.moreCharsHidden": {"one": "… আরো {count} character দেখানো হয়নি (Copy-তে পুরো text আছে)", "other": "… আরো {count} character দেখানো হয়নি (Copy-তে পুরো text আছে)"},
+    "components.markdown.moreCharsHidden": {
+      "one": "… আরো {count} character দেখানো হয়নি (Copy-তে পুরো text আছে)",
+      "other": "… আরো {count} character দেখানো হয়নি (Copy-তে পুরো text আছে)"
+    },
     "settings.switcherOverviewSettings.pageOverview": "Page Overview",
     "settings.switcherOverviewSettings.openItWith": "যা দিয়ে খুলবেন",
     "settings.switcherOverviewSettings.theSwitcherPill": "Switcher pill",
@@ -5485,9 +5670,18 @@
     "settings.pluginDetails.websites": "যে website-গুলোতে কাজ করতে পারে",
     "settings.pluginDetails.allWebsites": "সব website",
     "settings.pluginDetails.runsOnPages": "এই page-গুলোতে নিজের code চালায়",
-    "settings.pluginDetails.tools": {"one": "agent-দের জন্য {count} tool", "other": "agent-দের জন্য {count} tool"},
-    "settings.pluginDetails.skills": {"one": "{count} skill", "other": "{count} skill"},
-    "settings.pluginDetails.filesCount": {"one": "{count} file", "other": "{count} file"},
+    "settings.pluginDetails.tools": {
+      "one": "agent-দের জন্য {count} tool",
+      "other": "agent-দের জন্য {count} tool"
+    },
+    "settings.pluginDetails.skills": {
+      "one": "{count} skill",
+      "other": "{count} skill"
+    },
+    "settings.pluginDetails.filesCount": {
+      "one": "{count} file",
+      "other": "{count} file"
+    },
     "settings.pluginDetails.unknownPermission": "একটা permission, IDM যার বর্ণনা দেয় না।",
     "settings.pluginDetails.permFilesTitle": "আপনার file ও ফোনের কাজ",
     "settings.pluginDetails.permFilesText": "আপনার home folder ও /sdcard-এর file পড়া, বদলানো ও মোছা, file download করা, আর যেসব browser tab-এ ঢুকতে পারে সেখানে tap বা type করা।",
@@ -5584,7 +5778,10 @@
     "teams.member.yourCorrectionsAndReviewsReachName": "আপনার 👍 / 👎, সংশোধন ও review পরের turn-এ {name}-এর কাছে যাবে, স্থায়ী শিক্ষা save করার তাগাদাসহ।",
     "teams.member.askMeBeforeKeepingALesson": "শিক্ষা রাখার আগে আমাকে জিজ্ঞেস করুন",
     "teams.member.newLessonsWaitInNeedsYou": "নতুন শিক্ষা Needs you-তে অপেক্ষা করবে, আপনি রাখা পর্যন্ত।",
-    "teams.member.countFeedbackItemsWaitForThe": {"one": "{count} feedback item পরের turn-এর জন্য অপেক্ষা করছে", "other": "{count} feedback item পরের turn-এর জন্য অপেক্ষা করছে"},
+    "teams.member.countFeedbackItemsWaitForThe": {
+      "one": "{count} feedback item পরের turn-এর জন্য অপেক্ষা করছে",
+      "other": "{count} feedback item পরের turn-এর জন্য অপেক্ষা করছে"
+    },
     "teams.member.lessons": "শিক্ষা",
     "teams.member.history": "History",
     "teams.member.noChangesYet": "এখনো কোনো বদল নেই।",
@@ -5636,8 +5833,14 @@
     "jarvis.commandCenter.buildADarkModeToggleIn": "আমার active project-এর settings screen-এ dark-mode toggle বানাও, reviewer team দিয়ে যাচাই করাও আর test চালাও। কাজ না করা পর্যন্ত থেমো না।",
     "jarvis.commandCenter.createTwoTeamsBuildersClaudeTo": "দুটো team বানাও: builder (Claude) implement করবে আর reviewer (Antigravity) review ও test করবে। তারপর এই project-এর সব fail করা test ঠিক করো।",
     "jarvis.commandCenter.investigateWhyTheAppIsSlow": "App শুরু হতে slow কেন খুঁজুন, তিনটা সবচেয়ে আশাব্যঞ্জক fix সমান্তরালে চেষ্টা করুন আর কোনটা জিতল বলুন।",
-    "jarvis.commandCenter.tasksWorking": {"one": "{count} task কাজ করছে · খবর নিজে নিজে আসে", "other": "{count} task কাজ করছে · খবর নিজে নিজে আসে"},
-    "jarvis.commandCenter.finishedTasks": {"one": "{count} শেষ task", "other": "{count} শেষ task"},
+    "jarvis.commandCenter.tasksWorking": {
+      "one": "{count} task কাজ করছে · খবর নিজে নিজে আসে",
+      "other": "{count} task কাজ করছে · খবর নিজে নিজে আসে"
+    },
+    "jarvis.commandCenter.finishedTasks": {
+      "one": "{count} শেষ task",
+      "other": "{count} শেষ task"
+    },
     "jarvis.commandCenter.noMissionYetAskForSomething": "এখনো mission নেই। বড় কিছু চান (\"settings screen বানাও, test করো আর কাজ না করা পর্যন্ত থেমো না\"): Jarvis এখানে plan লেখে আর তা ধরে কাজ করে।",
     "jarvis.commandCenter.stepInProgress": "চলছে",
     "jarvis.commandCenter.stepBlocked": "আটকে আছে",
@@ -5648,16 +5851,28 @@
     "privateSpace.settings.unlockSection": "Unlock",
     "privateSpace.settings.masterEvery": "Master password চাইবে প্রতি",
     "privateSpace.settings.masterEveryHint": "আপনি type না করা পর্যন্ত fingerprint ও PIN থেমে থাকবে, যাতে ভুলে না যান।",
-    "privateSpace.settings.days": {"one": "{count} দিন", "other": "{count} দিন"},
+    "privateSpace.settings.days": {
+      "one": "{count} দিন",
+      "other": "{count} দিন"
+    },
     "privateSpace.settings.lockSection": "Lock করা",
     "privateSpace.settings.autoLock": "ছাড়ার পর lock করুন",
     "privateSpace.settings.autoLockHint": "এই page বা app ছাড়ার কতক্ষণ পর lock হবে। Screen বন্ধ হলেও lock হয়।",
     "privateSpace.settings.clipboard": "Copy করা item মুছুন পরে",
     "privateSpace.settings.clipboardHint": "Copy করা password বা key এই সময়ের পর clipboard থেকে মুছে যায়।",
     "privateSpace.settings.immediately": "সঙ্গে সঙ্গে",
-    "privateSpace.settings.seconds": {"one": "{count} s", "other": "{count} s"},
-    "privateSpace.settings.minutes": {"one": "{count} min", "other": "{count} min"},
-    "privateSpace.settings.hours": {"one": "{count} ঘণ্টা", "other": "{count} ঘণ্টা"},
+    "privateSpace.settings.seconds": {
+      "one": "{count} s",
+      "other": "{count} s"
+    },
+    "privateSpace.settings.minutes": {
+      "one": "{count} min",
+      "other": "{count} min"
+    },
+    "privateSpace.settings.hours": {
+      "one": "{count} ঘণ্টা",
+      "other": "{count} ঘণ্টা"
+    },
     "privateSpace.settings.backupSection": "Backup",
     "privateSpace.settings.createBackup": "Backup তৈরি করুন",
     "privateSpace.settings.createBackupHint": "Encrypted file, যেকোনো জায়গায় রাখতে পারেন। শুধু master password বা recovery key দিয়ে খোলে।",
@@ -5769,7 +5984,10 @@
     "teams.routinesUi.everyDayAtTime": "প্রতিদিন {time}-এ",
     "teams.routinesUi.everyWeekdayAtTime": "সপ্তাহের কাজের দিনে {time}-এ",
     "teams.routinesUi.everyDaysAtTime": "প্রতি {days} {time}-এ",
-    "teams.routinesUi.everyCountHours": {"one": "প্রতি ঘণ্টায়", "other": "প্রতি {count} ঘণ্টায়"},
+    "teams.routinesUi.everyCountHours": {
+      "one": "প্রতি ঘণ্টায়",
+      "other": "প্রতি {count} ঘণ্টায়"
+    },
     "teams.routinesUi.onceDateAtTime": "একবার, {date} {time}-এ",
     "teams.routinesUi.nextTime": "পরের: {time}",
     "teams.routinesUi.lastWhat": "শেষ: {what}",
@@ -5862,7 +6080,10 @@
     "opencode.settings.buildMakesChangesPlanOnlyReads": "Build বদল করে; Plan শুধু পড়ে আর plan করে। Message box-এর ওপরের chip থেকে যেকোনো সময় বদলান।",
     "opencode.settings.theSavedOne": "save করাটা",
     "opencode.settings.all": "সব",
-    "opencode.settings.kindCompatibleCountModels": {"one": "{kind}-compatible · {count} model", "other": "{kind}-compatible · {count} model"},
+    "opencode.settings.kindCompatibleCountModels": {
+      "one": "{kind}-compatible · {count} model",
+      "other": "{kind}-compatible · {count} model"
+    },
     "opencode.settings.keyHint": " · key {hint}",
     "opencode.settings.nameRemoved": "{name} সরানো হয়েছে",
     "opencode.settings.countAdded": "{count} যোগ হয়েছে",
@@ -6028,7 +6249,10 @@
     "agent.agyChatBackend.couldNotArchiveError": "Archive করা যায়নি: {error}",
     "agent.agyChatBackend.couldNotUnarchiveError": "Unarchive করা যায়নি: {error}",
     "agent.agyChatBackend.noSpeechRecognizedInRecording": "Recording-এ কোনো কথা বোঝা যায়নি",
-    "agent.agyChatBackend.editedMessageAttachmentsMissing": {"one": "Edit করা message-এর একটি attachment পাওয়া যায়নি, তাই সরানো হয়েছে। আবার attach করুন।", "other": "Edit করা message-এর {count}টি attachment পাওয়া যায়নি, তাই সরানো হয়েছে। আবার attach করুন।"},
+    "agent.agyChatBackend.editedMessageAttachmentsMissing": {
+      "one": "Edit করা message-এর একটি attachment পাওয়া যায়নি, তাই সরানো হয়েছে। আবার attach করুন।",
+      "other": "Edit করা message-এর {count}টি attachment পাওয়া যায়নি, তাই সরানো হয়েছে। আবার attach করুন।"
+    },
     "jarvis.quickSettings.handsFree": "Hands-free",
     "jarvis.quickSettings.pauseToSend": "পাঠাতে pause",
     "jarvis.quickSettings.answers": "উত্তর",
@@ -6276,8 +6500,14 @@
     "settings.agentSkills.installAPluginFromGithub": "GitHub থেকে plugin install করুন",
     "settings.agentSkills.downloadingAndInstalling": "Download ও install হচ্ছে…",
     "settings.agentSkills.noSkillsFoundInRepoValue": "{repo}{value}-তে কোনো skill পাওয়া যায়নি (SKILL.md থাকা folder নেই)।",
-    "settings.agentSkills.skillsInRepo": {"one": "{repo}-তে {count}টি skill", "other": "{repo}-তে {count}টি skill"},
-    "settings.agentSkills.addedSkills": {"one": "{count}টি skill যোগ হয়েছে", "other": "{count}টি skill যোগ হয়েছে"},
+    "settings.agentSkills.skillsInRepo": {
+      "one": "{repo}-তে {count}টি skill",
+      "other": "{repo}-তে {count}টি skill"
+    },
+    "settings.agentSkills.addedSkills": {
+      "one": "{count}টি skill যোগ হয়েছে",
+      "other": "{count}টি skill যোগ হয়েছে"
+    },
     "settings.agentSkills.countReplaced": " ({count}টি বদলেছে)",
     "settings.agentSkills.startANewChatToUseThem": "। ব্যবহার করতে নতুন chat শুরু করুন।",
     "settings.agentSkills.yourSkillsValue": "আপনার skill{value}",
@@ -6495,7 +6725,10 @@
     "components.a11y.showPassword": "Password দেখান",
     "components.a11y.hidePassword": "Password লুকান",
     "components.a11y.agentsStatus": "Agent-দের অবস্থা দেখান",
-    "components.a11y.viewArtifacts": {"one": "1টি artifact দেখুন", "other": "{count}টি artifact দেখুন"},
+    "components.a11y.viewArtifacts": {
+      "one": "1টি artifact দেখুন",
+      "other": "{count}টি artifact দেখুন"
+    },
     "components.a11y.expanded": "প্রসারিত",
     "components.a11y.collapsed": "সংকুচিত",
     "components.a11y.agentStatusValue": "Agent অবস্থা: {value}",
@@ -6551,7 +6784,10 @@
     "settings.developer.restartApp": "App restart করুন",
     "settings.developer.restartHint": "IDM বন্ধ করে আবার খোলে।",
     "settings.developer.restartConfirm": "এখন IDM restart করবেন? App-এ চলা সব থামে।",
-    "settings.developer.tapsLeft": {"one": "Developer হতে আপনি {count} ধাপ দূরে।", "other": "Developer হতে আপনি {count} ধাপ দূরে।"},
+    "settings.developer.tapsLeft": {
+      "one": "Developer হতে আপনি {count} ধাপ দূরে।",
+      "other": "Developer হতে আপনি {count} ধাপ দূরে।"
+    },
     "settings.developer.unlocked": "আপনি এখন developer 🎉",
     "settings.developer.alreadyOn": "দরকার নেই, আপনি আগেই developer।",
     "settings.developer.eggMessage": "আপনি gem stash পেয়েছেন 💎 IDM দিয়ে বানানোর জন্য ধন্যবাদ।",
@@ -6561,7 +6797,10 @@
     "settings.developer.logs.noMatch": "Filter-এর সাথে কোনো line মেলে না।",
     "settings.developer.logs.failed": "Log পড়া যায়নি: {error}",
     "settings.developer.logs.shareNote": "Share করা log-এ key, e-mail address ও public IP address লুকানো থাকে।",
-    "settings.developer.logs.lines": {"one": "{count}টি line", "other": "{count}টি line"},
+    "settings.developer.logs.lines": {
+      "one": "{count}টি line",
+      "other": "{count}টি line"
+    },
     "settings.developer.runtime.memory": "Memory",
     "settings.developer.runtime.javaHeap": "Java heap",
     "settings.developer.runtime.nativeHeap": "Native heap",
@@ -6843,7 +7082,10 @@
     "agent.claudeChatBackend.contextContext": "{context} context",
     "agent.claudeChatBackend.contextContextOutputOutput": "{context} context · {output} output",
     "agent.claudeChatBackend.thinkingBudget": "thinking {budget}",
-    "agent.claudeChatBackend.countQueuedMessagesNotSent": {"one": "{count}টি সারিতে থাকা message পাঠানো হয়নি", "other": "{count}টি সারিতে থাকা message পাঠানো হয়নি"},
+    "agent.claudeChatBackend.countQueuedMessagesNotSent": {
+      "one": "{count}টি সারিতে থাকা message পাঠানো হয়নি",
+      "other": "{count}টি সারিতে থাকা message পাঠানো হয়নি"
+    },
     "agent.claudeChatBackend.queuedMessageNotSent": "সারিতে থাকা message পাঠানো হয়নি",
     "agent.claudeChatBackend.providerErrorReasonRetryingInDelaysec2": "Provider error: {reason}। {delaySec}s-এ আবার চেষ্টা · চেষ্টা {attempt}",
     "agent.claudeChatBackend.providerErrorReasonRetryingInDelaysec3": "Provider error: {reason}। {delaySec}s-এ আবার চেষ্টা · চেষ্টা {attempt}/{max}",
@@ -6910,7 +7152,10 @@
     "miniapps.miniAppUi.letNameUseWhat": "{name}-কে {what} ব্যবহার করতে দেবেন?",
     "miniapps.miniAppUi.throughServerAnAppCanRun": "{server} দিয়ে app tool অনুযায়ী command চালাতে, ফোনে tap ও type করতে, বা browser-এ পড়তে ও কাজ করতে পারে। ভুল বা খারাপ app জিনিস delete, message পাঠানো বা screen-এ যা আছে ফাঁস করতে পারে। এই app-কে পুরোপুরি বিশ্বাস করলেই এগিয়ে যান। Default হিসেবে IDM প্রতিটি call-এর আগে জিজ্ঞেস করে (App info → Ask before each call)।",
     "miniapps.miniAppUi.valueDataAntigemMiniAppsId": "{value}\nData: ~/.antigem/mini-apps/{id}",
-    "miniapps.miniAppUi.remindersScheduledNext": {"one": "{count}টি reminder ঠিক করা · পরের {time}", "other": "{count}টি reminder ঠিক করা · পরের {time}"},
+    "miniapps.miniAppUi.remindersScheduledNext": {
+      "one": "{count}টি reminder ঠিক করা · পরের {time}",
+      "other": "{count}টি reminder ঠিক করা · পরের {time}"
+    },
     "miniapps.miniAppUi.inOptlongMs": " {optLong} ms-এ",
     "miniapps.miniAppUi.valueIsRequiredWithoutItName": "\"{value}\" দরকারি: এটি ছাড়া {name} খুলবে না। তবু বন্ধ করবেন?",
     "miniapps.miniAppUi.remindersMayComeLateAntigemHas": "Reminder দেরিতে আসতে পারে: IDM-এর \"Alarms & reminders\" access নেই।",
@@ -7001,7 +7246,10 @@
     "pets.packs.imported": "{name} তৈরি",
     "pets.packs.importFailedTitle": "Pack import করা যায়নি",
     "pets.packs.notes": "Note",
-    "pets.packs.notesCount": {"one": "{count}টি note", "other": "{count}টি note"},
+    "pets.packs.notesCount": {
+      "one": "{count}টি note",
+      "other": "{count}টি note"
+    },
     "pets.packs.by": "{author}-এর",
     "pets.packs.statsLine": "{anims} animation · {frames} frame · memory-তে {mb} MB",
     "pets.packs.statsLine2": "{pictures} আলাদা ছবি · {style}",
@@ -7193,7 +7441,10 @@
     "teams.settings.growth": "বৃদ্ধি",
     "teams.settings.importFromAgentMemory": "Agent Memory থেকে import করুন",
     "teams.settings.copiesYourGlobalAgentMemoryNotes": "আপনার global Agent Memory note প্রতিটি member আপনার সম্পর্কে যা জানে তাতে copy করে। প্রতিটি memory একবার copy হয়; নিচে যেকোনো line সরান।",
-    "teams.settings.importedCountNotes": {"one": "{count}টি note import হয়েছে", "other": "{count}টি note import হয়েছে"},
+    "teams.settings.importedCountNotes": {
+      "one": "{count}টি note import হয়েছে",
+      "other": "{count}টি note import হয়েছে"
+    },
     "teams.settings.nothingNewToImport": "Import করার নতুন কিছু নেই",
     "teams.settings.importFailedError": "Import ব্যর্থ: {error}",
     "teams.settings.whatMembersKnowAboutYou": "Member-রা আপনার সম্পর্কে যা জানে",
@@ -7284,7 +7535,10 @@
     "ide.gitSourceControlView.commitFailed": "Commit ব্যর্থ",
     "ide.gitSourceControlView.notPushed": "Push হয়নি",
     "ide.gitSourceControlView.noChangedFilesInThisCommit": "এই commit-এ বদলানো file নেই",
-    "ide.gitSourceControlView.pushUnpushedCommitsOnBranch": {"one": "Branch '{branch}'-এর push না করা {count}টি commit remote repository-তে push করবেন?", "other": "Branch '{branch}'-এর push না করা {count}টি commit remote repository-তে push করবেন?"},
+    "ide.gitSourceControlView.pushUnpushedCommitsOnBranch": {
+      "one": "Branch '{branch}'-এর push না করা {count}টি commit remote repository-তে push করবেন?",
+      "other": "Branch '{branch}'-এর push না করা {count}টি commit remote repository-তে push করবেন?"
+    },
     "ide.gitSourceControlView.pushCommittedChangesOnBranchValue": "Branch '{value}'-এর commit করা change remote repository-তে push করবেন?",
     "opencode.providers.chatgptPlusProOrAnApi": "ChatGPT Plus / Pro, বা API key",
     "opencode.providers.githubCopilot": "GitHub Copilot",
@@ -7954,7 +8208,10 @@
     "settings.androidDev.cleanGradleCache": "Gradle cache পরিষ্কার করুন",
     "settings.androidDev.removeFlutter2": "Flutter সরান",
     "settings.androidDev.removeAll": "সব সরান",
-    "settings.androidDev.installsParts": {"one": "{count} অংশ install করে: {parts}।", "other": "{count} অংশ install করে: {parts}।"},
+    "settings.androidDev.installsParts": {
+      "one": "{count} অংশ install করে: {parts}।",
+      "other": "{count} অংশ install করে: {parts}।"
+    },
     "settings.androidDev.alsoInstallsValue": "আরো install করে: {value}",
     "settings.androidDev.createsAHelloWorldAppIn": "~/{pROJECTS_DIR}-এ hello-world app তৈরি করে আর তার debug APK build করে। প্রতিটি ধরনের প্রথম build-এ Gradle আর library download হয় (কয়েকশ MB) আর 5–15 minute লাগে; পরের build অনেক দ্রুত।",
     "settings.androidDev.keepAntigemOpenTheScreenStays": "IDM খোলা রাখুন: চলার সময় screen জ্বলে থাকে। মাঝপথে বন্ধ করা নিরাপদ; শেষ করতে অংশটা আবার install করুন।",
@@ -8688,11 +8945,17 @@
     "claude.settings.connected": "Connected",
     "claude.settings.allProjects": "সব project",
     "claude.settings.configuredServersCount": "Configure করা server ({count})",
-    "claude.settings.countTools": {"one": "{count} tool", "other": "{count} tool"},
+    "claude.settings.countTools": {
+      "one": "{count} tool",
+      "other": "{count} tool"
+    },
     "claude.settings.uninstallClaudeCode": "Claude Code uninstall করুন",
     "codex.providers.customProviders": "Custom provider",
     "codex.providers.customProvidersSubtitle": "Codex chat-এর জন্য অন্য OpenAI-compatible API (Sail, OpenRouter, local server)",
-    "codex.providers.countProviders": {"one": "{count} provider", "other": "{count} provider"},
+    "codex.providers.countProviders": {
+      "one": "{count} provider",
+      "other": "{count} provider"
+    },
     "codex.providers.otherOpenaiCompatibleApis": "অন্য OpenAI-compatible API",
     "codex.providers.pageSubtitle": "OpenAI-এর Responses API দেয় এমন যেকোনো API-তে Codex chat চালান: Sail, OpenRouter, company gateway বা আপনার computer-এর model। তাদের model Codex model picker-এ ChatGPT-এর পাশে দেখা যায়। ChatGPT chat-এ আপনার login থাকে, আর config.toml বদলায় না।",
     "codex.providers.configTomlHasProviderName": "config.toml-এ হাতে setup করা একটা provider আছে: {name}",
@@ -8715,7 +8978,10 @@
     "codex.providers.keyValue": "key {hint}",
     "codex.providers.keyFromValue": "{variable} থেকে key",
     "codex.providers.noKey": "key নেই",
-    "codex.providers.countHeaders": {"one": "{count} header", "other": "{count} header"},
+    "codex.providers.countHeaders": {
+      "one": "{count} header",
+      "other": "{count} header"
+    },
     "codex.providers.noRetries": "retry নেই",
     "codex.providers.retriesValue": "retry: {count}",
     "codex.providers.fromConfigToml": "config.toml থেকে",
@@ -8922,7 +9188,10 @@
     "settings.chrootSettingsScreens.thisPhoneRunsTheUbuntuChroot": "এই ফোন এখন Ubuntu chroot চালাচ্ছে। {title} এখনো IDM-এর built-in environment-এর tool ব্যবহার করে, তাই আপাতত এখানে off।",
     "settings.chrootSettingsScreens.whereAgentsRun": "Agent কোথায় চলে",
     "settings.chrootSettingsScreens.everythingInPathIsDeletedThe": "{path}-এর সবকিছু delete হয়: user-এর home, install করা package, agent login ও এতে করা chat{value}।",
-    "settings.chrootSettingsScreens.runningProcesses": {"one": "চলছে · {count} process{since}", "other": "চলছে · {count} process{since}"},
+    "settings.chrootSettingsScreens.runningProcesses": {
+      "one": "চলছে · {count} process{since}",
+      "other": "চলছে · {count} process{since}"
+    },
     "settings.chrootSettingsScreens.forAge": " · {age} ধরে",
     "settings.chrootSettingsScreens.ageSeconds": "{seconds}s",
     "settings.chrootSettingsScreens.ageMinutes": "{minutes} min",
@@ -9055,7 +9324,10 @@
     "settings.rea.removesReaTheJadxAndApktool": "REA, JADX ও apktool jar, hermes-dec ও rea-mcp launcher সরায়। {value} আপনার agent-এ REA server আবার install না করা পর্যন্ত কাজ করবে না।",
     "settings.rea.alsoInstallsValue": "আরো install হয়: {value}",
     "settings.rea.directlyEveryAllowedToolIsA": "সরাসরি: অনুমোদিত প্রতিটা tool সাধারণ MCP tool, তাই lookup step নেই, কিন্তু প্রতিটা প্রতিটা request-এর সাথে পাঠানো হয়: {value}{value2}",
-    "settings.rea.reaConnectionsOpen": {"one": "{count} REA connection খোলা · {requests} request{last}", "other": "{count} REA connection খোলা · {requests} request{last}"},
+    "settings.rea.reaConnectionsOpen": {
+      "one": "{count} REA connection খোলা · {requests} request{last}",
+      "other": "{count} REA connection খোলা · {requests} request{last}"
+    },
     "settings.rea.costPerRequest": "প্রতি request-এ {cost}",
     "settings.rea.reaHasOver200ToolsTool": "REA-তে 200-র বেশি tool আছে। Tool group ঠিক করে প্রতিটা REA server agent-কে কোন tool ব্যবহার করতে দেয়; সরাসরি tool দেখানো server-এ প্রতিটা tool প্রতিটা request-এ context খরচও করে। Built-in group দিয়ে শুরু করে যেকোনো সময় বদলান: tool যোগ বা সরান, বা নিজের তৈরি করুন।",
     "settings.rea.keepAntigemOpenTheScreenStays": "IDM খোলা রাখুন: এটা চলার সময় screen on থাকে। মাঝপথে থামানো নিরাপদ; শেষ করতে অংশটা আবার install করুন।",
@@ -9069,10 +9341,22 @@
     "settings.rea.letAgentsTakeApartAndroidApps": "Agent-কে Android app (APK, Flutter, React Native) ও native code খুলতে দিন: class decompile, manifest ও resource পড়া, .so library দেখা, install করা app দেখা। REA open-source MCP server; IDM এই ফোনের Ubuntu chroot-এ চালায়।",
     "settings.rea.letAgentsTakeApartAndroidApps2": "Agent-কে Android app (APK, Flutter, React Native) ও native code খুলতে দিন: class decompile, manifest ও resource পড়া, .so library দেখা, install করা app দেখা। REA open-source MCP server; IDM terminal-এর ভিতরে Ubuntu container-এ (proot-distro) চালায়।",
     "settings.rea.connected": "Connected",
-    "settings.rea.installsCountPartsParts": {"one": "{count} অংশ install হয়: {parts}।", "other": "{count} অংশ install হয়: {parts}।"},
-    "settings.rea.installsCountPartsPartsExtraAdded": {"one": "{count} অংশ install হয়: {parts} ({extra} যোগ হয়েছে কারণ বাকিগুলোর লাগে)।", "other": "{count} অংশ install হয়: {parts} ({extra} যোগ হয়েছে কারণ বাকিগুলোর লাগে)।"},
-    "settings.rea.countToolsUsableDirectcountOffered": {"one": "{count} tool ব্যবহারযোগ্য, {directCount} সরাসরি দেওয়া", "other": "{count} tool ব্যবহারযোগ্য, {directCount} সরাসরি দেওয়া"},
-    "settings.rea.countToolsUsableAllThroughThe": {"one": "{count} tool ব্যবহারযোগ্য, সব 4 gateway tool দিয়ে", "other": "{count} tool ব্যবহারযোগ্য, সব 4 gateway tool দিয়ে"},
+    "settings.rea.installsCountPartsParts": {
+      "one": "{count} অংশ install হয়: {parts}।",
+      "other": "{count} অংশ install হয়: {parts}।"
+    },
+    "settings.rea.installsCountPartsPartsExtraAdded": {
+      "one": "{count} অংশ install হয়: {parts} ({extra} যোগ হয়েছে কারণ বাকিগুলোর লাগে)।",
+      "other": "{count} অংশ install হয়: {parts} ({extra} যোগ হয়েছে কারণ বাকিগুলোর লাগে)।"
+    },
+    "settings.rea.countToolsUsableDirectcountOffered": {
+      "one": "{count} tool ব্যবহারযোগ্য, {directCount} সরাসরি দেওয়া",
+      "other": "{count} tool ব্যবহারযোগ্য, {directCount} সরাসরি দেওয়া"
+    },
+    "settings.rea.countToolsUsableAllThroughThe": {
+      "one": "{count} tool ব্যবহারযোগ্য, সব 4 gateway tool দিয়ে",
+      "other": "{count} tool ব্যবহারযোগ্য, সব 4 gateway tool দিয়ে"
+    },
     "settings.rea.showTerminal": "Terminal দেখান",
     "settings.language.appLanguage": "App-এর ভাষা",
     "settings.language.appLanguageAbout": "App-এর প্রতিটা text। English built-in: community-র তৈরি আরো ভাষা download করুন, এখানে নিজের তৈরি করুন, বা AI agent দিয়ে app অনুবাদ করান।",
@@ -9119,9 +9403,18 @@
     "settings.language.aboutLabel": "সম্পর্কে",
     "settings.language.importedTitle": "{name} import হয়েছে",
     "settings.language.notALanguage": "ভাষার file নয়",
-    "settings.language.importedTexts": {"one": "{count} text", "other": "{count} text"},
-    "settings.language.unknownKept": {"one": "{count} text অন্য app version-এর (file-এ রাখা হয়েছে)", "other": "{count} text অন্য app version-এর (file-এ রাখা হয়েছে)"},
-    "settings.language.refused": {"one": "{count} text মেলেনি, বাদ গেছে:", "other": "{count} text মেলেনি, বাদ গেছে:"},
+    "settings.language.importedTexts": {
+      "one": "{count} text",
+      "other": "{count} text"
+    },
+    "settings.language.unknownKept": {
+      "one": "{count} text অন্য app version-এর (file-এ রাখা হয়েছে)",
+      "other": "{count} text অন্য app version-এর (file-এ রাখা হয়েছে)"
+    },
+    "settings.language.refused": {
+      "one": "{count} text মেলেনি, বাদ গেছে:",
+      "other": "{count} text মেলেনি, বাদ গেছে:"
+    },
     "settings.language.useNow": "এখন ব্যবহার করুন",
     "settings.language.later": "পরে",
     "settings.language.aiReplies": "AI উত্তর",
@@ -9178,7 +9471,10 @@
     "settings.language.searchLanguages": "ভাষা বা মানুষ খুঁজুন",
     "settings.language.noMatch": "“{query}”-এর সাথে কোনো ভাষা মেলে না",
     "settings.language.percentAndSize": "{percent}% অনুবাদ · {size}",
-    "settings.language.updatesReady": {"one": "{count} ভাষার update তৈরি", "other": "{count} ভাষার update তৈরি"},
+    "settings.language.updatesReady": {
+      "one": "{count} ভাষার update তৈরি",
+      "other": "{count} ভাষার update তৈরি"
+    },
     "settings.language.updateAll": "সব update করুন",
     "settings.language.addYourLanguage": "আপনার ভাষা যোগ করুন",
     "settings.language.viewOnGitHub": "GitHub-এ দেখুন",
@@ -9246,7 +9542,10 @@
     "netcap.api.moveTo": "সরান…",
     "netcap.api.deleteTitle": "{name} delete করবেন?",
     "netcap.api.deleteRequestText": "Request delete হয়। পাঠানোগুলো History-তে থাকে।",
-    "netcap.api.deleteFolderText": {"one": "এতে {count} request আছে: সাথে delete হয়।", "other": "এতে {count} request আছে: সাথে delete হয়।"},
+    "netcap.api.deleteFolderText": {
+      "one": "এতে {count} request আছে: সাথে delete হয়।",
+      "other": "এতে {count} request আছে: সাথে delete হয়।"
+    },
     "netcap.api.deleteWorkspaceText": "এর সব collection, environment ও history delete হয়।",
     "netcap.api.sendNow": "এখন পাঠান",
     "netcap.api.runAll": "সব চালান (Runner)",
@@ -9328,9 +9627,15 @@
     "netcap.api.noTests": "Test নেই: Scripts → Tests-এ যোগ করুন।",
     "netcap.api.console": "Console",
     "netcap.api.envsHint": "Request যে environment ব্যবহার করবে বাছুন। এর variable {example} পূরণ করে; secret-গুলো এখানে ও agent-দের থেকে লুকানো থাকে।",
-    "netcap.api.varsCount": {"one": "{count} variable", "other": "{count} variable"},
+    "netcap.api.varsCount": {
+      "one": "{count} variable",
+      "other": "{count} variable"
+    },
     "netcap.api.globals": "Workspace variable",
-    "netcap.api.globalsHint": {"one": "{count} variable, প্রতিটা environment-এর জন্য", "other": "{count} variable, প্রতিটা environment-এর জন্য"},
+    "netcap.api.globalsHint": {
+      "one": "{count} variable, প্রতিটা environment-এর জন্য",
+      "other": "{count} variable, প্রতিটা environment-এর জন্য"
+    },
     "netcap.api.envEditHint": "Lock value লুকায় (password, key): agent-দের secret অনুমতি না দিলে তারা কখনো দেখে না।",
     "netcap.api.noHistory": "এখনো কিছু পাঠানো হয়নি",
     "netcap.api.whatToRun": "কী চালাবেন",
@@ -9350,7 +9655,10 @@
     "netcap.api.formatAuto": "বুঝে নিন",
     "netcap.api.formatPostmanEnv": "Postman environment",
     "netcap.api.pasteHere": "এখানে paste করুন",
-    "netcap.api.imported": {"one": "{count} item import হয়েছে", "other": "{count} item import হয়েছে"},
+    "netcap.api.imported": {
+      "one": "{count} item import হয়েছে",
+      "other": "{count} item import হয়েছে"
+    },
     "netcap.api.workspacesHint": "প্রতিটা workspace-এর নিজের collection, environment ও history (project বা client প্রতি একটা)।",
     "netcap.api.saveToApis": "API-তে save করুন",
     "netcap.api.saveInto": "কোথায়",
@@ -10110,16 +10418,28 @@
     "claude.providers.applyFetch": "Apply ও fetch",
     "claude.providers.reset": "Reset",
     "claude.providers.settingsJsonSetsValueProviderChats": "settings.json বসায় {value}। Provider chat এগুলো override করে, তাই এরা provider-এর model বা key বদলাতে পারে না।",
-    "claude.providers.restartedChats": {"one": "{count} chat restart হয়েছে", "other": "{count} chat restart হয়েছে"},
+    "claude.providers.restartedChats": {
+      "one": "{count} chat restart হয়েছে",
+      "other": "{count} chat restart হয়েছে"
+    },
     "claude.providers.modelAnsweredValue": "{model} উত্তর দিয়েছে{value}",
     "claude.providers.theServerListedEntriesEntriesBut": "Server {entries} entry তালিকা করেছে কিন্তু কোনোটাই ব্যবহার করা যায়নি (ব্যবহারযোগ্য id নেই{value})। Field mapping খুলে id field বাছুন।",
     "claude.providers.sendsOneShortMessageToValue": "ঠিক এই settings দিয়ে {value}-তে একটা ছোট message পাঠায়।",
-    "claude.providers.pagesReadPagination": {"one": "{count} page পড়া · pagination: {pagination}", "other": "{count} page পড়া · pagination: {pagination}"},
+    "claude.providers.pagesReadPagination": {
+      "one": "{count} page পড়া · pagination: {pagination}",
+      "other": "{count} page পড়া · pagination: {pagination}"
+    },
     "claude.providers.detectedFromTheFirstAnswerHas": "প্রথম উত্তর থেকে detect হয়েছে: has_more + last_id (Anthropic), nextPageToken / next_page_token (Google), বা একটা next URL।{value}",
-    "claude.providers.lastFetchPages": {"one": " শেষ fetch: {count} page, {pagination}।", "other": " শেষ fetch: {count} page, {pagination}।"},
+    "claude.providers.lastFetchPages": {
+      "one": " শেষ fetch: {count} page, {pagination}।",
+      "other": " শেষ fetch: {count} page, {pagination}।"
+    },
     "claude.providers.openrouterKimiDeepseekZAiTheir": "OpenRouter, Kimi, DeepSeek, Z.ai… এদের model chat-এর model picker-এ Claude-এর নিজেরগুলোর নিচে তালিকাভুক্ত। এদের একটাতে থাকা chat এর key, header আর limit ব্যবহার করে; আপনার Claude login আর অন্য chat যেমন আছে তেমনই থাকে।",
     "claude.providers.newChatsAndChatsYouReopen": "নতুন chat আর আবার খোলা chat এই settings সঙ্গে সঙ্গে ব্যবহার করে। {name}-এ আগেই চলমান chat restart না হওয়া পর্যন্ত শুরুতে পাওয়া settings-ই রাখে (conversation রাখা থাকে)। Chat-এর menu-তে \"Restart chat\"-ও ব্যবহার করতে পারেন।",
-    "claude.providers.stillReplyingRestartWhenDone": {"one": "; {count} এখনো reply দিচ্ছে: শেষ হলে restart করুন", "other": "; {count} এখনো reply দিচ্ছে: শেষ হলে restart করুন"},
+    "claude.providers.stillReplyingRestartWhenDone": {
+      "one": "; {count} এখনো reply দিচ্ছে: শেষ হলে restart করুন",
+      "other": "; {count} এখনো reply দিচ্ছে: শেষ হলে restart করুন"
+    },
     "claude.providers.lineMustLookLike": "{what}: \"{line}\" দেখতে {example}-এর মতো হতেই হবে",
     "claude.providers.nameColonValue": "NAME: value",
     "claude.providers.nameSeparatorValue": "NAME{separator}value",
@@ -10132,7 +10452,10 @@
     "claude.providers.theServerListedEntriesEntriesThe": "Server {entries} entry তালিকা করেছে; অ্যাপ {kept} রেখেছে (বাকিগুলোর \"id\" নেই বা filter হয়ে বাদ)।",
     "claude.providers.atMost100Pages20000": "সর্বোচ্চ 100 page / 20,000 model পড়া হয়; কোনো page নতুন কিছু না যোগ করলে পড়া আগেই থামে।",
     "claude.providers.custom": "Custom",
-    "claude.providers.countItems": {"one": "{count} item", "other": "{count} item"},
+    "claude.providers.countItems": {
+      "one": "{count} item",
+      "other": "{count} item"
+    },
     "jarvis.settings.turnOnJarvis": "Jarvis চালু করুন",
     "jarvis.settings.floatingButtonVoice": "Floating button ও voice",
     "jarvis.settings.offChatOnlyNoFloatingButton": "বন্ধ = শুধু chat: কোনো floating button নেই, microphone নেই, কিছু জোরে পড়া হয় না। Chat তালিকা থেকে খোলা Jarvis chat-এ (Jarvis tab → New Jarvis chat) type করে Jarvis ব্যবহার করুন।",
@@ -10350,7 +10673,10 @@
     "jarvis.settings.avatarSize": "Orb-এ ছবির আকার",
     "jarvis.settings.avatarImportFolder": "Folder import করুন",
     "jarvis.settings.avatarImportFolderHint": "idle, listening, thinking, speaking, attention ও banner নামের ছবি (PNG, JPG…) মাঝখানে রেখে ব্যবহার করে। পরে adjust করতে একটিতে tap করুন।",
-    "jarvis.settings.avatarImported": {"one": "{count} ছবি import হয়েছে", "other": "{count} ছবি import হয়েছে"},
+    "jarvis.settings.avatarImported": {
+      "one": "{count} ছবি import হয়েছে",
+      "other": "{count} ছবি import হয়েছে"
+    },
     "jarvis.settings.avatarNoneFound": "এই folder-এর কোনো ছবির নাম idle, listening, thinking, speaking, attention বা banner নয়।",
     "jarvis.settings.avatarCouldNotRead": "এই ছবি খোলা যায়নি।",
     "jarvis.settings.avatarCouldNotSave": "ছবি save করা যায়নি।",
@@ -10380,7 +10706,10 @@
     "jarvis.settings.voiceValue": "Voice: {value}",
     "jarvis.settings.readingFilesAndSearchingIsApproved": "File পড়া ও খোঁজা approve হয়; অন্য যেকোনো কিছু পড়ে শোনানো হয় এবং হ্যাঁ দরকার।",
     "jarvis.settings.policyJarvisOwnToolsNeverNeed": "{policy} Jarvis-এর নিজের tool-এর কখনো approval দরকার হয় না। Screen-এ থাকা chat শুধু hands-free mode চালু থাকলেই সামলানো হয় (task সবসময় হয়)।",
-    "jarvis.settings.currentChatMessages": {"one": "বর্তমান chat: {count} message", "other": "বর্তমান chat: {count} message"},
+    "jarvis.settings.currentChatMessages": {
+      "one": "বর্তমান chat: {count} message",
+      "other": "বর্তমান chat: {count} message"
+    },
     "jarvis.settings.aHandsFreeAssistantForThe": "পুরো app-এর জন্য hands-free assistant: কথা বলে project ও file খুলুন, task চালান ও লক্ষ্য রাখুন, approval-এর উত্তর দিন, settings বদলান, সাহায্য বা আপনার usage জিজ্ঞেস করুন। Default-এ বন্ধ; আপনি চালু না করা পর্যন্ত কিছু শোনে না।",
     "jarvis.settings.theJarvisChatsYouOpenedYourself": "আপনি নিজে খোলা Jarvis chat (New Jarvis chat) All ও agent tab-গুলোতেও দেখা যায়; Jarvis নিজে খোলা voice chat Jarvis-এর নিচেই থাকে।",
     "jarvis.settings.jarvisTalksToANormalHidden": "Jarvis এই agent-এর একটি স্বাভাবিক লুকানো chat-এর সাথে কথা বলে (chat তালিকায় Jarvis-এর নিচে এটি খুঁজুন)। Voice-এর জন্য দ্রুত model সবচেয়ে ভালো লাগে; বড় কাজ নিজের chat-এ task হিসেবে চলে।",
@@ -10909,7 +11238,10 @@
     "settings.dialog.releaseChangelogs": "Release Changelog",
     "settings.dialog.viewTagNotesApkDownloads": "Tag note ও APK download দেখুন",
     "settings.dialog.headersValue": "Header: {value}",
-    "settings.dialog.discoveredTools": {"one": "{count} আবিষ্কৃত Tool", "other": "{count} আবিষ্কৃত Tool"},
+    "settings.dialog.discoveredTools": {
+      "one": "{count} আবিষ্কৃত Tool",
+      "other": "{count} আবিষ্কৃত Tool"
+    },
     "settings.dialog.remoteServerModeIsOnThe": "Remote server mode চালু: terminal আর shell run Settings > Servers{value} থেকে SSH login ব্যবহার করে। এখানে বসানোর কিছু নেই।",
     "settings.dialog.couldNotRetrieveDaemonPermissionsAnd": "Daemon permission আর security state আনা যায়নি:\n{value}\n\nAGY চলছে কিনা নিশ্চিত করুন (যেমন agy --hub) আর আপনার Server settings check করুন।",
     "settings.dialog.runsOfThinkingAndToolCalls": "পরপর thinking আর tool call-এর run একটা pill-এ fold হয় যা progress দেখায়; step দেখতে tap করুন। বন্ধ: প্রতিটি step নিজের tile।",
@@ -11262,11 +11594,20 @@
     "netcap.ui.waitingForRequests": "Request-এর জন্য অপেক্ষা করা হচ্ছে…",
     "netcap.ui.requestsWord": "request",
     "netcap.ui.featureOff": "Network Interceptor বন্ধ করা আছে (Settings → Network Interceptor)",
-    "netcap.ui.appsChosenRestart": {"one": "{count}টি বাছা হয়েছে · আপনি ফিরে গেলে capture আবার শুরু হয়", "other": "{count}টি বাছা হয়েছে · আপনি ফিরে গেলে capture আবার শুরু হয়"},
-    "netcap.ui.captureRestarted": {"one": "{count}টি app দিয়ে capture আবার শুরু হয়েছে", "other": "{count}টি app দিয়ে capture আবার শুরু হয়েছে"},
+    "netcap.ui.appsChosenRestart": {
+      "one": "{count}টি বাছা হয়েছে · আপনি ফিরে গেলে capture আবার শুরু হয়",
+      "other": "{count}টি বাছা হয়েছে · আপনি ফিরে গেলে capture আবার শুরু হয়"
+    },
+    "netcap.ui.captureRestarted": {
+      "one": "{count}টি app দিয়ে capture আবার শুরু হয়েছে",
+      "other": "{count}টি app দিয়ে capture আবার শুরু হয়েছে"
+    },
     "netcap.ui.keptOldApps": "কোনো app বাছা হয়নি: capture তার app-গুলো রেখে দেয়",
     "netcap.ui.pausedChannel": "Network Interceptor breakpoint",
-    "netcap.ui.pausedNoticeMany": {"one": "{count}টি request একটি breakpoint-এ অপেক্ষা করছে", "other": "{count}টি request একটি breakpoint-এ অপেক্ষা করছে"},
+    "netcap.ui.pausedNoticeMany": {
+      "one": "{count}টি request একটি breakpoint-এ অপেক্ষা করছে",
+      "other": "{count}টি request একটি breakpoint-এ অপেক্ষা করছে"
+    },
     "netcap.ui.openShort": "খুলুন",
     "netcap.ui.tileLabel": "Interceptor",
     "netcap.ui.bodyPlay": "Play করুন",
@@ -11330,7 +11671,10 @@
     "netcap.ui.privacyAppLine": "{flows}টি request · {hosts}টি host",
     "netcap.ui.privacyAppClean": "কিছু পাওয়া যায়নি",
     "netcap.ui.privacyFirstAt": "{seconds} s পর প্রথম",
-    "netcap.ui.privacyTrackers": {"one": "{count}টি tracker-এর সাথে যোগাযোগ হয়েছে", "other": "{count}টি tracker-এর সাথে যোগাযোগ হয়েছে"},
+    "netcap.ui.privacyTrackers": {
+      "one": "{count}টি tracker-এর সাথে যোগাযোগ হয়েছে",
+      "other": "{count}টি tracker-এর সাথে যোগাযোগ হয়েছে"
+    },
     "netcap.ui.fullReport": "পূর্ণ report",
     "netcap.ui.sevHigh": "HIGH",
     "netcap.ui.sevMedium": "MED",
@@ -11380,7 +11724,9 @@
     "settings.dialog.pillGroupPages": "Page ও ক্রম",
     "settings.dialog.pillGroupPosition": "অবস্থান",
     "settings.dialog.showDrawerSwipeHint": "Drawer swipe hint দেখান",
-    "settings.dialog.showDrawerSwipeHintDesc": "Drawer swipe কোথায় কাজ করে তা চিহ্নিত করা বাম edge-এর হালকা vertical bar দেখান"
+    "settings.dialog.showDrawerSwipeHintDesc": "Drawer swipe কোথায় কাজ করে তা চিহ্নিত করা বাম edge-এর হালকা vertical bar দেখান",
+    "agents.setupUi.agentCompare": "এজেন্ট তুলনা",
+    "agents.setupUi.agentCompareDescription": "একই প্রশ্ন Muse, ChatGPT, Claude, Gemini আর BYOK মডেলে পাশাপাশি পাঠাও। কে সেরা উত্তর দিল দেখে winner বেছে নাও।"
   },
   "sources": {}
 }

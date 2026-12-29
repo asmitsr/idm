@@ -11713,7 +11713,9 @@
     "settings.dialog.pillGroupPosition": "Position",
     "components.floatingSwitcherWidget.pillPositionUnlocked": "Pill position unlocked",
     "settings.dialog.showDrawerSwipeHint": "Show drawer swipe hint",
-    "settings.dialog.showDrawerSwipeHintDesc": "Show the faint vertical bar on the left edge marking where the drawer swipe works"
+    "settings.dialog.showDrawerSwipeHintDesc": "Show the faint vertical bar on the left edge marking where the drawer swipe works",
+    "agents.setupUi.agentCompare": "Agent Compare",
+    "agents.setupUi.agentCompareDescription": "One prompt to Muse, ChatGPT, Claude, Gemini and BYOK models side by side. See who answers best, pick the winner."
   },
   "notes": {
     "settings.language.aiOff": "Segmented button: the agent picks its reply language",

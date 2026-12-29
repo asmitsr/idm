@@ -79,14 +79,15 @@ fun HubCompareScreen(
     onSaveWinnerToNotebook: ((String) -> Unit)? = null,
     fileChooserCallback: HubFileChooserCallback? = null,
     desktopMode: Boolean = false,
+    byokEndpoints: List<HubApiEndpoint> = emptyList(),
     onClose: () -> Unit
 ) {
     BackHandler { onClose() }
-    if (accounts.size !in 2..4) {
+    if (accounts.size + byokEndpoints.size !in 2..7 || accounts.size > 4) {
         Column(Modifier.fillMaxSize().padding(16.dp)) {
             TextButton(onClick = onClose) { Text("Back") }
             Text(
-                "Compare needs 2 to 4 accounts. Go back and tick 2-4 accounts first.",
+                "Agent Compare needs 2 or more agents. Go back and tick web accounts and/or BYOK models first.",
                 fontWeight = FontWeight.SemiBold
             )
         }
@@ -101,6 +102,27 @@ fun HubCompareScreen(
     val views = remember { mutableStateMapOf<String, WebView>() }
     val statuses = remember { mutableStateMapOf<String, String>() }
     var sendingIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+    val byokAnswers = remember { mutableStateMapOf<String, String>() }
+    val byokStatuses = remember { mutableStateMapOf<String, String>() }
+    var byokRunning by remember { mutableStateOf<Set<String>>(emptySet()) }
+    fun runByok(endpoint: HubApiEndpoint) {
+        if (endpoint.id in byokRunning || prompt.isBlank()) return
+        byokRunning = byokRunning + endpoint.id
+        byokStatuses[endpoint.id] = "Asking ${endpoint.name}…"
+        val text = prompt
+        Thread {
+            val result = runCatching { hubByokCompareAnswer(context, endpoint, text) }
+            Handler(Looper.getMainLooper()).post {
+                byokRunning = byokRunning - endpoint.id
+                result.onSuccess {
+                    byokAnswers[endpoint.id] = it
+                    byokStatuses[endpoint.id] = "Answer ready. Pick the winner below."
+                }.onFailure {
+                    byokStatuses[endpoint.id] = it.message ?: "BYOK request failed."
+                }
+            }
+        }.start()
+    }
 
     fun setStatus(account: HubAccount, text: String) {
         statuses[account.id] = text
@@ -146,7 +168,7 @@ fun HubCompareScreen(
         ) {
             TextButton(onClick = onClose) { Text("Back") }
             Text(
-                "Compare ${accounts.size} accounts",
+                "Agent Compare (${accounts.size + byokEndpoints.size} agents)",
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier.weight(1f)
             )
@@ -176,8 +198,8 @@ fun HubCompareScreen(
             ) { Text("Fill all") }
             TextButton(
                 enabled = prompt.isNotBlank() && sendingIds.isEmpty(),
-                onClick = { accounts.forEach { autoSend(it) } }
-            ) { Text("Fill + auto-send all") }
+                onClick = { accounts.forEach { autoSend(it) }; byokEndpoints.forEach { runByok(it) } }
+            ) { Text("Send to all agents") }
         }
         Text(
             "Auto-send clicks each site's Send button for you and then " +
@@ -261,6 +283,39 @@ fun HubCompareScreen(
                 }
             )
         }
+        byokEndpoints.forEach { endpoint ->
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("${endpoint.name} (BYOK API)", fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f))
+                TextButton(enabled = prompt.isNotBlank() && endpoint.id !in byokRunning,
+                    onClick = { runByok(endpoint) }) {
+                    Text(if (endpoint.id in byokRunning) "Asking…" else "Ask")
+                }
+                byokAnswers[endpoint.id]?.let { answer ->
+                    TextButton(onClick = {
+                        onSaveWinnerToNotebook?.invoke(
+                            "Agent Compare winner — ${endpoint.name} (BYOK)\nPrompt: $prompt\nAnswer:\n$answer")
+                        savedNote = "Winner saved to notebook."
+                    }) { Text("🏆 Winner") }
+                }
+            }
+            byokStatuses[endpoint.id]?.takeIf { it.isNotBlank() }?.let {
+                Text(it, Modifier.padding(horizontal = 16.dp))
+            }
+            byokAnswers[endpoint.id]?.let { answer ->
+                Column(Modifier.fillMaxWidth().heightIn(max = 220.dp)
+                    .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp)) {
+                    SelectionContainer { Text(answer) }
+                }
+            }
+        }
+        Text(
+            "Local CLI agents (Claude Code, Codex, Antigravity…) run coding chats on this phone and cannot join this side-by-side web compare. Use their BYOK/API model above, or their web account pane.",
+            Modifier.padding(16.dp)
+        )
     }
 
     captured?.let { (account, text) ->
@@ -288,7 +343,7 @@ fun HubCompareScreen(
                         )
                         savedNote = "Winner saved to notebook."
                         captured = null
-                    }) { Text("Save winner to notebook") }
+                    }) { Text("🏆 Winner — save to notebook") }
                 }
             },
             dismissButton = {

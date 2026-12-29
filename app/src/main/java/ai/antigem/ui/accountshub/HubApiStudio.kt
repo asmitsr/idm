@@ -614,7 +614,7 @@ private fun validateHubApiUrl(raw: String): String? {
  * One non-streaming POST to {base}/chat/completions. Throws with a readable
  * message on failure; the key is stripped from any provider error text.
  */
-private fun hubApiChatCompletion(
+internal fun hubApiChatCompletion(
     baseUrl: String,
     key: String,
     model: String,
@@ -679,4 +679,19 @@ private fun hubApiChatCompletion(
     } finally {
         conn.disconnect()
     }
+}
+
+
+/** One prompt to a BYOK endpoint for Agent Compare. Blocking; call off main thread. */
+internal fun hubByokCompareAnswer(context: Context, endpoint: HubApiEndpoint, prompt: String): String {
+    val prefs = context.getSharedPreferences(STUDIO_PREFS, Context.MODE_PRIVATE)
+    val baseUrl = prefs.getString("url_${endpoint.id}", endpoint.baseUrl) ?: endpoint.baseUrl
+    validateHubApiUrl(baseUrl)?.let { throw IllegalStateException(it) }
+    val model = prefs.getString("model_${endpoint.id}", endpoint.defaultModel) ?: endpoint.defaultModel
+    val key = HubApiKeyStore.load(context, endpoint.id)
+    if (endpoint.needsKey && key.isBlank())
+        throw IllegalStateException("No API key saved for ${endpoint.name}. Add it in API Studio first.")
+    return hubApiChatCompletion(baseUrl, key, model,
+        prefs.getString("system_prompt", "") ?: "",
+        listOf(HubApiMessage("user", prompt)))
 }

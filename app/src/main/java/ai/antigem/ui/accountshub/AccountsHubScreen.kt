@@ -74,8 +74,11 @@ import android.security.keystore.KeyProperties
  * share one session — it never pretends isolation exists when it does not.
  *
  * No password is ever asked for, stored or handled here: the user signs in
- * on the provider's own page inside the WebView. No proxy, timezone or
- * identity spoofing, and no claim of bypassing any provider limit.
+ * on the provider's own page inside the WebView. Optional per-account
+ * proxy (global in effect) and experimental timezone live in HubAdvanced
+ * with their limits stated in the UI; no claim of bypassing any provider
+ * limit. File upload/camera, downloads and sign-in popups come from the
+ * shared createHubWebView factory.
  */
 
 data class HubProvider(val id: String, val name: String, val url: String)
@@ -97,7 +100,7 @@ data class HubAccount(
     val name: String,
     val profileName: String
 ) {
-    val provider: HubProvider get() = HUB_PROVIDERS.first { it.id == providerId }
+    val provider: HubProvider get() = ALL_HUB_PROVIDERS.first { it.id == providerId }
 }
 
 /** Account list only (names + profile ids). Never credentials. */
@@ -118,7 +121,7 @@ object AccountsHubStore {
                     name = o.optString("name"),
                     profileName = o.getString("profileName")
                 )
-            }.filter { a -> HUB_PROVIDERS.any { it.id == a.providerId } }
+            }.filter { a -> ALL_HUB_PROVIDERS.any { it.id == a.providerId } }
         }.getOrDefault(emptyList())
     }
 
@@ -191,6 +194,10 @@ fun AccountsHubScreen(cardBg: Color, cardBorder: BorderStroke, onOpenApiKeys: ((
     var unlocked by remember { mutableStateOf(!AccountsHubStore.hasPin(context)) }
     var pinDialog by remember { mutableStateOf(false) }
     var cookieTarget by remember { mutableStateOf<HubAccount?>(null) }
+    var apiStudio by remember { mutableStateOf(false) }
+    var advancedTarget by remember { mutableStateOf<HubAccount?>(null) }
+    var categoryFilter by remember { mutableStateOf<HubCategory?>(null) }
+    var categories by remember { mutableStateOf(HubCategoryStore.load(context)) }
     var syncStatus by remember { mutableStateOf("") }
     var notebook by remember {
         mutableStateOf(
@@ -201,18 +208,53 @@ fun AccountsHubScreen(cardBg: Color, cardBorder: BorderStroke, onOpenApiKeys: ((
     val isolated = remember {
         WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)
     }
+    // Host Activity file-picker wiring (item 15): one launcher for the
+    // account view and every Compare pane; results go to whichever pane
+    // asked. Camera capture is offered for image inputs when the app
+    // declares the FileProvider (see HOOKS.md).
+    val fileChooserCallback = rememberHubFileChooserCallback()
+    var cookieStatus by remember { mutableStateOf("") }
 
     if (!unlocked) {
         PinGate(onUnlock = { unlocked = true })
         return
     }
     if (comparing.isNotEmpty()) {
-        CompareView(comparing, prompt, onClose = { comparing = emptyList() })
+        HubCompareScreen(comparing, prompt,
+            onSaveWinnerToNotebook = { text ->
+                notebook = if (notebook.isBlank()) text else notebook + "\n\n" + text
+                context.getSharedPreferences("accounts_hub", Context.MODE_PRIVATE)
+                    .edit().putString("notebook", notebook).apply()
+            },
+            fileChooserCallback = fileChooserCallback,
+            onClose = {
+                comparing = emptyList()
+                // The global proxy must not leak into the rest of IDM.
+                HubAdvanced.clearProxy { }
+            })
+        return
+    }
+    if (apiStudio) {
+        HubApiStudioScreen(onClose = { apiStudio = false },
+            onSaveToNotebook = { text ->
+                notebook = if (notebook.isBlank()) text else notebook + "\n\n" + text
+                context.getSharedPreferences("accounts_hub", Context.MODE_PRIVATE)
+                    .edit().putString("notebook", notebook).apply()
+            })
         return
     }
     val current = openAccount
     if (current != null) {
-        AccountWebView(account = current, onClose = { openAccount = null })
+        AccountWebView(
+            account = current,
+            fileChooserCallback = fileChooserCallback,
+            onClose = {
+                openAccount = null
+                // Applied on open, cleared on close: the global proxy
+                // belongs to this account screen only.
+                HubAdvanced.clearProxy { }
+            }
+        )
         return
     }
 
@@ -236,6 +278,9 @@ fun AccountsHubScreen(cardBg: Color, cardBorder: BorderStroke, onOpenApiKeys: ((
             modifier = Modifier.fillMaxWidth()
         )
         Spacer(Modifier.height(8.dp))
+        HubDashboardStats(accounts, categories)
+        HubCategoryFilterRow(accounts, categories, categoryFilter) { categoryFilter = it }
+        Spacer(Modifier.height(8.dp))
         OutlinedTextField(
             value = prompt, onValueChange = { prompt = it },
             label = { Text("Broadcast prompt (tick 2-4 accounts below)") },
@@ -256,9 +301,9 @@ fun AccountsHubScreen(cardBg: Color, cardBorder: BorderStroke, onOpenApiKeys: ((
         }
         Spacer(Modifier.height(8.dp))
 
-        HUB_PROVIDERS.forEach { provider ->
+        ALL_HUB_PROVIDERS.forEach { provider ->
             Text(provider.name, fontWeight = FontWeight.SemiBold)
-            accounts.filter { it.providerId == provider.id &&
+            accounts.filter { it.providerId == provider.id && (categoryFilter == null || categories[it.id] == categoryFilter) &&
                 (search.isBlank() || it.name.contains(search, true) || provider.name.contains(search, true)) }
                 .forEach { account ->
                 Card(
@@ -281,6 +326,7 @@ fun AccountsHubScreen(cardBg: Color, cardBorder: BorderStroke, onOpenApiKeys: ((
                         )
                         TextButton(onClick = { renaming = account }) { Text("Rename") }
                         TextButton(onClick = { cookieTarget = account }) { Text("Cookies") }
+                        TextButton(onClick = { advancedTarget = account }) { Text("Advanced") }
                         TextButton(onClick = {
                             val i = accounts.indexOf(account)
                             if (i > 0) {
@@ -315,6 +361,7 @@ fun AccountsHubScreen(cardBg: Color, cardBorder: BorderStroke, onOpenApiKeys: ((
         Text("API keys (BYOK)", fontWeight = FontWeight.SemiBold)
         Text("Use your own provider API keys in IDM's existing provider settings. " +
             "Accounts Hub does not store API keys.")
+        TextButton(onClick = { apiStudio = true }) { Text("Open API Studio (your own key)") }
         if (onOpenApiKeys != null) TextButton(onClick = onOpenApiKeys) {
             Text("Open provider / API key settings")
         }
@@ -361,8 +408,12 @@ fun AccountsHubScreen(cardBg: Color, cardBorder: BorderStroke, onOpenApiKeys: ((
             }) { Text("Copy export JSON") }
         }
         if (syncStatus.isNotBlank()) Text(syncStatus)
-        Text("Per-account proxy/timezone is not included: Android WebView proxy is global, " +
-            "not per profile, and spoofing location to evade provider limits is not supported.")
+        if (cookieStatus.isNotBlank()) Text(cookieStatus)
+        Text("Per-account proxy/timezone (Advanced on each account): Android WebView " +
+            "proxy is global, not per profile — it is applied when an account opens " +
+            "and cleared when it closes, and affects every WebView while on. " +
+            "Timezone is an experimental JS override; the server still sees your " +
+            "real IP timezone.")
         Spacer(Modifier.height(8.dp))
         Text("Notebook / prompt templates", fontWeight = FontWeight.SemiBold)
         OutlinedTextField(
@@ -375,8 +426,38 @@ fun AccountsHubScreen(cardBg: Color, cardBorder: BorderStroke, onOpenApiKeys: ((
             label = { Text("Notes and reusable prompts (saved on this phone only)") },
             modifier = Modifier.fillMaxWidth()
         )
+        Spacer(Modifier.height(16.dp))
+        HubLanSyncSection(accounts, notebook, categories) { parsed ->
+            accounts = parsed.accounts.mapNotNull { imp -> hubProviderOrNull(imp.providerId)?.let { AccountsHubStore.newAccount(it, imp.name) } }
+            AccountsHubStore.save(context, accounts)
+            notebook = parsed.notebook
+            context.getSharedPreferences("accounts_hub", Context.MODE_PRIVATE)
+                .edit().putString("notebook", notebook).apply()
+        }
+        Spacer(Modifier.height(16.dp))
+        val (hubTheme, pickHubTheme) = rememberHubTheme()
+        HubThemePicker(hubTheme) { pickHubTheme(it) }
+        Spacer(Modifier.height(16.dp))
+        HubHelpSection()
+        Spacer(Modifier.height(16.dp))
+        HubBugReportSection()
     }
 
+    advancedTarget?.let { account ->
+        AlertDialog(
+            onDismissRequest = { advancedTarget = null },
+            title = { Text("Advanced: " + account.name.ifBlank { account.provider.name }) },
+            text = { Column(Modifier.verticalScroll(rememberScrollState())) {
+                DesktopModeToggle(account) { }
+                HubCategoryPicker(categories[account.id] ?: HubCategory.OTHER) { cat ->
+                    categories = categories + (account.id to cat)
+                    HubCategoryStore.save(context, categories)
+                }
+                HubAdvancedSection(account)
+            } },
+            confirmButton = { TextButton(onClick = { advancedTarget = null }) { Text("Close") } }
+        )
+    }
 
     cookieTarget?.let { account ->
         var cookieText by remember(account) { mutableStateOf("") }
@@ -384,17 +465,21 @@ fun AccountsHubScreen(cardBg: Color, cardBorder: BorderStroke, onOpenApiKeys: ((
             onDismissRequest = { cookieTarget = null },
             title = { Text("Import cookies for ${account.provider.name}") },
             text = {
-                Column {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
                     Text("Only for your own account. Cookies are a live sign-in: anyone with them " +
                         "can act as you. They go straight into this account's WebView profile, " +
-                        "are never stored, logged or synced by IDM. Paste as name=value; name2=value2")
+                        "are never stored, logged or synced by IDM. Accepted: " +
+                        "name=value; name2=value2, Set-Cookie lines (Domain/Path/" +
+                        "Expires/Max-Age/Secure/HttpOnly/SameSite honoured), or a " +
+                        "Netscape cookies.txt. Expired cookies are skipped and reported.")
                     Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(cookieText, { cookieText = it }, label = { Text("Cookie string") }, modifier = Modifier.fillMaxWidth())
+                    OutlinedTextField(cookieText, { cookieText = it }, label = { Text("Cookies") }, modifier = Modifier.fillMaxWidth())
                 }
             },
             confirmButton = {
                 Button(enabled = cookieText.isNotBlank(), onClick = {
-                    importCookies(account, cookieText)
+                    cookieStatus = HubAdvanced.importPastedCookies(account, cookieText)
+                        .summary()
                     cookieText = ""
                     cookieTarget = null
                 }) { Text("Import") }
@@ -494,10 +579,14 @@ fun AccountsHubScreen(cardBg: Color, cardBorder: BorderStroke, onOpenApiKeys: ((
     }
 }
 
-@SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun AccountWebView(account: HubAccount, onClose: () -> Unit) {
+private fun AccountWebView(
+    account: HubAccount,
+    fileChooserCallback: HubFileChooserCallback?,
+    onClose: () -> Unit
+) {
     var webView by remember { mutableStateOf<WebView?>(null) }
+    var status by remember { mutableStateOf("") }
     BackHandler {
         val view = webView
         if (view != null && view.canGoBack()) view.goBack() else onClose()
@@ -515,22 +604,30 @@ private fun AccountWebView(account: HubAccount, onClose: () -> Unit) {
             )
             TextButton(onClick = { webView?.reload() }) { Text("Reload") }
         }
+        if (status.isNotBlank()) {
+            Text(status, Modifier.padding(horizontal = 16.dp))
+        }
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = { ctx ->
-                WebView(ctx).apply {
-                    // Bind the isolated profile before any content loads.
-                    if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
-                        ProfileStore.getInstance().getOrCreateProfile(account.profileName)
-                        WebViewCompat.setProfile(this, account.profileName)
+                // Shared factory: isolated profile, file upload + camera,
+                // downloads, sign-in popups, early timezone injection.
+                // initialUrl is null on purpose: the account's proxy is
+                // applied first (globally) and the page loads only in its
+                // callback, so the first request cannot race past it.
+                createHubWebView(
+                    context = ctx,
+                    account = account,
+                    desktopMode = HubDesktopMode.load(ctx, account),
+                    fileChooserCallback = fileChooserCallback,
+                    onStatus = { status = it },
+                    initialUrl = null
+                ).also { view ->
+                    webView = view
+                    HubAdvanced.applyStoredProxy(ctx, account) { message ->
+                        status = message
+                        view.loadUrl(account.provider.url)
                     }
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                    webViewClient = WebViewClient()
-                    webChromeClient = WebChromeClient()
-                    webView = this
-                    loadUrl(account.provider.url)
                 }
             },
             onRelease = { view ->
@@ -642,7 +739,7 @@ private fun parseMetadata(raw: String): Pair<List<Pair<String, HubProvider>>, St
     val arr = o.getJSONArray("accounts")
     val list = List(arr.length()) { i ->
         val a = arr.getJSONObject(i)
-        a.optString("name") to HUB_PROVIDERS.first { it.id == a.getString("providerId") }
+        a.optString("name") to ALL_HUB_PROVIDERS.first { it.id == a.getString("providerId") }
     }
     list to o.optString("notebook")
 }.getOrNull()
@@ -712,18 +809,6 @@ private object HubSecretStore {
     }
 }
 
-/**
- * User-supplied cookies for their own account, written only into that
- * account's WebView profile CookieManager. Never stored/logged/exported here.
- */
-private fun importCookies(account: HubAccount, raw: String) {
-    val manager: CookieManager = if (WebViewFeature.isFeatureSupported(WebViewFeature.MULTI_PROFILE)) {
-        runCatching {
-            ProfileStore.getInstance().getOrCreateProfile(account.profileName).cookieManager
-        }.getOrDefault(CookieManager.getInstance())
-    } else CookieManager.getInstance()
-    raw.split(";").map { it.trim() }.filter { it.contains("=") }.forEach { pair ->
-        manager.setCookie(account.provider.url, "$pair; Path=/; Secure")
-    }
-    manager.flush()
-}
+// Pasted cookie import lives in HubAdvanced.importPastedCookies: it parses
+// Cookie-header, Set-Cookie (attributes honoured) and Netscape formats and
+// reports imported/skipped counts instead of failing silently.

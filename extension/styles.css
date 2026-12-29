@@ -1,0 +1,59 @@
+/* Same UI UX Pro Max tokens as the desktop app: Flat Design, teal primary,
+   orange CTA, semantic tokens, 44px targets, visible focus, reduced motion.
+   No webfont: system stack only, so the extension makes zero requests. */
+:root {
+  color-scheme: light dark;
+  --primary: #0d9488;
+  --accent: #ea580c;
+  --bg: #f0fdfa;
+  --fg: #134e4a;
+  --card: #ffffff;
+  --muted: #475569;
+  --border: #99f6e4;
+  --ring: #0d9488;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b1514; --fg: #ccfbf1; --card: #12211f;
+    --muted: #94a3b8; --border: #1f3a37;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  font-family: "Plus Jakarta Sans", "Hind Siliguri", "Noto Sans Bengali",
+               system-ui, sans-serif;
+  background: var(--bg); color: var(--fg);
+  margin: 14px; font-size: 15px; line-height: 1.5;
+}
+body.popup { width: 300px; }
+h1 { font-size: 18px; margin: 0 0 8px; }
+.hint { color: var(--muted); font-size: 13px; }
+ul { list-style: none; padding: 0; margin: 12px 0; }
+li { margin: 6px 0; }
+li.row { display: flex; gap: 6px; }
+li.row .provider { flex: 1; }
+button.add-account {
+  flex: none; width: 44px; font-size: 20px; font-weight: 600;
+  background: var(--card); border: 1px solid var(--border);
+}
+button.add-account:hover { border-color: var(--primary); }
+button {
+  cursor: pointer; min-height: 44px; border-radius: 10px;
+  font-size: 15px; color: var(--fg);
+  transition: border-color 180ms ease, background-color 180ms ease;
+}
+button.provider {
+  display: flex; align-items: center; gap: 10px; width: 100%;
+  padding: 10px 12px; text-align: left;
+  background: var(--card); border: 1px solid var(--border);
+}
+button.provider:hover { border-color: var(--primary); }
+.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+#open-panel {
+  width: 100%; padding: 10px; font-weight: 600;
+  background: var(--accent); border: 1px solid var(--accent); color: #fff;
+}
+:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none; }
+}

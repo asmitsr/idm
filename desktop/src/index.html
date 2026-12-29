@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'self'; script-src 'self'; style-src 'self'">
+  <title>IDM Accounts Hub</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <h1>Accounts Hub</h1>
+  <p class="hint">প্রতিটি অ্যাকাউন্ট আলাদা প্রোফাইলে চলে — একই সার্ভিসে একাধিক
+     অ্যাকাউন্ট একসাথে লগইন থাকতে পারে। / Each account runs in its own
+     isolated profile, so several accounts of one service stay signed in
+     at the same time.</p>
+
+  <form id="add-form">
+    <label>Service / সার্ভিস
+      <select id="provider"></select>
+    </label>
+    <label class="grow">Label / নাম
+      <input id="label" maxlength="60"
+             placeholder="e.g. ChatGPT — Work / যেমন: ChatGPT — কাজ">
+    </label>
+    <button type="submit" class="primary">Add account / অ্যাকাউন্ট যোগ করুন</button>
+  </form>
+
+  <ul id="accounts"></ul>
+  <p id="empty" class="hint" hidden>No accounts yet. / এখনো কোনো অ্যাকাউন্ট নেই।</p>
+
+  <script src="renderer.js"></script>
+</body>
+</html>

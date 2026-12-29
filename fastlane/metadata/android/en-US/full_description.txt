@@ -1,0 +1,22 @@
+IDM is an Android AI workspace. Its Accounts Hub lets you keep several web
+accounts side by side, each in its own isolated browser session:
+
+- Add accounts for AI providers (such as Muse, ChatGPT, Claude, Gemini,
+  DeepSeek, Grok, Manus and Perplexity) plus WhatsApp Web and Telegram Web.
+- Each account keeps its own sign-in, separate from the others, using
+  isolated WebView profiles where the device supports them.
+- You always sign in on the provider's own page. IDM never sees, asks for,
+  or stores your passwords.
+- Compare 2-4 accounts side by side; the prompt is filled into the page for
+  you to review and send yourself. Nothing is sent automatically.
+- Sort accounts into Work, Personal, Research and Other, lock the hub with
+  a PIN, and switch on Desktop Mode when a site serves a cut-down page.
+- Move your account list and notebook to another phone with metadata-only
+  sync (copy/paste JSON, WebDAV, or a one-time-code LAN share). Cookies,
+  sessions and passwords never sync; you sign in again on the new phone.
+
+Honest limits: every provider's own rules, rate limits and security checks
+apply in full. IDM does not bypass provider limits, verification, or
+sign-in checks, and it does not spoof your location, timezone or identity.
+Some sites may block embedded browsers; in that case use the provider's
+official app or website.

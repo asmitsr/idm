@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>IDM Accounts Hub</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <h1>Accounts Hub</h1>
+  <p class="hint" id="isolation-hint">ক্লিক করলে লেবেল করা ট্যাব গ্রুপে খুলবে।
+     Chrome-এ Firefox-এর মতো container নেই — সব ট্যাব একই প্রোফাইলের কুকি
+     শেয়ার করে, তাই একই সার্ভিসের দ্বিতীয় অ্যাকাউন্ট প্রথম লগইন বদলে দেবে।
+     আসল আলাদা প্রোফাইলের জন্য ডেস্কটপ অ্যাপ ব্যবহার করুন। / Click to open in a
+     labelled tab group. Chrome has no Firefox-style containers — all tabs
+     share this profile's cookies, so a second account of one service
+     replaces the first login. For real isolation use the desktop app.</p>
+  <ul id="providers"></ul>
+  <script src="providers.js"></script>
+  <script src="ui.js"></script>
+</body>
+</html>

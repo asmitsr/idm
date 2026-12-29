@@ -381,6 +381,7 @@ dependencies {
   implementation(libs.okhttp)
   implementation(libs.okhttp.sse)
   implementation(libs.androidx.webkit)
+  implementation("com.google.zxing:core:3.6.0") // Accounts Hub LAN QR
   implementation(libs.kotlinx.serialization.json)
   implementation(libs.androidx.datastore.preferences)
 

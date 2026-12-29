@@ -1,0 +1,65 @@
+# DRAFT fdroiddata build metadata for IDM — NOT submitted.
+# Intended destination: fdroiddata repo, metadata/ai.antigem.yml
+# (file name = applicationId). Every TODO below must be resolved with real
+# values before an F-Droid inclusion request; do not submit with TODOs.
+#
+# Listing text/images are NOT duplicated here: F-Droid reads the Fastlane
+# tree in the app repo (fastlane/metadata/android/<locale>/...).
+#
+# AntiFeatures: none declared. WARNING for the inclusion discussion: the
+# app's whole purpose is signing in to proprietary third-party services
+# (AI providers, WhatsApp Web, Telegram Web), so F-Droid reviewers may
+# require the NonFreeNet anti-feature even though the app itself is free
+# software with no ads, tracking or proprietary dependencies. Accept their
+# call; do not argue it away.
+# TODO before submission: audit every Gradle dependency for F-Droid's
+# free-software rules (no proprietary SDKs / Google Play services / closed
+# binaries). ZXing core (Apache-2.0, QR) is fine. Remove or replace anything
+# that fails, or the app cannot enter the main repo.
+
+Categories:
+  - Internet
+  - Productivity
+# TODO: confirm the exact SPDX id against the repo LICENSE file
+# (GPL-3.0-only vs GPL-3.0-or-later); "GPL-3.0" alone is not accepted.
+License: GPL-3.0-only
+# TODO: AuthorName / AuthorEmail — fill in the name/address the maintainer
+# wants public on F-Droid, or omit both. Deliberately left out of this draft.
+WebSite: https://github.com/asmitsr/idm
+SourceCode: https://github.com/asmitsr/idm
+IssueTracker: https://github.com/asmitsr/idm/issues
+Changelog: https://github.com/asmitsr/idm/releases
+
+RepoType: git
+Repo: https://github.com/asmitsr/idm.git
+
+Builds:
+  # TODO: one block per release F-Droid should build. versionName,
+  # versionCode and commit must match a real tagged release exactly;
+  # the placeholders below will not build.
+  - versionName: 0.0.0-TODO
+    versionCode: 1
+    commit: TODO-tag-or-full-commit-hash
+    subdir: app
+    gradle:
+      - yes
+    # TODO: if the app module has product flavors, replace "yes" with the
+    # flavor name F-Droid should build; if the Gradle project root is not
+    # the repo root, add "subdir" for the root and adjust the one above.
+    # TODO: scandelete / srclibs / prebuild entries if the scanner flags
+    # anything (prebuilt jars, generated files, non-free assets).
+
+# TODO: reproducible builds (optional but preferred): publish the signed
+# release APK, then add Binaries + AllowedAPKSigningKeys so F-Droid can
+# verify its build matches and ship the developer-signed APK. Without it,
+# F-Droid signs with its own key and users cannot switch between the
+# GitHub/Obtainium build and the F-Droid build without reinstalling.
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags
+# TODO: set to the same real values as the newest Builds entry above.
+# UpdateCheckMode Tags requires version tags in the repo (e.g. v1.2.3);
+# if releases are not tagged that way, switch to UpdateCheckMode: HTTP
+# with an UpdateCheckData URL, or None and add build blocks manually.
+CurrentVersion: 0.0.0-TODO
+CurrentVersionCode: 1

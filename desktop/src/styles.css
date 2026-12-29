@@ -1,0 +1,65 @@
+/* Design tokens from UI UX Pro Max (local skill, --design-system,
+   "productivity desktop tool account manager minimal", density 7, motion 2):
+   Flat Design, teal primary, orange CTA, no gradients/shadows, 150-200ms
+   transitions. Font: Plus Jakarta Sans if installed, else system fonts —
+   no webfont download, so the app works fully offline and leaks no request.
+   Bengali falls back to Hind Siliguri / Noto Sans Bengali / system. */
+:root {
+  color-scheme: light dark;
+  --primary: #0d9488;
+  --accent: #ea580c;
+  --bg: #f0fdfa;
+  --fg: #134e4a;
+  --card: #ffffff;
+  --muted: #475569;
+  --border: #99f6e4;
+  --danger: #dc2626;
+  --ring: #0d9488;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b1514; --fg: #ccfbf1; --card: #12211f;
+    --muted: #94a3b8; --border: #1f3a37;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  font-family: "Plus Jakarta Sans", "Hind Siliguri", "Noto Sans Bengali",
+               system-ui, sans-serif;
+  background: var(--bg); color: var(--fg);
+  margin: 0 auto; padding: 24px; max-width: 820px;
+  font-size: 16px; line-height: 1.5;
+}
+h1 { font-size: 24px; margin: 0 0 8px; }
+.hint { color: var(--muted); font-size: 14px; }
+form {
+  display: flex; gap: 12px; flex-wrap: wrap; align-items: end;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 12px; padding: 16px; margin: 16px 0;
+}
+label { display: flex; flex-direction: column; gap: 4px; font-size: 14px; }
+label.grow { flex: 1; min-width: 220px; }
+input, select, button {
+  min-height: 44px; padding: 10px 12px; font-size: 15px;
+  border-radius: 8px; border: 1px solid var(--border);
+  background: var(--card); color: var(--fg);
+  transition: border-color 180ms ease, background-color 180ms ease;
+}
+button { cursor: pointer; }
+button.primary { background: var(--accent); border-color: var(--accent);
+                 color: #fff; font-weight: 600; }
+button.open { background: var(--primary); border-color: var(--primary);
+              color: #fff; font-weight: 600; }
+button.danger { color: var(--danger); }
+button:hover, input:hover, select:hover { border-color: var(--primary); }
+:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+ul { list-style: none; padding: 0; margin: 0; }
+li {
+  display: flex; gap: 8px; align-items: center;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 12px; padding: 12px 16px; margin: 8px 0;
+}
+li span { flex: 1; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none; }
+}

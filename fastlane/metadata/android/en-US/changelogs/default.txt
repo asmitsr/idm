@@ -1,0 +1,3 @@
+Accounts Hub: WhatsApp Web and Telegram Web providers, Desktop Mode,
+categories and dashboard counts, help in English and Bangla, bug-report
+helper, metadata-only LAN sync with QR code, and optional hub color themes.

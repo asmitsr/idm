@@ -1,0 +1,43 @@
+{
+  "manifest_version": 3,
+  "name": "IDM Accounts Hub",
+  "version": "0.1.0",
+  "description": "Open Muse, ChatGPT, Claude, Gemini, DeepSeek, Grok, Manus, Perplexity, WhatsApp and Telegram each in its own Firefox container \u2014 separate cookies and logins per account.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "IDM Accounts Hub",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "background": {
+    "scripts": [
+      "background.js"
+    ]
+  },
+  "sidebar_action": {
+    "default_title": "IDM Accounts Hub",
+    "default_panel": "sidepanel.html",
+    "default_icon": "icons/icon48.png"
+  },
+  "permissions": [
+    "tabs",
+    "contextualIdentities",
+    "storage"
+  ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "{323eff89-83af-4c16-b51e-09b51ff8cd63}",
+      "strict_min_version": "115.0"
+    }
+  }
+}

@@ -441,6 +441,7 @@ fun SettingsDialog(
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
+    var hubInitialProvider by remember { mutableStateOf<String?>(null) }
     var currentSection by remember { mutableStateOf(initialSection ?: if (initialClaudePage != null && claude != null) SettingsSection.CLAUDE_PAGE else SettingsSection.MAIN) }
     // the Ubuntu chroot shown on its page (null: the one in use)
     var chrootManagePath by remember { mutableStateOf<String?>(null) }
@@ -1012,7 +1013,8 @@ fun SettingsDialog(
                         onOpenGlobalContext = { currentSection = SettingsSection.GLOBAL_CONTEXT },
                         onOpenAgentMemory = { currentSection = SettingsSection.AGENT_MEMORY },
                         onOpenQueue = { currentSection = SettingsSection.MESSAGE_QUEUE },
-                        onOpenEgm = { currentSection = SettingsSection.EGM }
+                        onOpenEgm = { currentSection = SettingsSection.EGM },
+                        onOpenMuse = { hubInitialProvider = "muse"; currentSection = SettingsSection.ACCOUNTS_HUB }
                     )
                     SettingsSection.GLOBAL_CONTEXT -> GlobalContextScreen()
                     SettingsSection.EGM -> EgmScreen(cardBg = cardBg, cardBorder = cardBorder)
@@ -1150,6 +1152,8 @@ fun SettingsDialog(
                     SettingsSection.ACCOUNTS_HUB -> ai.antigem.ui.accountshub.AccountsHubScreen(
                         cardBg = cardBg,
                         cardBorder = cardBorder,
+                        initialProviderId = hubInitialProvider,
+                        onInitialConsumed = { hubInitialProvider = null },
                         onOpenApiKeys = { currentSection = SettingsSection.OPENCODE_PAGE }
                     )
                     SettingsSection.ADB_CONNECT -> AdbConnectScreen(

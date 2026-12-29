@@ -715,6 +715,8 @@
     "agents.setupUi.continueWithValue": "Continue with {value}",
     "agents.setupUi.continueWithSelectedcountAgents": "Continue with {selectedCount} agents",
     "agents.setupUi.agentsYouTurnOffDoNot": "Agents you turn off do not run at all: the local server starts without them and their settings and chats are hidden (chats stay on disk).",
+    "agents.setupUi.muse": "Muse",
+    "agents.setupUi.museDescription": "Meta AI Muse through Accounts Hub: muse.ai in isolated sessions, sign in on Muse's own page. Tap to open.",
     "agents.setupUi.noChanges": "No changes",
     "agents.setupUi.applyAndRestartApp": "Apply and restart app",
     "agents.setupUi.vibrateWhenAChatFinishes": "Vibrate when a chat finishes",

@@ -4,6 +4,7 @@ import ai.antigem.ui.components.bouncyVerticalScroll
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -195,6 +196,58 @@ fun AgentSelector(selected: Set<AgentKind>, onSelect: (Set<AgentKind>) -> Unit, 
     }
 }
 
+/**
+ * Muse in the Agents list, first like in Accounts Hub. Muse has no local CLI, so this is not a
+ * server agent: the card opens the Muse accounts in Accounts Hub (muse.ai in isolated WebView
+ * sessions, sign-in on Muse's own page, no password stored). The checkbox is its own on/off
+ * preference; it does not restart the local server like the agents below.
+ */
+@Composable
+private fun MuseAgentCard(onOpen: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val prefs = remember { context.getSharedPreferences("accounts_hub", android.content.Context.MODE_PRIVATE) }
+    var isOn by remember { mutableStateOf(prefs.getBoolean("muse_agent_enabled", true)) }
+    val accent = Color(0xFF0E9F6E)
+    Surface(
+        onClick = { if (isOn) onOpen() },
+        shape = RoundedCornerShape(16.dp),
+        color = if (isOn) accent.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface,
+        border = BorderStroke(if (isOn) 1.5.dp else 1.dp, if (isOn) accent.copy(alpha = 0.8f) else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f)),
+        modifier = Modifier.fillMaxWidth().semantics {
+            role = Role.Checkbox
+            toggleableState = ToggleableState(isOn)
+        }
+    ) {
+        Row(Modifier.padding(14.dp).alpha(if (isOn) 1f else 0.55f), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).background(accent.copy(alpha = 0.18f)),
+                contentAlignment = Alignment.Center
+            ) { Text("M", color = accent, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(L.agents.setupUi.muse, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(L.agents.setupUi.museDescription, fontSize = 12.sp, lineHeight = 16.sp, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.62f))
+            }
+            Spacer(Modifier.width(10.dp))
+            Box(
+                Modifier
+                    .size(20.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .border(1.5.dp, if (isOn) accent else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f), RoundedCornerShape(6.dp))
+                    .background(if (isOn) accent else Color.Transparent)
+                    .clickable {
+                        isOn = !isOn
+                        prefs.edit().putBoolean("muse_agent_enabled", isOn).apply()
+                    }
+                    .clearAndSetSemantics { },
+                contentAlignment = Alignment.Center
+            ) {
+                if (isOn) Text("✓", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
 /** Settings → Agents: change the selection; applying stops the local server and restarts the app with the new agents. */
 @Composable
 fun AgentsSettingsPage(
@@ -205,7 +258,8 @@ fun AgentsSettingsPage(
     onOpenGlobalContext: (() -> Unit)? = null,
     onOpenAgentMemory: (() -> Unit)? = null,
     onOpenQueue: (() -> Unit)? = null,
-    onOpenEgm: (() -> Unit)? = null
+    onOpenEgm: (() -> Unit)? = null,
+    onOpenMuse: (() -> Unit)? = null
 ) {
     var selected by remember(enabled) { mutableStateOf(enabled) }
     var confirm by remember { mutableStateOf(false) }
@@ -217,6 +271,13 @@ fun AgentsSettingsPage(
             color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
         )
         Spacer(Modifier.height(14.dp))
+        if (onOpenMuse != null) {
+            SearchableSetting(
+                SettingsSection.AGENTS, L.agents.setupUi.muse, hint = L.agents.setupUi.museDescription,
+                keywords = "muse meta ai accounts hub web"
+            ) { MuseAgentCard(onOpenMuse) }
+            Spacer(Modifier.height(10.dp))
+        }
         AgentSelector(selected, { selected = it })
         Spacer(Modifier.height(18.dp))
         Button(

@@ -4299,6 +4299,8 @@
     "agents.setupUi.continueWithValue": "{value} দিয়ে চালিয়ে যান",
     "agents.setupUi.continueWithSelectedcountAgents": "{selectedCount}টি agent দিয়ে চালিয়ে যান",
     "agents.setupUi.agentsYouTurnOffDoNot": "বন্ধ করা agent একদমই চলে না: local server সেগুলো ছাড়াই শুরু হয় আর তাদের settings ও chat লুকানো থাকে (chat disk-এ থাকে)।",
+    "agents.setupUi.muse": "Muse",
+    "agents.setupUi.museDescription": "Accounts Hub দিয়ে Meta AI Muse: আলাদা session-এ muse.ai, Muse-এর নিজের page-এ sign in। খুলতে tap করুন।",
     "agents.setupUi.noChanges": "কোনো পরিবর্তন নেই",
     "agents.setupUi.applyAndRestartApp": "প্রয়োগ করে app restart করুন",
     "agents.setupUi.vibrateWhenAChatFinishes": "Chat শেষ হলে vibrate করুন",

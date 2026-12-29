@@ -181,17 +181,25 @@ object AccountsHubStore {
 }
 
 @Composable
-fun AccountsHubScreen(cardBg: Color, cardBorder: BorderStroke, onOpenApiKeys: (() -> Unit)? = null) {
+fun AccountsHubScreen(cardBg: Color, cardBorder: BorderStroke, onOpenApiKeys: (() -> Unit)? = null, initialProviderId: String? = null, onInitialConsumed: (() -> Unit)? = null) {
     val context = LocalContext.current
     var accounts by remember { mutableStateOf(AccountsHubStore.load(context)) }
-    var openAccount by remember { mutableStateOf<HubAccount?>(null) }
-    var adding by remember { mutableStateOf<HubProvider?>(null) }
+    // Opened from the Agents list (Muse card): go straight to that provider's first account,
+    // or to adding one when none exists yet. PIN lock below still applies first.
+    var openAccount by remember { mutableStateOf(accounts.firstOrNull { it.providerId == initialProviderId }) }
+    var adding by remember {
+        mutableStateOf(
+            if (initialProviderId != null && accounts.none { it.providerId == initialProviderId })
+                ALL_HUB_PROVIDERS.firstOrNull { it.id == initialProviderId } else null
+        )
+    }
     var renaming by remember { mutableStateOf<HubAccount?>(null) }
     var search by remember { mutableStateOf("") }
     var prompt by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<Set<String>>(emptySet()) }
     var comparing by remember { mutableStateOf<List<HubAccount>>(emptyList()) }
     var unlocked by remember { mutableStateOf(!AccountsHubStore.hasPin(context)) }
+    androidx.compose.runtime.LaunchedEffect(Unit) { if (initialProviderId != null) onInitialConsumed?.invoke() }
     var pinDialog by remember { mutableStateOf(false) }
     var cookieTarget by remember { mutableStateOf<HubAccount?>(null) }
     var apiStudio by remember { mutableStateOf(false) }

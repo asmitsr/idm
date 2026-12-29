@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -29,6 +31,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -272,39 +275,48 @@ fun AccountsHubScreen(cardBg: Color, cardBorder: BorderStroke, onOpenApiKeys: ((
         return
     }
 
+    // Host screen already shows the "Accounts Hub" header — do not repeat
+    // it here (that duplicate clipped against the host title).
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp)
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Accounts Hub", fontWeight = FontWeight.Bold)
-        Spacer(Modifier.height(4.dp))
         Text(
             if (isolated)
                 "Each account keeps its own signed-in session, separate from the others. " +
                     "You sign in on the provider's own page; IDM never sees or stores your password."
             else
                 "This phone's WebView does not support isolated sessions, so accounts would " +
-                    "share one sign-in. Update Android System WebView to use separate accounts."
+                    "share one sign-in. Update Android System WebView to use separate accounts.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
         )
-        Spacer(Modifier.height(16.dp))
         OutlinedTextField(
             value = search, onValueChange = { search = it },
             label = { Text("Search accounts") }, singleLine = true,
+            shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth()
         )
-        Spacer(Modifier.height(8.dp))
         HubDashboardStats(accounts, categories)
         HubCategoryFilterRow(accounts, categories, categoryFilter) { categoryFilter = it }
-        Spacer(Modifier.height(8.dp))
+        Text("Agent Compare", style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.SemiBold)
         OutlinedTextField(
             value = prompt, onValueChange = { prompt = it },
-            label = { Text("Agent Compare prompt — one task for every agent") },
+            label = { Text("One task for every agent") },
+            shape = RoundedCornerShape(16.dp),
             modifier = Modifier.fillMaxWidth()
         )
-        Row {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
             Button(
                 enabled = selected.size + selectedByok.size in 2..7 && selected.size <= 4,
                 onClick = { comparing = accounts.filter { it.id in selected }; comparingActive = true }
-            ) { Text("Agent Compare") }
+            ) { Text("Compare") }
             TextButton(onClick = {
                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                 cm.setPrimaryClip(ClipData.newPlainText("prompt", prompt))
@@ -313,29 +325,53 @@ fun AccountsHubScreen(cardBg: Color, cardBorder: BorderStroke, onOpenApiKeys: ((
                 Text(if (AccountsHubStore.hasPin(context)) "Change PIN" else "Set PIN lock")
             }
         }
-        Text("BYOK models in compare (key saved in API Studio):", fontWeight = FontWeight.SemiBold)
+        Text("BYOK models (key saved in API Studio)",
+            style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
         HUB_API_ENDPOINTS.forEach { endpoint ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Checkbox(checked = endpoint.id in selectedByok, onCheckedChange = { on ->
                     selectedByok = if (on) selectedByok + endpoint.id else selectedByok - endpoint.id
                 })
-                Text(endpoint.name + if (endpoint.needsKey && !HubApiKeyStore.has(context, endpoint.id)) " (no key yet)" else "")
+                Text(
+                    endpoint.name + if (endpoint.needsKey && !HubApiKeyStore.has(context, endpoint.id)) " (no key yet)" else "",
+                    style = MaterialTheme.typography.bodyMedium
+                )
             }
         }
-        Text("Tick web accounts below (Muse first) and/or BYOK models, write one prompt, tap Agent Compare, send to all, then pick the 🏆 winner.")
-        Spacer(Modifier.height(8.dp))
+        Text(
+            "Tick accounts below and/or BYOK models, write one prompt, tap Compare, then pick the winner.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
 
         ALL_HUB_PROVIDERS.forEach { provider ->
-            Text(provider.name, fontWeight = FontWeight.SemiBold)
+            Row(
+                Modifier.fillMaxWidth().padding(top = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    provider.name, Modifier.weight(1f),
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+                TextButton(onClick = { adding = provider }) {
+                    Icon(Icons.Outlined.Add, contentDescription = null)
+                    Text("Add account")
+                }
+            }
             accounts.filter { it.providerId == provider.id && (categoryFilter == null || categories[it.id] == categoryFilter) &&
                 (search.isBlank() || it.name.contains(search, true) || provider.name.contains(search, true)) }
                 .forEach { account ->
                 Card(
-                    Modifier.fillMaxWidth().padding(vertical = 4.dp)
-                        .clickable { openAccount = account }
+                    Modifier.fillMaxWidth()
+                        .clickable { openAccount = account },
+                    shape = RoundedCornerShape(16.dp)
                 ) {
                     Row(
-                        Modifier.fillMaxWidth().padding(12.dp),
+                        Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Checkbox(
@@ -346,7 +382,9 @@ fun AccountsHubScreen(cardBg: Color, cardBorder: BorderStroke, onOpenApiKeys: ((
                         )
                         Text(
                             account.name.ifBlank { provider.name },
-                            Modifier.weight(1f)
+                            Modifier.weight(1f),
+                            style = MaterialTheme.typography.bodyLarge,
+                            fontWeight = FontWeight.Medium
                         )
                         TextButton(onClick = { renaming = account }) { Text("Rename") }
                         TextButton(onClick = { cookieTarget = account }) { Text("Cookies") }
@@ -373,26 +411,25 @@ fun AccountsHubScreen(cardBg: Color, cardBorder: BorderStroke, onOpenApiKeys: ((
                     }
                 }
             }
-            TextButton(onClick = { adding = provider }) {
-                Icon(Icons.Outlined.Add, contentDescription = null)
-                Text("Add ${provider.name} account")
-            }
-            Spacer(Modifier.height(12.dp))
         }
 
 
         Spacer(Modifier.height(8.dp))
-        Text("API keys (BYOK)", fontWeight = FontWeight.SemiBold)
+        Text("API keys (BYOK)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Text("Use your own provider API keys in IDM's existing provider settings. " +
-            "Accounts Hub does not store API keys.")
+            "Accounts Hub does not store API keys.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
         TextButton(onClick = { apiStudio = true }) { Text("Open API Studio (your own key)") }
         if (onOpenApiKeys != null) TextButton(onClick = onOpenApiKeys) {
             Text("Open provider / API key settings")
         }
         Spacer(Modifier.height(8.dp))
-        Text("Sync account list and notebook (WebDAV)", fontWeight = FontWeight.SemiBold)
+        Text("Sync account list and notebook (WebDAV)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         Text("Syncs only account names, providers and notebook/templates. " +
-            "Never cookies, sessions or passwords. Use HTTPS WebDAV you trust.")
+            "Never cookies, sessions or passwords. Use HTTPS WebDAV you trust.",
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
         var davUrl by remember { mutableStateOf(context.getSharedPreferences("accounts_hub", Context.MODE_PRIVATE).getString("dav_url", "") ?: "") }
         var davUser by remember { mutableStateOf(context.getSharedPreferences("accounts_hub", Context.MODE_PRIVATE).getString("dav_user", "") ?: "") }
         var davPass by remember { mutableStateOf(HubSecretStore.load(context)) }
@@ -437,9 +474,11 @@ fun AccountsHubScreen(cardBg: Color, cardBorder: BorderStroke, onOpenApiKeys: ((
             "proxy is global, not per profile — it is applied when an account opens " +
             "and cleared when it closes, and affects every WebView while on. " +
             "Timezone is an experimental JS override; the server still sees your " +
-            "real IP timezone.")
+            "real IP timezone.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant)
         Spacer(Modifier.height(8.dp))
-        Text("Notebook / prompt templates", fontWeight = FontWeight.SemiBold)
+        Text("Notebook / prompt templates", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
         OutlinedTextField(
             value = notebook,
             onValueChange = {

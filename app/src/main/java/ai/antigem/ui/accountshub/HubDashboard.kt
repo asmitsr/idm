@@ -3,19 +3,21 @@ package ai.antigem.ui.accountshub
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -167,22 +169,33 @@ fun HubDashboardStats(
 
 @Composable
 private fun StatCard(value: Int, label: String, modifier: Modifier = Modifier) {
-    Card(modifier) {
+    Card(
+        modifier,
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surface
+        ),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
         Column(
-            Modifier.fillMaxWidth().padding(12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            Modifier.fillMaxWidth().heightIn(min = 76.dp)
+                .padding(horizontal = 8.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
             Text(
                 value.toString(),
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
+                color = MaterialTheme.colorScheme.onSurface
             )
-            Spacer(Modifier.height(4.dp))
+            Spacer(Modifier.height(2.dp))
             Text(
                 label,
                 style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                maxLines = 1
             )
         }
     }
@@ -192,6 +205,7 @@ private fun StatCard(value: Int, label: String, modifier: Modifier = Modifier) {
  * Category filter chips (All + each category) with real counts.
  * Selected chip uses the primary color; every chip is a 48dp touch target.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HubCategoryFilterRow(
     accounts: List<HubAccount>,
@@ -201,9 +215,10 @@ fun HubCategoryFilterRow(
     bengali: Boolean = false,
     onSelect: (HubCategory?) -> Unit
 ) {
-    Row(
-        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    FlowRow(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         FilterChipBox(
             label = (if (bengali) "সব" else "All") + " (${accounts.size})",
@@ -224,6 +239,7 @@ fun HubCategoryFilterRow(
 }
 
 /** Small category picker for one account (e.g. in its rename dialog). */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HubCategoryPicker(
     current: HubCategory,
@@ -231,9 +247,10 @@ fun HubCategoryPicker(
     bengali: Boolean = false,
     onPick: (HubCategory) -> Unit
 ) {
-    Row(
-        modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    FlowRow(
+        modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         HubCategory.values().forEach { category ->
             FilterChipBox(
@@ -248,13 +265,13 @@ fun HubCategoryPicker(
 @Composable
 private fun FilterChipBox(label: String, selected: Boolean, onClick: () -> Unit) {
     val background = if (selected) MaterialTheme.colorScheme.primary
-    else MaterialTheme.colorScheme.surfaceVariant
+    else MaterialTheme.colorScheme.surfaceContainerLow
     val foreground = if (selected) MaterialTheme.colorScheme.onPrimary
     else MaterialTheme.colorScheme.onSurfaceVariant
     Box(
-        Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(24.dp))
+        Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(20.dp))
             .background(background).clickable(onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(

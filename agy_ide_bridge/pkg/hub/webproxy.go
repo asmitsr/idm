@@ -87,18 +87,19 @@ type WebProxy struct {
 	cfg     webConfig
 	mgr     *HubManager
 	srv     *http.Server
-	logins  map[string]webLogin
+	logins  map[[sha256.Size]byte]webLogin
 	sockets map[*websocket.Conn]struct{}
 }
 
 type webLogin struct {
 	cascade string
 	expires time.Time
+	used    bool
 }
 
 // NewWebProxy reads the saved settings from dir (the bridge's private folder, ~/.antigem_bridge).
 func NewWebProxy(dir string) *WebProxy {
-	p := &WebProxy{file: filepath.Join(dir, "agy_web.json"), logins: map[string]webLogin{}, sockets: map[*websocket.Conn]struct{}{}}
+	p := &WebProxy{file: filepath.Join(dir, "agy_web.json"), logins: map[[sha256.Size]byte]webLogin{}, sockets: map[*websocket.Conn]struct{}{}}
 	if b, err := os.ReadFile(p.file); err == nil {
 		_ = json.Unmarshal(b, &p.cfg)
 	}
@@ -199,7 +200,7 @@ func (p *WebProxy) stopLocked() {
 		_ = c.Close()
 	}
 	p.sockets = map[*websocket.Conn]struct{}{}
-	p.logins = map[string]webLogin{}
+	p.logins = map[[sha256.Size]byte]webLogin{}
 }
 
 // Reset stops browser access and removes its saved config file (used when agy data is deleted on uninstall).
@@ -306,6 +307,7 @@ func (p *WebProxy) handleSettings(w http.ResponseWriter, r *http.Request) {
 
 // handleLink gives a one-time login link (valid webLoginTTL) that opens the chat in the web UI.
 func (p *WebProxy) handleLink(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
 	cascade := r.URL.Query().Get("cascade")
 	if cascade != "" && !cascadeIDRe.MatchString(cascade) {
 		webJSON(w, http.StatusBadRequest, map[string]interface{}{"success": false, "error": "invalid cascade id"})
@@ -327,7 +329,7 @@ func (p *WebProxy) handleLink(w http.ResponseWriter, r *http.Request) {
 	}
 	if !p.mgr.hubPortOpen() {
 		webJSON(w, http.StatusOK, map[string]interface{}{"success": false, "web_enabled": true, "hub_online": false,
-			"error": "the Antigravity hub is not running"})
+			"reason": "hub_offline", "error": "the Antigravity hub is not running"})
 		return
 	}
 	now := time.Now()
@@ -342,7 +344,7 @@ func (p *WebProxy) handleLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	t := base64.RawURLEncoding.EncodeToString(b)
-	p.logins[t] = webLogin{cascade: cascade, expires: now.Add(webLoginTTL)}
+	p.logins[sha256.Sum256([]byte(t))] = webLogin{cascade: cascade, expires: now.Add(webLoginTTL)}
 	link := fmt.Sprintf("http://127.0.0.1:%d%s?t=%s", p.cfg.Port, webLoginPath, t)
 	webJSON(w, http.StatusOK, map[string]interface{}{"success": true, "web_enabled": true, "hub_online": true,
 		"url": link, "port": p.cfg.Port, "expires_in": int(webLoginTTL.Seconds())})
@@ -433,18 +435,43 @@ func (p *WebProxy) serveProxy(w http.ResponseWriter, r *http.Request) {
 // serveLogin trades a one-time link for the cookie. The page then moves on by script: a redirect would still count
 // as the cross-site navigation that opened the link, and the SameSite=Strict cookie would not be sent with it.
 func (p *WebProxy) serveLogin(w http.ResponseWriter, r *http.Request, key string) {
+	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Referrer-Policy", "no-referrer")
+	if r.Method != http.MethodGet {
+		w.Header().Set("Allow", "GET")
+		w.WriteHeader(http.StatusMethodNotAllowed)
+		return
+	}
+	for _, h := range []string{"Purpose", "Sec-Purpose", "X-Purpose"} {
+		if strings.Contains(strings.ToLower(r.Header.Get(h)), "prefetch") {
+			w.WriteHeader(http.StatusNoContent)
+			return
+		}
+	}
+
 	t := r.URL.Query().Get("t")
+	id := sha256.Sum256([]byte(t))
 	p.mu.Lock()
-	login, ok := p.logins[t]
-	if ok {
-		delete(p.logins, t)
+	login, ok := p.logins[id]
+	var reason string
+	switch {
+	case !ok || t == "":
+		reason = "missing"
+	case time.Now().After(login.expires):
+		reason = "expired"
+	case login.used:
+		reason = "used"
+	default:
+		// Retain only a marker until the original expiry for duplicate request diagnostics.
+		p.logins[id] = webLogin{used: true, expires: login.expires}
 	}
 	p.mu.Unlock()
-	if !ok || t == "" || time.Now().After(login.expires) {
+	if reason != "" {
 		if p.cookieOK(r, key) {
 			// an old link opened again by a logged-in browser: just go to the web UI
 			login = webLogin{}
 		} else {
+			log.Printf("[AGY Web] sign-in rejected (%s)", reason)
 			webPage(w, http.StatusUnauthorized, "This link has expired",
 				"Open the page again with the Browser chip in an Antigravity chat in IDM.")
 			return
@@ -460,8 +487,6 @@ func (p *WebProxy) serveLogin(w http.ResponseWriter, r *http.Request, key string
 	}
 	js, _ := json.Marshal(target)
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Referrer-Policy", "no-referrer")
 	_, _ = fmt.Fprintf(w, `<!doctype html><html><head><meta charset="utf-8"><title>Antigravity</title></head><body>`+
 		`<script>location.replace(%s)</script><noscript><a href="%s">Open Antigravity</a></noscript></body></html>`,
 		js, html.EscapeString(target))

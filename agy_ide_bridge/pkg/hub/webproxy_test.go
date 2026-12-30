@@ -2,6 +2,7 @@ package hub
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -12,6 +13,7 @@ import (
 	"net/url"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gorilla/websocket"
 
@@ -122,6 +124,23 @@ func TestWebProxy(t *testing.T) {
 		t.Fatalf("bad host: %v %v", resp, err)
 	}
 
+	for _, method := range []string{http.MethodHead, http.MethodPost, http.MethodGet} {
+		probe, _ := http.NewRequest(method, link, nil)
+		want := http.StatusMethodNotAllowed
+		if method == http.MethodGet {
+			probe.Header.Set("Sec-Purpose", "prefetch;prerender")
+			want = http.StatusNoContent
+		}
+		resp, err := plain.Do(probe)
+		if err != nil {
+			t.Fatal("probe failed")
+		}
+		resp.Body.Close()
+		if resp.StatusCode != want || len(resp.Cookies()) != 0 || resp.Header.Get("Cache-Control") != "no-store" {
+			t.Fatalf("probe %s should leave login unused, got %d", method, resp.StatusCode)
+		}
+	}
+
 	jar, _ := cookiejar.New(nil)
 	c := &http.Client{Jar: jar}
 	resp, err := c.Get(link)
@@ -227,6 +246,29 @@ func TestWebProxy(t *testing.T) {
 	_ = api("POST", "/api/agy/web/settings", `{"enabled":true}`)
 	if resp, err := c.Get(base + "/"); err != nil || resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("old cookie after off/on: %v %v", resp, err)
+	}
+}
+
+func TestWebLoginExpiryAndReplay(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		login webLogin
+	}{
+		{"expired", webLogin{expires: time.Now().Add(-time.Minute)}},
+		{"used", webLogin{expires: time.Now().Add(time.Minute), used: true}},
+		{"missing", webLogin{}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			p := NewWebProxy(t.TempDir())
+			if tt.name != "missing" {
+				p.logins[sha256.Sum256([]byte("sample"))] = tt.login
+			}
+			rec := httptest.NewRecorder()
+			p.serveLogin(rec, httptest.NewRequest(http.MethodGet, webLoginPath+"?t=sample", nil), "test")
+			if rec.Code != http.StatusUnauthorized || rec.Header().Get("Set-Cookie") != "" {
+				t.Fatal("signed in without a fresh link")
+			}
+		})
 	}
 }
 
